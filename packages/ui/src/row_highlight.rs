@@ -156,8 +156,9 @@ static CONFIG_CACHE: LazyLock<Mutex<HashMap<String, Arc<HighlightConfiguration>>
 /// caller then leaves the text un-highlighted (the renderer uses the row's
 /// default colour) instead of emitting a default-coloured span per line.
 ///
-/// A concurrent miss may compile twice: identical result, last write wins, and
-/// cheaper than holding the lock across the compile.
+/// A concurrent miss may compile twice rather than hold the lock across the
+/// compile; the first insert wins and later compilers adopt it, so every
+/// caller shares one config per language.
 fn build_config(hint: LanguageHint<'_>) -> Option<Arc<HighlightConfiguration>> {
     let lang = match hint {
         LanguageHint::Extension(ext) => daruda_core::language::from_extension(ext)
@@ -184,11 +185,12 @@ fn build_config(hint: LanguageHint<'_>) -> Option<Arc<HighlightConfiguration>> {
     )
     .ok()?;
     config.configure(&HIGHLIGHT_NAMES);
-    let config = Arc::new(config);
-    CONFIG_CACHE
+    let config = CONFIG_CACHE
         .lock()
         .unwrap()
-        .insert(lang.name.to_string(), config.clone());
+        .entry(lang.name.to_string())
+        .or_insert_with(|| Arc::new(config))
+        .clone();
     Some(config)
 }
 
