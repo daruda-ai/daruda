@@ -60,7 +60,6 @@ case "${zig_arch}-${zig_os}" in
 esac
 
 tarball="zig-${zig_arch}-${zig_os}-${VERSION}.tar.xz"
-url="https://ziglang.org/download/${VERSION}/${tarball}"
 
 dest="${OUT_DIR}/${VERSION}"
 if [[ -x "${dest}/zig" ]]; then
@@ -74,15 +73,39 @@ trap 'rm -rf "${tmp_dir}"' EXIT
 
 archive="${tmp_dir}/${tarball}"
 
-echo "Downloading ${url}"
-curl -fsSL -o "${archive}" "${url}"
-
 # macOS ships `shasum`, most Linux images ship `sha256sum`, and neither
 # is guaranteed to be the other.
-if command -v shasum >/dev/null 2>&1; then
-  echo "${expected_sha}  ${archive}" | shasum -a 256 -c -
-else
-  echo "${expected_sha}  ${archive}" | sha256sum -c -
+verify() {
+  if command -v shasum >/dev/null 2>&1; then
+    echo "${expected_sha}  ${archive}" | shasum -a 256 -c - >/dev/null
+  else
+    echo "${expected_sha}  ${archive}" | sha256sum -c - >/dev/null
+  fi
+}
+
+# ziglang.org asks automated downloads to use its community mirrors in random
+# order: the origin alone has stalled CI for twenty minutes. The pinned checksum
+# makes any mirror as trustworthy as the origin, which stays the last resort.
+# A transfer slower than the speed floor is abandoned for the next source.
+mirrors="$(curl -fsSL --connect-timeout 10 --max-time 30 \
+  https://ziglang.org/download/community-mirrors.txt 2>/dev/null \
+  | grep '^https://' | awk 'BEGIN { srand() } { print rand() "\t" $0 }' \
+  | sort | cut -f2- || true)"
+
+installed=false
+for base in ${mirrors} "https://ziglang.org/download/${VERSION}"; do
+  url="${base}/${tarball}"
+  echo "Downloading ${url}"
+  if curl -fsSL --connect-timeout 15 --speed-limit 262144 --speed-time 20 \
+    -o "${archive}" "${url}" && verify; then
+    installed=true
+    break
+  fi
+  echo "Download from ${base} failed or did not match the pinned checksum" >&2
+done
+if [[ "${installed}" != true ]]; then
+  echo "Could not download Zig ${VERSION} from any source" >&2
+  exit 1
 fi
 
 rm -rf "${dest}"

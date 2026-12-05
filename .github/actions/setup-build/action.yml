@@ -40,8 +40,12 @@ runs:
       with:
         key: ${{ inputs.cache-key }}
 
-    - name: Cache Zig
-      uses: actions/cache@v5
+    # Restore and save are separate steps so the toolchain and the Zig package
+    # tarballs are kept as soon as they are fetched: a combined cache saves only
+    # when the job succeeds, so a cancelled cold run would download them again.
+    - name: Restore Zig
+      id: zig-cache
+      uses: actions/cache/restore@v5
       with:
         path: .context/zig
         key: zig-0.17.0-${{ runner.os }}-${{ runner.arch }}
@@ -59,6 +63,48 @@ runs:
       run: |
         ./scripts/bootstrap-zig.ps1
         Add-Content $env:GITHUB_PATH "$env:GITHUB_WORKSPACE\.context\zig\0.17.0"
+
+    - name: Save Zig
+      if: steps.zig-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .context/zig
+        key: ${{ steps.zig-cache.outputs.cache-primary-key }}
+
+    # Ghostty's build fetches its dependencies from deps.files.ghostty.org on
+    # every cold build. Zig keeps fetched tarballs in the global cache's `p/`,
+    # and a build finds them there without the network.
+    - name: Point Zig at a cached package directory
+      shell: bash
+      run: echo "ZIG_GLOBAL_CACHE_DIR=$GITHUB_WORKSPACE/.context/zig-global" >> "$GITHUB_ENV"
+
+    - name: Restore Zig packages
+      id: zig-packages
+      uses: actions/cache/restore@v5
+      with:
+        path: .context/zig-global/p
+        key: zig-packages-${{ runner.os }}-${{ hashFiles('packages/ghostty-vt-sys/zig/build.zig.zon', 'vendor/ghostty/**/build.zig.zon') }}
+
+    - name: Fetch Zig packages
+      if: steps.zig-packages.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: packages/ghostty-vt-sys/zig
+      run: |
+        # A runner-native path: Windows' zig.exe cannot read a Git Bash /tmp.
+        scratch="$RUNNER_TEMP/zig-fetch"
+        for attempt in 1 2 3; do
+          zig build --fetch=all --cache-dir "$scratch/cache" --pkg-dir "$scratch/pkg" && break
+          if [ "$attempt" = 3 ]; then exit 1; fi
+          sleep 10
+        done
+        rm -rf "$scratch"
+
+    - name: Save Zig packages
+      if: steps.zig-packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .context/zig-global/p
+        key: ${{ steps.zig-packages.outputs.cache-primary-key }}
 
     - name: Fetch locked dependencies and verify GPUI source
       shell: bash

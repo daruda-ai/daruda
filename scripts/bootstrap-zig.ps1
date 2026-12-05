@@ -26,10 +26,25 @@ New-Item -ItemType Directory -Path $staging | Out-Null
 try {
     $archiveName = "zig-$($archive.Arch)-windows-$version"
     $zip = Join-Path $staging 'zig.zip'
-    Invoke-WebRequest -Uri "https://ziglang.org/download/$version/$archiveName.zip" -OutFile $zip
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $archive.Sha256) {
-        throw 'Zig archive SHA256 mismatch'
+    # ziglang.org asks automated downloads to use its community mirrors in random
+    # order: the origin alone has stalled CI for twenty minutes. The pinned
+    # checksum makes any mirror as trustworthy as the origin, the last resort.
+    # curl.exe ships with Windows and abandons a transfer below the speed floor.
+    $mirrors = @(& curl.exe -fsSL --connect-timeout 10 --max-time 30 'https://ziglang.org/download/community-mirrors.txt' |
+        Where-Object { $_ -like 'https://*' } | Sort-Object { Get-Random })
+    $downloaded = $false
+    foreach ($base in $mirrors + "https://ziglang.org/download/$version") {
+        $url = "$base/$archiveName.zip"
+        Write-Host "Downloading $url"
+        & curl.exe -fsSL --connect-timeout 15 --speed-limit 262144 --speed-time 20 -o $zip $url
+        if ($LASTEXITCODE -eq 0 -and
+            (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -eq $archive.Sha256) {
+            $downloaded = $true
+            break
+        }
+        Write-Host "Download from $base failed or did not match the pinned checksum"
     }
+    if (-not $downloaded) { throw "Could not download Zig $version from any source" }
     Expand-Archive -LiteralPath $zip -DestinationPath $staging
     $extracted = [IO.Path]::GetFullPath((Join-Path $staging $archiveName))
     if (-not $extracted.StartsWith($staging + [IO.Path]::DirectorySeparatorChar) -or
