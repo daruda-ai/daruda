@@ -154,9 +154,20 @@ changed merely to accommodate a module split.
 - Supported Claude/Codex npm adapters run as `node <validated JS entry>`.
   Unknown packages, remote launchers, and explicit executable overrides retain
   their configured launch path.
+- A valid installation also holds the host platform package of the adapter's
+  native CLI, as declared in the `optionalDependencies` of
+  `@anthropic-ai/claude-agent-sdk` or `@openai/codex` and resolved like Node
+  within the installation. npm drops an optional dependency whose download or
+  extraction fails and still exits 0, so the JS entry alone does not prove the
+  adapter can start. A published installation that fails this check is
+  quarantined and reinstalled. An absent parent or no declared package for the
+  host skips the check. The check also applies when `CLAUDE_CODE_EXECUTABLE`
+  points the adapter at another CLI.
 - Each new preparation resolves `@latest` or a version range. Only network
   errors/timeouts may reuse the selector's last successfully installed version;
   cancellation, integrity, and configuration errors never trigger fallback.
+  A platform package missing after npm reports success counts as a network
+  error: npm hides the cause, and a dropped download is the observed one.
   The host records fallback and cleanup notices in its log or flow report.
 - Installation locks are per package and shared across profiles/processes.
   Package directories use the supported adapter's unique bin name rather than

@@ -17,7 +17,27 @@ fn fixture(root: &Path, version: &str, bin: &str) -> PathBuf {
     .unwrap();
     let entry = package.join("dist/index.js");
     fs::write(&entry, "console.log('ready')").unwrap();
+    let parent = serde_json::json!({ "optionalDependencies": { platform_package(): "1.0.0" } });
+    for (dependency, manifest) in [
+        (adapter().native.to_owned(), parent.to_string()),
+        (platform_package(), "{}".to_owned()),
+    ] {
+        let dependency = root.join(NODE_MODULES).join(dependency);
+        fs::create_dir_all(&dependency).unwrap();
+        fs::write(dependency.join(MANIFEST), manifest).unwrap();
+    }
     entry
+}
+
+/// The SDK's optional dependency npm installs for the host platform.
+fn platform_package() -> String {
+    let (os, arch) = crate::node::node_platform().unwrap();
+    format!("{}-{os}-{arch}", adapter().native)
+}
+
+/// The state npm leaves after a failed optional download: success, minus one package.
+fn drop_platform_package(root: &Path) {
+    fs::remove_dir_all(root.join(NODE_MODULES).join(platform_package())).unwrap();
 }
 
 #[test]
@@ -101,6 +121,90 @@ fn damaged_cache_is_reinstalled_without_deleting_the_old_tree() {
             .to_string_lossy()
             .starts_with(".invalid-")
     }));
+}
+
+#[test]
+fn staging_without_its_platform_package_is_retryable_and_never_published() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("version");
+    let error = install_at(
+        &adapter(),
+        "1.2.3",
+        &dest,
+        &PreparationContext::default(),
+        |staging| {
+            fixture(staging, "1.2.3", "dist/index.js");
+            drop_platform_package(staging);
+            Ok(())
+        },
+    )
+    .unwrap_err();
+    let error = PreparationError::from(error);
+    assert_eq!(error.kind, PreparationKind::Network);
+    assert!(
+        error.detail.contains(&platform_package()),
+        "{}",
+        error.detail
+    );
+    assert!(!dest.exists());
+}
+
+#[test]
+fn published_installation_missing_its_platform_package_is_reinstalled() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("version");
+    fixture(&dest, "1.2.3", "dist/index.js");
+    drop_platform_package(&dest);
+    install_at(
+        &adapter(),
+        "1.2.3",
+        &dest,
+        &PreparationContext::default(),
+        |staging| {
+            fixture(staging, "1.2.3", "dist/index.js");
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert!(validate_entry(&adapter(), "1.2.3", &dest).is_ok());
+    assert!(fs::read_dir(root.path()).unwrap().any(|e| {
+        e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".invalid-")
+    }));
+}
+
+#[test]
+fn missing_platform_package_falls_back_to_the_last_verified_version() {
+    let root = tempfile::tempdir().unwrap();
+    let receipt = root.path().join("selector");
+    let destination = |version: &str| root.path().join(version);
+    fixture(&destination("1.2.3"), "1.2.3", "dist/index.js");
+    cache::write_receipt(&receipt, "1.2.3").unwrap();
+    let notices = std::cell::RefCell::new(Vec::new());
+    let notice = |text: &str| notices.borrow_mut().push(text.to_owned());
+    let context = PreparationContext::new(&|| false, &notice);
+    let installed = prepare_or_cached(&adapter(), &receipt, &destination, &context, || {
+        install_at(
+            &adapter(),
+            "1.2.4",
+            &destination("1.2.4"),
+            &context,
+            |staging| {
+                fixture(staging, "1.2.4", "dist/index.js");
+                drop_platform_package(staging);
+                Ok(())
+            },
+        )?;
+        Ok("1.2.4".to_owned())
+    })
+    .unwrap();
+    // The entry is canonical; macOS temporary directories sit behind a symlink.
+    let verified = daruda_core::path::canonicalize(destination("1.2.3")).unwrap();
+    assert!(installed.entry.starts_with(verified));
+    assert!(notices.borrow()[0].contains(&platform_package()));
+    assert_eq!(fs::read_to_string(receipt).unwrap(), "1.2.3");
 }
 
 #[test]

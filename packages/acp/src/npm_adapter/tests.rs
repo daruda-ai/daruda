@@ -45,7 +45,7 @@ fn preserves_quoted_environment_arguments_and_json_launches() {
 #[ignore = "requires npm registry access and a Node runtime"]
 fn prepares_published_adapters_without_starting_acp() {
     let root = tempfile::tempdir().unwrap();
-    for (name, _) in SUPPORTED_ADAPTERS {
+    for SupportedAdapter { name, .. } in SUPPORTED_ADAPTERS {
         let launch = crate::LaunchSpec {
             command: format!("npx -y {name}@latest"),
             strip_env: Vec::new(),

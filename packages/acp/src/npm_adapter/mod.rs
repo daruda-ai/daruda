@@ -2,6 +2,7 @@
 //! Unknown launchers and npx options retain their configured execution path.
 
 pub(crate) mod cache;
+mod native;
 mod package;
 mod probe;
 mod publish;
@@ -17,15 +18,31 @@ use crate::node::NodeProgress;
 use crate::preparation::{PreparationContext, PreparationError};
 
 /// Only adapters whose npm distribution exposes a Node-compatible entry.
-const SUPPORTED_ADAPTERS: &[(&str, &str)] = &[
-    ("@agentclientprotocol/claude-agent-acp", "claude-agent-acp"),
-    ("@agentclientprotocol/codex-acp", "codex-acp"),
+const SUPPORTED_ADAPTERS: &[SupportedAdapter] = &[
+    SupportedAdapter {
+        name: "@agentclientprotocol/claude-agent-acp",
+        bin: "claude-agent-acp",
+        native: "@anthropic-ai/claude-agent-sdk",
+    },
+    SupportedAdapter {
+        name: "@agentclientprotocol/codex-acp",
+        bin: "codex-acp",
+        native: "@openai/codex",
+    },
 ];
 const DEFAULT_SELECTOR: &str = "latest";
+
+struct SupportedAdapter {
+    name: &'static str,
+    bin: &'static str,
+    /// The dependency whose per-platform optional packages carry the native CLI.
+    native: &'static str,
+}
 
 pub(crate) struct NpmAdapter {
     name: &'static str,
     bin: &'static str,
+    native: &'static str,
     selector: String,
     config: AcpAgentConfig,
 }
@@ -49,14 +66,14 @@ impl NpmAdapter {
         if spec == "--" {
             spec = args.next()?;
         }
-        let (name, bin, selector) = SUPPORTED_ADAPTERS.iter().find_map(|&(name, bin)| {
-            if spec == name {
-                Some((name, bin, DEFAULT_SELECTOR))
+        let (supported, selector) = SUPPORTED_ADAPTERS.iter().find_map(|supported| {
+            if spec == supported.name {
+                Some((supported, DEFAULT_SELECTOR))
             } else {
-                spec.strip_prefix(name)?
+                spec.strip_prefix(supported.name)?
                     .strip_prefix('@')
                     .filter(|selector| valid_selector(selector))
-                    .map(|selector| (name, bin, selector))
+                    .map(|selector| (supported, selector))
             }
         })?;
         let selector = selector.to_owned();
@@ -64,8 +81,9 @@ impl NpmAdapter {
             .args(args.cloned())
             .envs(config.environment().clone());
         Some(Self {
-            name,
-            bin,
+            name: supported.name,
+            bin: supported.bin,
+            native: supported.native,
             selector,
             config,
         })

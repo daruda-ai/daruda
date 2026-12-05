@@ -1,4 +1,5 @@
-//! Versioned installations, published only after their JS entry is validated.
+//! Versioned installations, published only after their JS entry and native
+//! platform package are validated.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,8 +15,8 @@ use crate::preparation::process::output;
 use crate::preparation::{PreparationContext, PreparationError, PreparationKind};
 
 const ADAPTER_DIRECTORY: &str = "adapters";
-const MANIFEST: &str = "package.json";
-const NODE_MODULES: &str = "node_modules";
+pub(super) const MANIFEST: &str = "package.json";
+pub(super) const NODE_MODULES: &str = "node_modules";
 
 pub(super) struct InstalledAdapter {
     pub entry: PathBuf,
@@ -224,7 +225,7 @@ fn validate_entry(
     let entry = daruda_core::path::canonicalize(package.join(relative))
         .context("resolving adapter entry")?;
     ensure!(
-        entry.starts_with(daruda_core::path::canonicalize(package)?),
+        entry.starts_with(daruda_core::path::canonicalize(&package)?),
         "adapter entry escapes its package directory"
     );
     ensure!(
@@ -237,6 +238,7 @@ fn validate_entry(
     ensure!(entry.is_file(), "adapter entry is not a file");
     // Node reads this file; executable mode and npm's .bin symlink are irrelevant.
     fs::File::open(&entry).context("reading adapter JS entry")?;
+    super::native::verify(adapter.native, &package, directory)?;
     Ok(entry)
 }
 
