@@ -158,13 +158,14 @@ pub enum AcpFailure {
 impl AcpFailure {
     /// Classify by the SDK's transport discriminator, code, and `errorKind`.
     ///
-    /// The message is taken from [`AcpProtocolError::message`] rather than its
-    /// `Display`, which appends a pretty-printed copy of `data` — that is how
-    /// a raw `{"errorKind": …}` blob ends up in front of users today. The
-    /// structure now lives in the returned value instead.
+    /// The message is built from [`AcpProtocolError::message`] and the
+    /// `data.details` string rather than its `Display`, which appends a
+    /// pretty-printed copy of `data` — that is how a raw `{"errorKind": …}`
+    /// blob ends up in front of users today. The structure now lives in the
+    /// returned value instead.
     #[must_use]
     pub fn classify(error: &AcpProtocolError) -> Self {
-        let message = error.message.clone();
+        let message = message_with_details(error);
         if is_incoming_transport_closed(error) {
             return Self::TransportClosed { message };
         }
@@ -257,6 +258,29 @@ impl AcpFailure {
 impl std::fmt::Display for AcpFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.message())
+    }
+}
+
+/// The ACP TypeScript SDK's message for a thrown error it wraps, whose own
+/// message then travels only in `data.details`.
+const BARE_INTERNAL_ERROR: &str = "Internal error";
+
+/// Without `data.details` a wrapped error's cause, such as a missing native
+/// CLI, never reaches the user or the log. An adapter that words its own
+/// message already explains it, so only the bare message takes the details.
+fn message_with_details(error: &AcpProtocolError) -> String {
+    let details = error
+        .data
+        .as_ref()
+        .and_then(|data| data.get("details"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|details| !details.is_empty() && *details != BARE_INTERNAL_ERROR);
+    match details {
+        Some(details) if error.message == BARE_INTERNAL_ERROR => {
+            format!("{BARE_INTERNAL_ERROR}: {details}")
+        }
+        _ => error.message.clone(),
     }
 }
 
@@ -443,6 +467,50 @@ mod tests {
         );
         assert_eq!(failure.remedy(), Remedy::NoneAvailable);
         assert_eq!(failure.message(), "something new");
+    }
+
+    /// Wire capture (claude-agent-acp 0.115.0, platform package removed):
+    /// the cause travels only in `data.details`.
+    #[test]
+    fn details_follow_the_protocol_message() {
+        let native = "Claude native binary not found for darwin-arm64.";
+        let worded =
+            "Internal error: The Claude Code that CLAUDE_CODE_EXECUTABLE names is too old.";
+        let cases = [
+            (
+                serde_json::json!({ "details": native }),
+                format!("Internal error: {native}"),
+                "SDK-wrapped thrown error",
+            ),
+            (
+                serde_json::json!({ "details": "boom", "errorKind": "server_error" }),
+                "Internal error: boom".to_owned(),
+                "details alongside a category",
+            ),
+            (
+                serde_json::json!({ "details": "Internal error" }),
+                "Internal error".to_owned(),
+                "details repeating the message",
+            ),
+            (
+                serde_json::json!({ "details": "  " }),
+                "Internal error".to_owned(),
+                "blank details",
+            ),
+            (
+                serde_json::json!({ "details": { "nested": true } }),
+                "Internal error".to_owned(),
+                "non-string details",
+            ),
+        ];
+        for (data, expected, label) in cases {
+            let error = AcpProtocolError::new(-32603, "Internal error").data(data);
+            assert_eq!(AcpFailure::classify(&error).message(), expected, "{label}");
+        }
+        // The adapter's own wording already explains; raw details would repeat it.
+        let error = AcpProtocolError::new(-32603, worded)
+            .data(serde_json::json!({ "details": "unknown option '--initialize-fields'" }));
+        assert_eq!(AcpFailure::classify(&error).message(), worded);
     }
 
     #[test]
