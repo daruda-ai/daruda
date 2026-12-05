@@ -5,7 +5,7 @@ use daruda_github::fake::GhOp;
 use daruda_github::{FileChange, PrDetail, PrFile, PrFiles};
 use gpui::TestAppContext;
 
-use super::pull_request_detail::{mergeable, opened, repo};
+use super::pull_request_support::{mergeable, opened, repo};
 use crate::workspace::pages::pull_requests::detail::diff_layout::Side;
 use crate::workspace::pages::pull_requests::detail::files::{FileDiff, FilesView, RecoveryView};
 use crate::workspace::pages::pull_requests::detail::progress::Viewed;
@@ -739,7 +739,7 @@ fn detail_offset(
 
 #[gpui::test]
 fn reopening_a_pull_request_comes_back_to_its_file_and_place(cx: &mut TestAppContext) {
-    use super::pull_request_detail::{id as shown_id, item, open};
+    use super::pull_request_support::{id as shown_id, item, open};
     let (f, gh, id) = opened(cx, mergeable(7, "feat"));
     let mut vcx = gpui::VisualTestContext::from_window(f.window.into(), cx);
     let offset = leave_on_a_scrolled_file(&f, &gh, id, &mut vcx);
@@ -768,7 +768,7 @@ fn reopening_a_pull_request_comes_back_to_its_file_and_place(cx: &mut TestAppCon
 
 #[gpui::test]
 fn moving_on_before_a_reopened_detail_comes_back_keeps_it_where_it_is(cx: &mut TestAppContext) {
-    use super::pull_request_detail::{id as shown_id, item, open};
+    use super::pull_request_support::{id as shown_id, item, open};
     let (f, gh, id) = opened(cx, mergeable(7, "feat"));
     let mut vcx = gpui::VisualTestContext::from_window(f.window.into(), cx);
     leave_on_a_scrolled_file(&f, &gh, id, &mut vcx);

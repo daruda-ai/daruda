@@ -153,7 +153,7 @@ async fn send_actions_follow_the_selected_input_agents_name(cx: &mut TestAppCont
                 assert!(action.tooltip.contains(&agent.name));
                 assert_eq!(ws.active_runtime().focused_pane_id, file_id);
             }
-            ws.input_dock.owner = None;
+            ws.input_dock.set_owner(None);
             assert_eq!(ws.file_send_action().label, s::file_viewer::send_to_agent());
         });
     })
@@ -291,7 +291,7 @@ async fn adding_a_reference_keeps_the_file_and_input_owner(cx: &mut TestAppConte
             );
             assert!(ws.input_dock.input.read(cx).value().contains("review.rs"));
             let before = ws.input_dock.input.read(cx).value().to_string();
-            ws.input_dock.owner = None;
+            ws.input_dock.set_owner(None);
             ws.add_file_reference(id, true, window, cx);
             assert_eq!(ws.input_dock.input.read(cx).value(), before);
         })
@@ -365,7 +365,7 @@ async fn an_unowned_input_can_select_its_only_remaining_recipient(cx: &mut TestA
     let (handle, workspace, _temp, file, owner) = fixture(cx);
     cx.update_window(handle, |_, _, cx| {
         workspace.update(cx, |ws, cx| {
-            ws.input_dock.owner = None;
+            ws.input_dock.set_owner(None);
             ws.docks.bottom.update(cx, |dock, _| dock.open());
             cx.notify();
         });

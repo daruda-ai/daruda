@@ -336,12 +336,8 @@ impl Workspace {
             .tabs
             .open(TabEntry::single(tab_id, pane_id));
 
-        if kind == NewPaneKind::AgentChat && !self.docks.bottom.read(cx).is_open {
-            self.docks.bottom.update(cx, |d, cx| {
-                d.toggle();
-                cx.notify();
-            });
-            self.main_area.pending_resize = true;
+        if kind == NewPaneKind::AgentChat {
+            self.ensure_bottom_dock_open(cx);
         }
         self.set_focused_pane(pane_id, window, cx);
         self.bump_activity(pane_id);

@@ -275,8 +275,7 @@ fn add_tab_button(snap: &BottomDockSnapshot, cx: &mut Context<Dock>) -> impl Int
         .on_click(cx.listener(move |_dock, _: &ClickEvent, window, cx| {
             if let Some(ws) = workspace.upgrade() {
                 let callback_ws = workspace.clone();
-                ws.update(cx, |ws, cx| {
-                    let _ = ws;
+                ws.update(cx, |_ws, cx| {
                     crate::workspace::dialog_helpers::open_single_field_dialog(
                         callback_ws.clone(),
                         surface_strings::modal::create_panel_tab_title(),

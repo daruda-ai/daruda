@@ -430,6 +430,48 @@ fn split<T>(result: Result<T, GhError>) -> (Result<T, String>, Option<GhError>) 
 }
 
 impl Workspace {
+    /// A Markdown box holding `text` that calls `typed` as it changes. The
+    /// subscription is kept as long as the box, so typing stops reaching
+    /// the detail when the box goes.
+    pub(super) fn pr_text_box(
+        text: &str,
+        placeholder: impl Into<gpui::SharedString>,
+        rows: usize,
+        typed: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (gpui::Entity<crate::ui::TextareaState>, gpui::Subscription) {
+        let input = crate::ui::make_markdown_prose_state(text, placeholder, rows, window, cx);
+        let typing = cx.subscribe(&input, move |ws, _, event: &crate::ui::InputEvent, cx| {
+            if matches!(event, crate::ui::InputEvent::Change) {
+                typed(ws, cx);
+            }
+        });
+        (input, typing)
+    }
+
+    /// Ask GitHub about the pull request detail `id` shows, off the main
+    /// thread, and hand the answer to `land`. Nothing is asked once the
+    /// detail is gone. `land` decides whether the answer is still wanted.
+    pub(super) fn send_pr_read<T: Send + 'static>(
+        &mut self,
+        id: PrDetailId,
+        ask: impl FnOnce(&dyn daruda_github::Gh, &daruda_github::RepoId, u64) -> Result<T, GhError>
+        + Send
+        + 'static,
+        land: impl FnOnce(&mut Self, Result<T, GhError>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(detail) = self.pr_detail(id) else {
+            return;
+        };
+        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
+        let gh = GhHost::global(cx);
+        spawn_bg_work_and_mutate(cx, move || ask(gh.as_ref(), &repo, number), land).detach();
+    }
+}
+
+impl Workspace {
     pub(in crate::workspace) fn pr_detail_id(&self) -> Option<PrDetailId> {
         self.pages.pull_requests.detail().map(|d| d.id)
     }
@@ -485,17 +527,12 @@ impl Workspace {
     }
 
     fn send_pr_detail_read(&mut self, id: PrDetailId, ticket: ReadTicket, cx: &mut Context<Self>) {
-        let Some(detail) = self.pr_detail_mut(id) else {
-            return;
-        };
-        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || gh.pr_detail(&repo, number),
+        self.send_pr_read(
+            id,
+            |gh, repo, number| gh.pr_detail(repo, number),
             move |ws, result, cx| ws.land_pr_detail(id, ticket, result, cx),
-        )
-        .detach();
+            cx,
+        );
         // Its stack with it: apart, so a server without stacks still reads
         // the detail.
         if self
@@ -616,6 +653,26 @@ impl Workspace {
         if self.active == lane.lane && self.group_facts().side_only_goes_beside(entry) {
             self.open_pr_pane(lane.lane, item, PrOpening::default(), window, cx);
         }
+    }
+
+    /// A change asked of GitHub failed: an error, since what the person
+    /// asked for did not happen.
+    #[track_caller]
+    pub(super) fn report_pr_write(
+        &mut self,
+        title: impl Into<String>,
+        e: &GhError,
+        dedup: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        let at = std::panic::Location::caller();
+        let report = ErrorReport::new(title)
+            .severity(ErrorSeverity::Error)
+            .from_error(e)
+            .at(at.file(), at.line())
+            .dedup(dedup)
+            .build();
+        self.report_error(report, cx);
     }
 
     #[track_caller]

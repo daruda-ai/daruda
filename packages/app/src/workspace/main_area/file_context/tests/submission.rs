@@ -39,7 +39,7 @@ fn prepare(
         state.insert("\n\n", window, cx);
     });
     let content = ws.input_dock.input.read(cx).content();
-    ws.input_dock.drafts.insert(target, content.clone());
+    ws.input_dock.keep_draft(target, content.clone());
     (target, content)
 }
 
@@ -56,7 +56,7 @@ async fn accepted_submissions_clear_the_draft_and_restore_compact_context(cx: &m
                 let expected = if attached { trimmed } else { trimmed.trim() };
                 ws.send_terminal_input(window, cx);
                 assert!(ws.input_dock.input.read(cx).value().is_empty(), "{case}");
-                assert!(!ws.input_dock.drafts.contains_key(&target), "{case}");
+                assert!(ws.input_dock.draft(target).is_none(), "{case}");
                 let view = ws.agent_chat_view(target).unwrap().read(cx);
                 let (prompt, _) = view.queue().in_strip_order().next().unwrap();
                 assert_eq!(prompt.text(), expected, "{case}");
@@ -82,7 +82,7 @@ async fn refused_submissions_keep_the_draft_and_attachments(cx: &mut TestAppCont
                 let (target, content) = prepare(ws, file, attached, true, window, cx);
                 ws.send_terminal_input(window, cx);
                 assert_eq!(ws.input_dock.input.read(cx).content(), content, "{case}");
-                assert_eq!(ws.input_dock.drafts.get(&target), Some(&content), "{case}");
+                assert_eq!(ws.input_dock.draft(target), Some(&content), "{case}");
                 let view = ws.agent_chat_view(target).unwrap().read(cx);
                 assert_eq!(
                     view.queue().in_strip_order().count(),

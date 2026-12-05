@@ -251,7 +251,7 @@ pub(super) fn review_comments(
             outdated: head.is_some_and(|head| head != composer.range.revision),
             unanchored: unanchored(&composer.range),
             body: composer.body.clone(),
-            suggestion: composer.suggestion.clone(),
+            suggestion: composer.suggestion().cloned(),
             can_suggest: composer.range.side == super::super::diff_layout::Side::New,
         }),
         keeping,

@@ -324,18 +324,6 @@ impl Pane {
         self.content.as_terminal().map(|terminal| &terminal.view)
     }
 
-    /// The account a Terminal pane runs under, in persisted form
-    /// (`None` = system default), or `None` for any other content kind.
-    /// Used by the layout serializer to persist
-    /// `SerializedLayout::Leaf::account_id`.
-    pub(in crate::workspace) fn terminal_account_id(
-        &self,
-    ) -> Option<daruda_store::accounts::AccountId> {
-        self.content
-            .as_terminal()
-            .and_then(|terminal| terminal.account.to_persisted())
-    }
-
     /// The account selection for an account-tracking pane kind (Terminal or
     /// AgentChat); `None` for a kind that tracks none. Single accessor
     /// behind the status bar's account slot and the account-switcher
@@ -460,7 +448,6 @@ pub(super) fn cwd_basename(cwd: Option<&std::path::Path>) -> Option<SharedString
     }
 }
 
-#[allow(dead_code)]
 pub(in crate::workspace) struct TabEntry {
     pub(in crate::workspace) id: TabId,
     pub(in crate::workspace) layout: PaneLayout,

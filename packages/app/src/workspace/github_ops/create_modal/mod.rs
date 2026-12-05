@@ -5,6 +5,7 @@
 
 mod creation;
 mod draft;
+mod keyed_read;
 mod render;
 mod stacking;
 pub(crate) mod summary;
@@ -16,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AppContext as _, Context, Entity, FocusHandle, Focusable, SharedString, Subscription, Task,
+    AppContext as _, Context, Entity, FocusHandle, Focusable, SharedString, Subscription,
     WeakEntity, Window,
 };
 
@@ -91,10 +92,8 @@ pub(crate) struct CreatePrModal {
     /// Where it pushes and what stays behind; `None` until read, and
     /// nothing is created before.
     publication: Option<Publication>,
-    /// What the branch takes over the base it was read for.
-    against: Option<(Option<String>, Against)>,
-    /// The `against` read in flight; replaced (so dropped) by a newer one.
-    against_read: Option<Task<()>>,
+    /// What the branch takes over the base, by the base it was read for.
+    against: keyed_read::KeyedRead<Option<String>, Against>,
     /// The worktree's templates and the push remote's branches, read with
     /// the target.
     templates: Templates,
@@ -112,11 +111,9 @@ pub(crate) struct CreatePrModal {
     creation_owner: Option<daruda_store::review_drafts::CreationOwner>,
     /// The fields came back from a draft left unsent.
     restored: bool,
-    /// The open pull request the base heads, with the base it was found
+    /// The open pull request the base heads, by the base it was looked up
     /// for: what this one can be stacked on.
-    stack_parent: Option<(String, u64)>,
-    /// The read of it in flight; replaced (so dropped) by a newer one.
-    stack_parent_read: Option<Task<()>>,
+    stack_parent: keyed_read::KeyedRead<String, Option<u64>>,
     /// The pull request the user asked to stack on: a choice of that one,
     /// not of whichever a later base heads.
     stack_on: Option<u64>,
@@ -222,8 +219,7 @@ impl CreatePrModal {
             lane,
             repo,
             publication: None,
-            against: None,
-            against_read: None,
+            against: Default::default(),
             templates: Templates::default(),
             remote_branches: Vec::new(),
             default_base,
@@ -232,8 +228,7 @@ impl CreatePrModal {
             touched: Touched::default(),
             creation_owner: None,
             restored: false,
-            stack_parent: None,
-            stack_parent_read: None,
+            stack_parent: Default::default(),
             stack_on: None,
             draft_run: None,
             written: draft::DraftState::Idle,
@@ -395,30 +390,20 @@ impl CreatePrModal {
         self.read_stack_parent(delay, window, cx);
         let base = self.base_value(cx);
         let repo = self.repo.clone();
-        self.against_read = Some(cx.spawn_in(window, async move |this, cx| {
-            if let Some(delay) = delay {
-                cx.background_executor().timer(delay).await;
-            }
-            let asked = base.clone();
-            let read = cx
-                .background_executor()
-                .spawn(async move {
-                    summary::read_against(repo.as_ref(), base.as_deref(), head.as_deref())
-                })
-                .await;
-            // SILENT-OK: the form may have closed before git answered.
-            let _ = this.update(cx, |this, cx| {
-                this.against = Some((asked, read));
-                this.against_read = None;
-                cx.notify();
-            });
-        }));
+        let asked = base.clone();
+        self.start_keyed_read(
+            |this| &mut this.against,
+            asked,
+            delay,
+            move || summary::read_against(repo.as_ref(), base.as_deref(), head.as_deref()),
+            window,
+            cx,
+        );
     }
 
     /// The comparison, when it was read for the base typed now.
     pub(super) fn current_against(&self, cx: &gpui::App) -> Option<&Against> {
-        let (asked, against) = self.against.as_ref()?;
-        (*asked == self.base_value(cx)).then_some(against)
+        self.against.current(&self.base_value(cx))
     }
 
     fn base_value(&self, cx: &gpui::App) -> Option<String> {

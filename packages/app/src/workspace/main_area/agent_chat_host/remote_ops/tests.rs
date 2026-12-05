@@ -4,6 +4,7 @@ use gpui::AppContext as _;
 use super::{permission_buttons, permission_wait_text, preview_for};
 use crate::remote_channel::bridge::PermissionDecision;
 use crate::surface::strings as s;
+use crate::workspace::main_area::pane_tree::PaneId;
 use daruda_acp::{PermissionChoice, PermissionKindView};
 use daruda_store::project::PaneCwd;
 
@@ -27,6 +28,36 @@ pub(super) fn expect_ping(
     }
 }
 
+pub(super) type Outbox = crate::telegram::global::TestOutbox;
+
+/// A phone paired with chat 42: the bridge installed, and a config that
+/// enables it, for the test to adjust before it opens the window.
+pub(super) fn phone_paired(cx: &mut gpui::TestAppContext) -> (Outbox, daruda_config::Config) {
+    let outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let mut config = daruda_config::Config::default();
+    config.telegram.enabled = true;
+    config.telegram.authorized_chat_id = Some(42);
+    (outbound, config)
+}
+
+/// A paired bridge that sends whatever the presence gate would, and one agent
+/// chat pane.
+pub(super) fn bridged_pane(
+    cx: &mut gpui::TestAppContext,
+) -> (Outbox, gpui::Entity<super::Workspace>, PaneId) {
+    let (outbound, mut config) = phone_paired(cx);
+    config.telegram.only_when_away = false;
+    cx.update(crate::app_presence::init);
+    let (handle, workspace) = make_window(cx, &config);
+    let pane = handle
+        .update(cx, |_, window, cx| {
+            workspace.update(cx, |ws, cx| ws.open_agent_chat_pane_for_test(window, cx))
+        })
+        .unwrap();
+    cx.run_until_parked();
+    (outbound, workspace, pane)
+}
+
 /// A completion ping reports a past event, so the gate answers once and keeps
 /// nothing: it goes out now or never.
 ///
@@ -42,11 +73,7 @@ async fn a_ping_that_fires_while_the_user_is_present_is_dropped_not_held(
     use crate::platform::presence::AwaySignal;
     use std::time::{Duration, Instant};
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -169,11 +196,7 @@ async fn a_phone_turn_relays_while_the_user_is_present(cx: &mut gpui::TestAppCon
     use crate::platform::presence::AwaySignal;
     use std::time::{Duration, Instant};
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     assert!(
         config.telegram.only_when_away,
         "the default gate must be on"
@@ -236,11 +259,7 @@ async fn a_permission_wait_keeps_the_phone_turn_open(cx: &mut gpui::TestAppConte
     use daruda_acp::{PermissionOption, PermissionOptionKind, ToolCallUpdate};
     use std::time::{Duration, Instant};
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -307,11 +326,7 @@ async fn opting_out_of_the_presence_gate_sends_while_the_user_is_present(
 ) {
     use crate::platform::presence::AwaySignal;
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, mut config) = phone_paired(cx);
     config.telegram.only_when_away = false;
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
@@ -508,10 +523,7 @@ fn permission_buttons_exposes_every_option_and_maps_rejects() {
 /// message the completion has news again and must still report.
 #[gpui::test]
 async fn a_turn_whose_only_answer_was_acked_is_not_reported_twice(cx: &mut gpui::TestAppContext) {
-    let _outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (_outbound, config) = phone_paired(cx);
     let (handle, workspace) = make_window(cx, &config);
     cx.run_until_parked();
 
@@ -591,10 +603,7 @@ async fn a_turn_whose_only_answer_was_acked_is_not_reported_twice(cx: &mut gpui:
 /// and suppressed outright.
 #[gpui::test]
 async fn a_turn_that_errored_does_not_leave_its_ledger_behind(cx: &mut gpui::TestAppContext) {
-    let _outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (_outbound, config) = phone_paired(cx);
     let (handle, workspace) = make_window(cx, &config);
     cx.run_until_parked();
 
@@ -665,11 +674,7 @@ async fn a_turn_that_errored_does_not_leave_its_ledger_behind(cx: &mut gpui::Tes
 async fn remote_reply_ack_paths_cover_queue_overdue_and_empty_permission(
     cx: &mut gpui::TestAppContext,
 ) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     let (handle, workspace) = make_window(cx, &config);
     cx.run_until_parked();
 
@@ -800,11 +805,7 @@ async fn an_outstanding_permission_declined_while_present_is_offered_once_the_us
     use daruda_acp::PermissionItem;
     use std::time::{Duration, Instant};
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -894,11 +895,7 @@ async fn permission_delivery_history_tracks_recipient_and_connection(
     use daruda_acp::PermissionItem;
     use std::time::{Duration, Instant};
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, mut config) = phone_paired(cx);
     config.telegram.only_when_away = false;
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
@@ -1311,11 +1308,7 @@ async fn each_relay_says_whether_its_ping_is_an_outcome(cx: &mut gpui::TestAppCo
     use crate::workspace::Workspace;
     type Relay = Box<dyn Fn(&Workspace, &gpui::Context<Workspace>)>;
 
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let (mut outbound, config) = phone_paired(cx);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
         .update(cx, |_, window, cx| {

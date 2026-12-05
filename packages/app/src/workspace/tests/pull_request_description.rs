@@ -5,7 +5,7 @@ use daruda_github::fake::{GhCall, GhFailure, GhOp};
 use daruda_github::{Conversation, ReviewComment};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
-use super::pull_request_detail::{mergeable, opened, repo};
+use super::pull_request_support::{mergeable, opened, repo};
 use crate::workspace::pages::pull_requests::detail::PrTab;
 use crate::workspace::pages::pull_requests::detail::description::SaveState;
 

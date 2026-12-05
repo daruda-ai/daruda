@@ -10,23 +10,29 @@ use super::PrDetailId;
 use super::diff_layout::{LineRange, Side};
 use crate::github::DraftStore;
 use crate::surface::strings::pull_requests as s;
-use crate::ui::{InputEvent, TextareaState};
+use crate::ui::TextareaState;
 use crate::workspace::Workspace;
 
 /// A line comment being written.
 pub(in crate::workspace) struct LineComposer {
     pub range: LineRange,
     pub body: Entity<TextareaState>,
-    /// Replacement text for the lines; new-side lines only.
-    pub suggestion: Option<Entity<TextareaState>>,
+    /// Replacement text for the lines, new-side lines only, with the
+    /// subscription that watches it; they go together.
+    suggestion: Option<(Entity<TextareaState>, Subscription)>,
     /// The draft it is kept as; `None` until anything is typed.
     id: Option<u64>,
     /// Whose draft it is, fixed when it opened.
     owner: Option<DraftOwner>,
-    _typing: Vec<Subscription>,
+    _body_typing: Subscription,
 }
 
 impl LineComposer {
+    /// Replacement text for the lines, when it was added.
+    pub(in crate::workspace) fn suggestion(&self) -> Option<&Entity<TextareaState>> {
+        self.suggestion.as_ref().map(|(state, _)| state)
+    }
+
     pub(super) fn id(&self) -> Option<u64> {
         self.id
     }
@@ -153,16 +159,11 @@ impl Workspace {
         } = seed;
         let owner = self.pr_draft_owner(id, cx);
         let rows = crate::ui::theme::PR_REPLY_ROWS;
-        let body =
-            crate::ui::make_markdown_prose_state(&body, s::comment_placeholder(), rows, window, cx);
-        let suggestion = suggestion
-            .map(|text| crate::ui::make_markdown_prose_state(&text, "", rows, window, cx));
-        let mut typing = vec![self.composer_typing(id, &body, cx)];
-        typing.extend(
-            suggestion
-                .as_ref()
-                .map(|state| self.composer_typing(id, state, cx)),
-        );
+        let typed = move |ws: &mut Self, cx: &mut Context<Self>| ws.pr_comment_typed(id, cx);
+        let (body, body_typing) =
+            Self::pr_text_box(&body, s::comment_placeholder(), rows, typed, window, cx);
+        let suggestion =
+            suggestion.map(|text| Self::pr_text_box(&text, "", rows, typed, window, cx));
         body.update(cx, |body, cx| body.focus(window, cx));
         if let Some(detail) = self.pr_detail_mut(id) {
             detail.composer = Some(LineComposer {
@@ -171,23 +172,10 @@ impl Workspace {
                 suggestion,
                 id: comment,
                 owner,
-                _typing: typing,
+                _body_typing: body_typing,
             });
         }
         cx.notify();
-    }
-
-    fn composer_typing(
-        &mut self,
-        id: PrDetailId,
-        state: &Entity<TextareaState>,
-        cx: &mut Context<Self>,
-    ) -> Subscription {
-        cx.subscribe(state, move |ws, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                ws.pr_comment_typed(id, cx);
-            }
-        })
     }
 
     /// Add replacement text for the comment's lines, starting from them
@@ -214,17 +202,16 @@ impl Workspace {
             cx.notify();
             return;
         }
-        let state = crate::ui::make_markdown_prose_state(
+        let suggestion = Self::pr_text_box(
             &lines.unwrap_or_default(),
             "",
             crate::ui::theme::PR_REPLY_ROWS,
+            move |ws, cx| ws.pr_comment_typed(id, cx),
             window,
             cx,
         );
-        let typing = self.composer_typing(id, &state, cx);
         if let Some(composer) = self.pr_detail_mut(id).and_then(|d| d.composer.as_mut()) {
-            composer.suggestion = Some(state);
-            composer._typing.push(typing);
+            composer.suggestion = Some(suggestion);
         }
         self.pr_comment_typed(id, cx);
         cx.notify();
@@ -238,8 +225,7 @@ impl Workspace {
         };
         let body = composer.body.read(cx).value().to_string();
         let suggestion = composer
-            .suggestion
-            .as_ref()
+            .suggestion()
             .map(|state| state.read(cx).value().to_string());
         let Some(owner) = composer.owner.clone() else {
             cx.notify();
@@ -303,8 +289,7 @@ impl Workspace {
         }
         let empty = composer.body.read(cx).value().trim().is_empty()
             && composer
-                .suggestion
-                .as_ref()
+                .suggestion()
                 .is_none_or(|state| state.read(cx).value().trim().is_empty());
         if empty && let (Some(kept), Some(owner)) = (composer.id, composer.owner) {
             DraftStore::remove_comment(&owner, kept, cx);

@@ -8,7 +8,7 @@ use daruda_store::project::LaneRef;
 use gpui::TestAppContext;
 
 use super::GitFixture;
-use super::pull_request_detail::{item, open, repo, window};
+use super::pull_request_support::{item, open, repo, window};
 use crate::github::LinkStore;
 use crate::github::links::Source;
 

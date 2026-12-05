@@ -712,7 +712,7 @@ impl Workspace {
                     let reply = self.pages.pull_requests.detail().and_then(|d| {
                         d.thread_work()
                             .get("shot-thread-1")
-                            .and_then(|work| work.reply.clone())
+                            .and_then(|work| work.reply().cloned())
                     });
                     if let Some(reply) = reply {
                         reply.update(cx, |reply, cx| {

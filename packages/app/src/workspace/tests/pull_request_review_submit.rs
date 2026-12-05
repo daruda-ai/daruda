@@ -7,7 +7,7 @@ use daruda_github::{FileChange, PrFile, PrFiles, ReviewEvent};
 use daruda_store::review_drafts::{DraftSide, LineCommentDraft, load_review_drafts_in};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
-use super::pull_request_detail::{item, mergeable, open, repo, window};
+use super::pull_request_support::{item, mergeable, open, repo, window};
 use crate::github::DraftStore;
 use crate::workspace::pages::pull_requests::detail::review_submit::{SubmitBlock, SubmitState};
 

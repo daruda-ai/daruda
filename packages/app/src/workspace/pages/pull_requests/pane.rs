@@ -16,6 +16,7 @@ use daruda_store::project::LaneRef;
 use gpui::{Context, SharedString, Window};
 
 use super::detail::{PrDetailId, PrOpening};
+use super::details::DetailHold;
 use super::direct::PrDestination;
 use crate::gh_host::GhHost;
 use crate::workspace::Workspace;
@@ -76,7 +77,7 @@ impl Workspace {
         if !crate::github::enabled(cx) {
             return;
         }
-        self.pages.pull_requests.pending_open = None;
+        self.pages.pull_requests.forget_awaited_open();
         if lane != self.active {
             self.activate_lane(lane, window, cx);
             // Activation re-checks the worktree; one found gone opens nothing.
@@ -88,9 +89,29 @@ impl Workspace {
             return;
         }
         let (repo, number) = (item.repo.clone(), item.pr.number);
-        let (hold, start) = self.pr_detail_for(item, opening, cx);
-        let id = hold.id();
-        let index = match self.pr_pane() {
+        let index = self.place_pr_detail(
+            item,
+            opening,
+            |ws, hold, cx| ws.hold_in_pr_pane(repo, number, hold, cx),
+            cx,
+        );
+        self.resize_all_tabs(window, cx);
+        if let Some(index) = index {
+            self.activate_side_tab(index, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Give the worktree's pull request pane `hold`, making the pane when
+    /// there is none; the index of its side tab.
+    fn hold_in_pr_pane(
+        &mut self,
+        repo: RepoId,
+        number: u64,
+        hold: DetailHold,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        match self.pr_pane() {
             Some(pane_id) => {
                 if let Some(pr) = self.pr_pane_content_mut(pane_id) {
                     // The hold it had is dropped: that detail ends unless
@@ -123,14 +144,7 @@ impl Workspace {
                 runtime.panes.push(pane);
                 Some(runtime.side.open(tab))
             }
-        };
-        self.settle_pr_details(cx);
-        self.start_pr_detail(id, start, cx);
-        self.resize_all_tabs(window, cx);
-        if let Some(index) = index {
-            self.activate_side_tab(index, window, cx);
         }
-        cx.notify();
     }
 
     /// A pull request pane as the layout kept it: `repo#number`, not read
@@ -249,13 +263,16 @@ impl Workspace {
                     at: None,
                     read: Some(Box::new(read)),
                 };
-                let (hold, start) = self.pr_detail_for(item, opening, cx);
-                let id = hold.id();
-                if let Some(pr) = self.pr_pane_content_mut(pane) {
-                    pr.detail = PrPaneDetail::Open(hold);
-                }
-                self.settle_pr_details(cx);
-                self.start_pr_detail(id, start, cx);
+                self.place_pr_detail(
+                    item,
+                    opening,
+                    |ws, hold, _| {
+                        if let Some(pr) = ws.pr_pane_content_mut(pane) {
+                            pr.detail = PrPaneDetail::Open(hold);
+                        }
+                    },
+                    cx,
+                );
             }
             Err(e) => {
                 if let Some(pr) = self.pr_pane_content_mut(pane) {
@@ -359,13 +376,12 @@ impl Workspace {
                 }
                 continue;
             }
-            self.forget_panes(&[pane], cx);
-            if let Some(runtime) = self.main_area.runtimes.get_mut(&lane) {
-                if let Some(index) = runtime.side.position_of(pane) {
-                    runtime.side.remove(index);
-                }
-                runtime.panes.retain(|p| p.id != pane);
+            if let Some(runtime) = self.main_area.runtimes.get_mut(&lane)
+                && let Some(index) = runtime.side.position_of(pane)
+            {
+                runtime.side.remove(index);
             }
+            self.drop_panes(lane, &[pane], window, cx);
         }
         cx.notify();
     }

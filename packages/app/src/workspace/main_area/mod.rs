@@ -14,6 +14,7 @@ pub(in crate::workspace) mod file_context;
 pub(in crate::workspace) mod file_pane_ops;
 pub(in crate::workspace) mod file_save_ops;
 pub(in crate::workspace) mod file_view_pane;
+pub(in crate::workspace) mod lane_runtime;
 pub(in crate::workspace) mod nav;
 mod on_screen;
 pub(in crate::workspace) mod open_plan;

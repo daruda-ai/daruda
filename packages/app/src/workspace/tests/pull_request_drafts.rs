@@ -6,7 +6,7 @@ use daruda_github::{ReviewComment, ReviewThread, ReviewThreads};
 use daruda_store::review_drafts::load_review_drafts_in;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
-use super::pull_request_detail::{item, mergeable, open, repo, window};
+use super::pull_request_support::{item, mergeable, open, repo, window};
 use crate::github::DraftStore;
 use crate::workspace::pages::pull_requests::detail::PrTab;
 
@@ -174,8 +174,8 @@ fn a_reply_draft_is_marked_continued_and_dropped_once_posted(cx: &mut TestAppCon
                 .thread_work()
                 .get("t1")
                 .unwrap()
-                .reply
-                .clone()
+                .reply()
+                .cloned()
                 .unwrap();
             input.update(cx, |input, cx| input.set_value("Because.", window, cx));
         })
@@ -204,8 +204,8 @@ fn a_reply_draft_is_marked_continued_and_dropped_once_posted(cx: &mut TestAppCon
                 .thread_work()
                 .get("t1")
                 .unwrap()
-                .reply
-                .clone()
+                .reply()
+                .cloned()
                 .unwrap();
             reply.read(cx).value().to_string()
         })
@@ -258,8 +258,8 @@ fn a_reply_failed_with_its_detail_gone_is_checked_not_sent_again(cx: &mut TestAp
                 .thread_work()
                 .get("t1")
                 .unwrap()
-                .reply
-                .clone()
+                .reply()
+                .cloned()
                 .unwrap();
             input.update(cx, |input, cx| input.set_value("Because.", window, cx));
         })
@@ -329,7 +329,7 @@ fn a_reply_failed_with_its_detail_gone_is_checked_not_sent_again(cx: &mut TestAp
         detail
             .thread_work()
             .get("t1")
-            .is_none_or(|work| work.reply.is_none() && work.op.is_none())
+            .is_none_or(|work| work.reply().is_none() && work.op().is_none())
     });
     assert!(closed, "found posted: the box closes");
     leave(&f, &mut vcx);
@@ -348,7 +348,7 @@ fn without_a_known_account_the_editor_says_its_text_is_not_kept(cx: &mut TestApp
     detail.viewer_can = detail
         .viewer_can
         .with(daruda_github::Permission::Update, true);
-    let (f, _, id) = super::pull_request_detail::opened(cx, detail);
+    let (f, _, id) = super::pull_request_support::opened(cx, detail);
     let mut vcx = VisualTestContext::from_window(f.window.into(), cx);
     f.ws.update(&mut vcx, |ws, cx| {
         ws.select_pr_detail_tab(id, PrTab::Description, cx)
@@ -581,7 +581,7 @@ fn a_suggestion_starts_from_the_comments_own_unfolded_lines(cx: &mut TestAppCont
         vcx.update(|_, cx| {
             f.ws.read_with(cx, |ws, cx| {
                 let composer = ws.pages.pull_requests.detail().unwrap().composer()?;
-                Some(composer.suggestion.as_ref()?.read(cx).value().to_string())
+                Some(composer.suggestion()?.read(cx).value().to_string())
             })
         })
     };
@@ -660,7 +660,7 @@ fn text_typed_while_a_reply_posts_is_kept(cx: &mut TestAppContext) {
             .unwrap()
             .thread_work()
             .get("t1")
-            .and_then(|work| work.reply.clone())
+            .and_then(|work| work.reply().cloned())
     };
     vcx.update(|window, cx| {
         f.ws.update(cx, |ws, cx| {
@@ -731,7 +731,7 @@ fn text_typed_while_a_reply_is_checked_posts_as_a_new_reply(cx: &mut TestAppCont
             .unwrap()
             .thread_work()
             .get("t1")
-            .and_then(|work| work.reply.clone())
+            .and_then(|work| work.reply().cloned())
     };
     vcx.update(|window, cx| {
         f.ws.update(cx, |ws, cx| {

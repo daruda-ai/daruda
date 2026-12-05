@@ -4,7 +4,7 @@ use daruda_github::ReviewerState;
 use daruda_github::fake::GhCall;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
-use super::pull_request_detail::{mergeable, opened};
+use super::pull_request_support::{mergeable, opened};
 use crate::workspace::pages::pull_requests::detail::reviewers::ReviewerOp;
 
 fn type_reviewers(f: &super::GitFixture, vcx: &mut VisualTestContext, text: &str) {

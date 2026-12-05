@@ -211,7 +211,7 @@ impl Workspace {
             return;
         }
         let ticket = self.alloc_id();
-        self.pages.pull_requests.pending_open = Some(ticket);
+        self.pages.pull_requests.await_open(ticket);
         let gh = GhHost::global(cx);
         let read_repo = repo.clone();
         let number = address.number;
@@ -222,8 +222,7 @@ impl Workspace {
                 .await;
             // SILENT-OK: the window closed while GitHub answered.
             let _ = ws.update_in(cx, |ws, window, cx| {
-                if ws.pages.pull_requests.pending_open == Some(ticket) {
-                    ws.pages.pull_requests.pending_open = None;
+                if ws.pages.pull_requests.take_awaited_open(ticket) {
                     ws.land_pr_by_address(repo, address, to, read, window, cx);
                 }
             });

@@ -563,8 +563,7 @@ fn input_draft_is_per_pane(cx: &mut TestAppContext) {
             // The saved draft for pane 0 must be in the map.
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&pane0)
+                    .draft(pane0)
                     .map(|draft| draft.text().as_ref()),
                 Some("draft-a"),
                 "pane 0 draft must be persisted on focus away"
@@ -586,8 +585,7 @@ fn input_draft_is_per_pane(cx: &mut TestAppContext) {
             );
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&pane1)
+                    .draft(pane1)
                     .map(|draft| draft.text().as_ref()),
                 Some("draft-b"),
                 "pane 1 draft must be persisted on focus away"
@@ -611,7 +609,7 @@ fn input_draft_is_per_pane(cx: &mut TestAppContext) {
             // Submit pane 0's draft — the saved entry must be cleared.
             ws.send_terminal_input(window, cx);
             assert_eq!(
-                ws.input_dock.drafts.get(&pane0),
+                ws.input_dock.draft(pane0),
                 None,
                 "submitting must drop the owner pane's saved draft"
             );
@@ -673,8 +671,7 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
             );
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&pane_a)
+                    .draft(pane_a)
                     .map(|draft| draft.text().as_ref()),
                 Some("foo"),
                 "pane A draft persisted on focus away"
@@ -688,7 +685,7 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
                 "pane A draft restored on focus back"
             );
             assert_eq!(
-                ws.input_dock.drafts.get(&pane_b),
+                ws.input_dock.draft(pane_b),
                 None,
                 "pane B has no stored draft"
             );
@@ -714,7 +711,7 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
                 "non-input focus leaves the visible draft untouched"
             );
             assert_eq!(
-                ws.input_dock.owner,
+                ws.input_dock.owner(),
                 Some(pane_a),
                 "non-input focus leaves the owner pointer at pane A"
             );
@@ -729,14 +726,13 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
             assert_ne!(pane_b, file_id);
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&pane_a)
+                    .draft(pane_a)
                     .map(|draft| draft.text().as_ref()),
                 Some("foobar"),
                 "edit made while a non-input pane held focus saves to owner A"
             );
             assert_eq!(
-                ws.input_dock.drafts.get(&file_id),
+                ws.input_dock.draft(file_id),
                 None,
                 "the file pane never stores a draft"
             );
@@ -744,11 +740,10 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
             // Closing an input pane drops its stored draft and clears the owner
             // if it pointed at that pane.
             ws.activate_tab(0, window, cx);
-            assert_eq!(ws.input_dock.owner, Some(pane_a));
+            assert_eq!(ws.input_dock.owner(), Some(pane_a));
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&pane_a)
+                    .draft(pane_a)
                     .map(|draft| draft.text().as_ref()),
                 Some("foobar"),
                 "pane A has a stored draft before close"
@@ -756,12 +751,12 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
 
             ws.close_pane_by_id(pane_a, window, cx);
             assert_eq!(
-                ws.input_dock.drafts.get(&pane_a),
+                ws.input_dock.draft(pane_a),
                 None,
                 "closing pane A drops its draft"
             );
             assert_ne!(
-                ws.input_dock.owner,
+                ws.input_dock.owner(),
                 Some(pane_a),
                 "owner no longer points at the closed pane"
             );

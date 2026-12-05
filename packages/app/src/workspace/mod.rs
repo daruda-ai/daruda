@@ -119,9 +119,9 @@ mod window_close_ops;
 mod window_runtime;
 
 pub(in crate::workspace) use config_sync::ConfigMirrors;
+pub(in crate::workspace) use main_area::lane_runtime::LaneRuntime;
 pub(in crate::workspace) use modal_view::ModalView;
 pub(crate) use pages::pull_requests::render::KEY_CONTEXT as PR_LIST_KEY_CONTEXT;
-pub(in crate::workspace) use persistence::LaneRuntime;
 
 use std::collections::{HashMap, HashSet};
 

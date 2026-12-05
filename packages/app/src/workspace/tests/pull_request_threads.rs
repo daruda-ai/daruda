@@ -6,7 +6,7 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
 use daruda_github::fake::FakeGh;
 
-use super::pull_request_detail::{mergeable, opened, repo};
+use super::pull_request_support::{mergeable, opened, repo};
 use crate::workspace::pages::pull_requests::detail::diff_layout::Side;
 use crate::workspace::pages::pull_requests::detail::thread_actions::ThreadOp;
 use crate::workspace::pages::pull_requests::detail::{PrDetailId, PrTab};
@@ -213,13 +213,7 @@ fn files_opens_review_threads_at_their_lines_and_shares_reply_state(cx: &mut Tes
     f.ws.read_with(&vcx, |ws, cx| {
         let detail = ws.pages.pull_requests.detail().unwrap();
         assert_eq!(detail.tab(), PrTab::Threads);
-        let reply = detail
-            .thread_work()
-            .get("t1")
-            .unwrap()
-            .reply
-            .as_ref()
-            .unwrap();
+        let reply = detail.thread_work().get("t1").unwrap().reply().unwrap();
         assert_eq!(reply.read(cx).value().to_string(), "x");
     });
 }
@@ -327,8 +321,8 @@ fn a_reply_posts_and_a_thread_resolves_each_on_its_own(cx: &mut TestAppContext) 
                 .thread_work()
                 .get("t1")
                 .unwrap()
-                .reply
-                .clone()
+                .reply()
+                .cloned()
                 .unwrap();
             input.update(cx, |input, cx| {
                 input.set_value("Fixed in the next push.", window, cx)
@@ -356,7 +350,7 @@ fn a_reply_posts_and_a_thread_resolves_each_on_its_own(cx: &mut TestAppContext) 
                 let work = detail.thread_work();
                 let text = work
                     .get("t1")
-                    .and_then(|w| w.reply.as_ref())
+                    .and_then(|w| w.reply())
                     .map(|reply| reply.read(cx).value().to_string());
                 let listed = match detail.threads() {
                     Some(crate::workspace::pages::pull_requests::detail::Load::Ready(read)) => {
@@ -366,7 +360,7 @@ fn a_reply_posts_and_a_thread_resolves_each_on_its_own(cx: &mut TestAppContext) 
                 };
                 (
                     text,
-                    work.get("t1").and_then(|w| w.op.clone()),
+                    work.get("t1").and_then(|w| w.op().cloned()),
                     !listed || work.resolved_here("t3"),
                 )
             })
@@ -444,8 +438,8 @@ fn type_a_reply_github_takes_silently(
                 .thread_work()
                 .get("t1")
                 .unwrap()
-                .reply
-                .clone()
+                .reply()
+                .cloned()
                 .unwrap();
             input.update(cx, |input, cx| {
                 input.set_value("Posted after all.", window, cx)
@@ -473,7 +467,7 @@ fn reply_work(f: &GitFixture, vcx: &VisualTestContext) -> Option<(bool, Option<T
         detail
             .thread_work()
             .get("t1")
-            .map(|work| (work.reply.is_some(), work.op.clone()))
+            .map(|work| (work.reply().is_some(), work.op().cloned()))
     })
 }
 

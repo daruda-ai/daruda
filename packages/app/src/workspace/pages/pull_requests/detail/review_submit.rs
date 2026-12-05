@@ -8,7 +8,6 @@
 use daruda_github::{
     DiffSide, GhError, LatestReview, LatestReviewState, RepoId, ReviewEvent, ReviewThreadDraft,
 };
-use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::review_drafts::{DraftOwner, DraftSide, LineCommentDraft};
 use gpui::{Context, Entity, Subscription, Window};
 
@@ -18,7 +17,7 @@ use super::{PrDetailId, PrDetailState};
 use crate::gh_host::GhHost;
 use crate::github::{DraftStore, PrPoller};
 use crate::surface::strings::pull_requests as s;
-use crate::ui::{InputEvent, TextareaState};
+use crate::ui::TextareaState;
 use crate::workspace::Workspace;
 use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 
@@ -237,18 +236,14 @@ impl Workspace {
             .and_then(|owner| DraftStore::of(owner, cx))
             .and_then(|drafts| drafts.review_body)
             .unwrap_or_default();
-        let body = crate::ui::make_markdown_prose_state(
+        let (body, typing) = Self::pr_text_box(
             &kept,
             s::review_placeholder(),
             crate::ui::theme::PR_REPLY_ROWS,
+            move |ws, cx| ws.pr_review_typed(id, cx),
             window,
             cx,
         );
-        let typing = cx.subscribe(&body, move |ws, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                ws.pr_review_typed(id, cx);
-            }
-        });
         body.update(cx, |body, cx| body.focus(window, cx));
         if let Some(detail) = self.pr_detail_mut(id) {
             detail.review = Some(ReviewSubmit {
@@ -612,13 +607,7 @@ impl Workspace {
                 }
             }
             Some(e) => {
-                let report = ErrorReport::new(s::review_submit_failed())
-                    .severity(ErrorSeverity::Error)
-                    .from_error(&e)
-                    .at(file!(), line!())
-                    .dedup("github.pr_review.submit")
-                    .build();
-                self.report_error(report, cx);
+                self.report_pr_write(s::review_submit_failed(), &e, "github.pr_review.submit", cx);
             }
         }
         cx.notify();

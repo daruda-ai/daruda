@@ -5,9 +5,7 @@ use daruda_github::{ActionsJob, GhError};
 use gpui::Context;
 
 use super::{Load, PrDetailId, PrDetailState, PrTab, ReadSlot, ReadTicket, split};
-use crate::gh_host::GhHost;
 use crate::workspace::Workspace;
-use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 
 /// Which checks the tab lists. Chosen by how the tab was reached, and back
 /// to all of them whenever a tab is chosen.
@@ -87,17 +85,15 @@ impl Workspace {
             cx.notify();
             return;
         };
-        let repo = detail.item.repo.clone();
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || {
-                gh.failed_log(&repo, job)
+        self.send_pr_read(
+            id,
+            move |gh, repo, _| {
+                gh.failed_log(repo, job)
                     .map(|raw| daruda_github::prompt::clean_log(&raw))
             },
             move |ws, result, cx| ws.land_pr_check_log(id, job, ticket, result, cx),
-        )
-        .detach();
+            cx,
+        );
         cx.notify();
     }
 

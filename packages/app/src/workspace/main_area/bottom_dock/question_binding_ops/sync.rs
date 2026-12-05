@@ -69,13 +69,13 @@ impl Workspace {
     /// owner changed, every saved draft is refreshed too: the old owner's
     /// text has just become one.
     fn sync_composer_hints(&mut self, cx: &mut Context<Self>) {
-        let owner = self.input_dock.owner;
+        let owner = self.input_dock.owner();
         let panes: Vec<PaneId> = if owner == self.input_dock.question.hinted_owner {
             owner.into_iter().collect()
         } else {
             owner
                 .into_iter()
-                .chain(self.input_dock.drafts.keys().copied())
+                .chain(self.input_dock.draft_panes())
                 .collect()
         };
         self.input_dock.question.hinted_owner = owner;
@@ -87,12 +87,11 @@ impl Workspace {
     /// The one update site of `pane`'s empty-draft hint.
     fn sync_composer_hint(&mut self, pane: PaneId, cx: &mut Context<Self>) {
         if let Some(view) = self.agent_chat_view(pane).cloned() {
-            let empty = if self.input_dock.owner == Some(pane) {
+            let empty = if self.input_dock.is_owner(pane) {
                 self.input_dock.input.read(cx).value().trim().is_empty()
             } else {
                 self.input_dock
-                    .drafts
-                    .get(&pane)
+                    .draft(pane)
                     .is_none_or(|draft| draft.text().trim().is_empty())
             };
             view.update(cx, |v, cx| v.set_composer_hint_empty(empty, cx));
@@ -102,7 +101,7 @@ impl Workspace {
     /// Remember that the owner's text was typed while bound: it stays that
     /// question's answer after a release. An emptied composer forgets.
     fn note_answer_text(&mut self, question: Option<&(PaneId, QuestionComposer)>, cx: &App) {
-        let Some(owner) = self.input_dock.owner else {
+        let Some(owner) = self.input_dock.owner() else {
             return;
         };
         if self.input_dock.input.read(cx).value().trim().is_empty() {
@@ -192,12 +191,11 @@ impl Workspace {
     /// The composer text `pane` holds: the visible one when it owns the
     /// composer, its saved draft otherwise.
     pub(super) fn pane_composer_text(&self, pane: PaneId, cx: &App) -> String {
-        if self.input_dock.owner == Some(pane) {
+        if self.input_dock.is_owner(pane) {
             self.input_dock.input.read(cx).value().to_string()
         } else {
             self.input_dock
-                .drafts
-                .get(&pane)
+                .draft(pane)
                 .map(|draft| draft.text().to_string())
                 .unwrap_or_default()
         }
@@ -210,7 +208,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.input_dock.owner == Some(pane) {
+        if self.input_dock.is_owner(pane) {
             // `set_value` emits `Change` even for the same text.
             if self.input_dock.input.read(cx).value() != text {
                 self.input_dock.input.update(cx, |state, cx| {
@@ -219,11 +217,7 @@ impl Workspace {
                 });
             }
         } else {
-            if text.is_empty() {
-                self.input_dock.drafts.remove(&pane);
-            } else {
-                self.input_dock.drafts.insert(pane, text.into());
-            }
+            self.input_dock.keep_draft(pane, text.into());
             // A saved draft changes outside `sync_composer_hints`, so its
             // hint follows here.
             self.sync_composer_hint(pane, cx);

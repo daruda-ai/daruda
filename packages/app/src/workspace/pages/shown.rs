@@ -102,7 +102,7 @@ impl Workspace {
                 self.respawn_flow_watcher(cx);
             }
             Page::PullRequests => {
-                self.pages.pull_requests.searching_list = false;
+                self.pages.pull_requests.stop_searching_list();
                 self.hide_pr_list(cx);
             }
         }

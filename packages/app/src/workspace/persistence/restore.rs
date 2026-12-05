@@ -9,8 +9,9 @@ use daruda_store::observability::system_info::redact_home;
 use daruda_store::project::{ProjectState, WorkspaceState};
 use gpui::{Context, Window};
 
-use super::{LaneRuntime, anchor_lane_paths_to_project_root};
+use super::anchor_lane_paths_to_project_root;
 use crate::lane::availability::LaneAvailability;
+use crate::workspace::LaneRuntime;
 use crate::workspace::Workspace;
 use crate::workspace::main_area::pane::{self, TabEntry};
 use crate::workspace::main_area::pane_tree::{self as pane_tree};
@@ -302,14 +303,12 @@ impl Workspace {
                         });
                     }
                 }
-                let runtime = LaneRuntime {
-                    preview_tab_id: None,
-                    tabs: TabStrip::restored(tabs, wt_active_tab),
-                    panes: scratch,
-                    focused_pane_id: focused,
+                let runtime = LaneRuntime::restored(
+                    TabStrip::restored(tabs, wt_active_tab),
+                    scratch,
+                    focused,
                     side,
-                    keyboard: Default::default(),
-                };
+                );
                 if wt_ref == self.active {
                     active_focus = Some(runtime.focused_pane_id);
                 }
@@ -358,7 +357,7 @@ impl Workspace {
             // notify a not-yet-cached view (see its doc), and
             // `focused_pane_id` is already restored from the runtime.
             if self.pane_consumes_bottom_input(focus) {
-                self.input_dock.owner = Some(focus);
+                self.input_dock.set_owner(Some(focus));
             }
         }
         self.main_area.pending_resize = true;

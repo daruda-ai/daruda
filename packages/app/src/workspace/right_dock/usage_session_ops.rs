@@ -118,13 +118,7 @@ impl Workspace {
         self.active_runtime_mut()
             .tabs
             .open(TabEntry::single(tab_id, pane_id));
-        if !self.docks.bottom.read(cx).is_open {
-            self.docks.bottom.update(cx, |d, cx| {
-                d.toggle();
-                cx.notify();
-            });
-            self.main_area.pending_resize = true;
-        }
+        self.ensure_bottom_dock_open(cx);
         self.set_focused_pane(pane_id, window, cx);
         self.bump_activity(pane_id);
         self.focus_pane(pane_id, window, cx);

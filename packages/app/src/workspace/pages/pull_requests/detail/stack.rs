@@ -10,9 +10,7 @@ use gpui::Context;
 
 use super::read_slot::{ReadSlot, ReadTicket};
 use super::{PrDetailId, PrDetailState};
-use crate::gh_host::GhHost;
 use crate::workspace::Workspace;
-use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 
 impl PrDetailState {
     /// The stack as last read, kept up while a refresh reads it again: an
@@ -44,14 +42,12 @@ impl Workspace {
             return;
         };
         let ticket = detail.begin_stack_read();
-        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || gh.pr_stack(&repo, number),
+        self.send_pr_read(
+            id,
+            |gh, repo, number| gh.pr_stack(repo, number),
             move |ws, result, cx| ws.land_pr_stack(id, ticket, result, cx),
-        )
-        .detach();
+            cx,
+        );
     }
 
     /// A failed read keeps what was shown: the stack is beside the point
@@ -93,7 +89,7 @@ mod tests {
     /// A newer read wins: the answer to one asked before it is dropped.
     #[test]
     fn an_older_answer_is_dropped() {
-        let item = crate::workspace::tests::pull_request_detail::item(7, "feat");
+        let item = crate::workspace::tests::pull_request_support::item(7, "feat");
         let mut state = PrDetailState::new(PrDetailId(1), item);
         let first = state.begin_stack_read();
         let second = state.begin_stack_read();
@@ -106,7 +102,7 @@ mod tests {
     /// A refresh keeps the stack up until its answer, failed or not.
     #[test]
     fn a_refresh_keeps_the_stack_shown() {
-        let item = crate::workspace::tests::pull_request_detail::item(7, "feat");
+        let item = crate::workspace::tests::pull_request_support::item(7, "feat");
         let mut state = PrDetailState::new(PrDetailId(1), item);
         let first = state.begin_stack_read();
         assert!(

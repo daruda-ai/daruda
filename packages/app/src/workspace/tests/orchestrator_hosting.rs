@@ -327,7 +327,7 @@ fn closing_a_project_stashes_the_orchestrator_draft_for_its_next_open(cx: &mut T
             // The unsent prompt is not lost with the tab — it comes back with
             // it, in whichever project survived.
             assert!(ws.show_orchestrator_tab(window, cx));
-            assert_eq!(ws.input_dock.owner, Some(pane));
+            assert_eq!(ws.input_dock.owner(), Some(pane));
             assert_eq!(
                 ws.input_dock.input.read(cx).value().as_str(),
                 "Keep this unsent prompt"

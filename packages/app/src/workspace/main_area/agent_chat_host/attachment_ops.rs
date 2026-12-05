@@ -206,21 +206,22 @@ impl Workspace {
                 });
                 if let Err(error) = outcome {
                     if !fallback_paths.is_empty() {
-                        if ws.input_dock.owner == Some(pane) {
+                        if ws.input_dock.is_owner(pane) {
                             ws.insert_composer_paths(&fallback_paths, window, cx);
                         } else {
                             // Preserve the original pane's draft if focus changed during loading.
                             let text = ws.shell_quoted_paths(&fallback_paths);
                             let draft = ws
                                 .input_dock
-                                .drafts
-                                .entry(pane)
-                                .or_insert_with(|| crate::ui::InputContent::new(""));
+                                .draft(pane)
+                                .cloned()
+                                .unwrap_or_else(|| crate::ui::InputContent::new(""));
                             let separator = if draft.text().is_empty() { "" } else { " " };
-                            *draft = super::super::file_context::append_text(
-                                draft,
+                            let draft = super::super::file_context::append_text(
+                                &draft,
                                 &format!("{separator}{text}"),
                             );
+                            ws.input_dock.keep_draft(pane, draft);
                         }
                         LogWriter::log(
                             ErrorReport::new("Attachment paths inserted as text")
@@ -290,10 +291,7 @@ impl Workspace {
             self.attachment_error(s::agent_chat::queue_full().to_string(), cx);
             AttachmentSubmitOutcome::Rejected
         };
-        let edge = view.update(cx, |v, cx| v.tick_activity(std::time::Instant::now(), cx));
-        if let Some(outcome) = edge {
-            self.fire_activity_completion(pane, outcome, cx);
-        }
+        self.settle_agent_chat_activity(pane, &view, cx);
         cx.notify();
         submit_outcome
     }

@@ -4,7 +4,6 @@
 //! what was typed, and asking twice is harmless, so trying again is safe.
 
 use daruda_github::{GhError, RepoId, reviewer_name_ok};
-use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::{AppContext as _, Context, Entity, Subscription, Window};
 
 use super::{PrDetailId, PrDetailState};
@@ -229,13 +228,7 @@ impl Workspace {
                 if let Some(requests) = running {
                     requests.op = Some(ReviewerOp::Failed(e.to_string()));
                 }
-                let report = ErrorReport::new(s::reviewers_failed())
-                    .severity(ErrorSeverity::Error)
-                    .from_error(&e)
-                    .at(file!(), line!())
-                    .dedup("github.pr_reviewers.edit")
-                    .build();
-                self.report_error(report, cx);
+                self.report_pr_write(s::reviewers_failed(), &e, "github.pr_reviewers.edit", cx);
             }
         }
         self.refresh_pr_detail(id, cx);

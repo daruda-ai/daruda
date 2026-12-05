@@ -15,7 +15,7 @@ impl Workspace {
         if self
             .pr_detail_mut(id)
             .and_then(|detail| detail.thread_work.work.get(thread))
-            .is_some_and(|work| work.reply.is_some())
+            .is_some_and(|work| work.reply().is_some())
         {
             return;
         }
@@ -32,19 +32,15 @@ impl Workspace {
                     .map(|held| held.text)
             })
             .unwrap_or_default();
-        let reply = crate::ui::make_markdown_prose_state(
+        let typed = thread.to_owned();
+        let (reply, typing) = Self::pr_text_box(
             &draft,
             s::reply_placeholder(),
             crate::ui::theme::PR_REPLY_ROWS,
+            move |ws, cx| ws.pr_reply_typed(id, &typed, cx),
             window,
             cx,
         );
-        let typed = thread.to_owned();
-        let typing = cx.subscribe(&reply, move |ws, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                ws.pr_reply_typed(id, &typed, cx);
-            }
-        });
         reply.update(cx, |reply, cx| reply.focus(window, cx));
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
@@ -54,9 +50,7 @@ impl Workspace {
             .work
             .entry(thread.to_owned())
             .or_default();
-        work.reply = Some(reply);
-        work.typing = Some(typing);
-        work.owner = owner.clone();
+        work.open_reply(reply, typing, owner.clone());
         // Sent before, from another detail or before a restart, and never
         // confirmed: it is checked again rather than offered for Post.
         if work.op.is_none()
@@ -85,7 +79,7 @@ impl Workspace {
             .work
             .entry(thread.to_owned())
             .or_default()
-            .op = Some(ThreadOp::Checking(PendingReply { after, sent }));
+            .hold(PendingReply { after, sent });
         if let Some(read) = read {
             self.send_pr_tab_read(id, read, cx);
         }
@@ -106,8 +100,7 @@ impl Workspace {
             return;
         }
         if let Some(work) = detail.thread_work.work.get_mut(thread) {
-            work.close_reply();
-            work.op = None;
+            work.cancel();
         }
         self.set_pr_reply_draft(id, thread, None, cx);
         cx.notify();
@@ -151,15 +144,12 @@ impl Workspace {
         else {
             return;
         };
-        if work.sent_unsettled() {
-            work.typed_after_send = true;
-        }
+        work.typed();
         let text = work
-            .reply
-            .as_ref()
+            .reply()
             .map(|reply| reply.read(cx).value().to_string())
             .filter(|text| !text.trim().is_empty());
-        if let Some(owner) = work.owner.clone() {
+        if let Some(owner) = work.reply_owner().cloned() {
             DraftStore::set_reply(&owner, thread, text, cx);
         }
         cx.notify();
@@ -198,7 +188,7 @@ impl Workspace {
         let Some(body) = self
             .pr_detail_mut(id)
             .and_then(|detail| detail.thread_work.work.get(thread))
-            .and_then(|work| work.reply.as_ref())
+            .and_then(ThreadWork::reply)
             .map(|reply| reply.read(cx).value().to_string())
             .filter(|body| !body.trim().is_empty())
         else {
@@ -242,7 +232,7 @@ impl Workspace {
                     .thread_work
                     .work
                     .get(thread)
-                    .and_then(|work| work.owner.clone())
+                    .and_then(|work| work.reply_owner().cloned())
             })
             .map(|owner| owner.account);
         let outgoing = Outgoing::to(shown, body.clone(), by);
@@ -304,9 +294,8 @@ impl Workspace {
             && let Some(work) = self
                 .pr_detail_mut(id)
                 .and_then(|detail| detail.thread_work.work.get_mut(&thread))
-            && matches!(work.op, Some(ThreadOp::Failed(ThreadAction::Replying, _)))
         {
-            work.op = Some(ThreadOp::Checking(PendingReply { after, sent }));
+            work.recheck_failed_reply(PendingReply { after, sent });
         }
     }
 
@@ -321,8 +310,7 @@ impl Workspace {
             .thread_work
             .work
             .get(thread)?
-            .reply
-            .as_ref()
+            .reply()
             .map(|reply| reply.read(cx).value().to_string())
             .filter(|text| !text.trim().is_empty())
     }

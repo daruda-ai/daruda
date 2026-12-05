@@ -458,23 +458,21 @@ impl Workspace {
             )
         });
         self.relay_phone_ack_effect(pane_id, effect, cx);
-        let edge = view.update(cx, |v, cx| v.tick_activity(std::time::Instant::now(), cx));
-        if let Some(outcome) = edge {
-            self.fire_activity_completion(pane_id, outcome, cx);
-        } else if failed_to_start_prompt {
-            // Startup can fail before a task's buffered prompt starts a turn;
-            // there is no activity completion edge in that case.
-            if let Some(exec) =
+        let settled = self.settle_agent_chat_activity(pane_id, &view, cx);
+        // Startup can fail before a task's buffered prompt starts a turn;
+        // there is no activity completion edge in that case.
+        if !settled
+            && failed_to_start_prompt
+            && let Some(exec) =
                 crate::runs::RunsHost::pane_execution(self.run_pane(pane_id), cx).cloned()
-            {
-                crate::runs::RunsHost::delivery_failed(
-                    exec,
-                    crate::runs::DeliveryFailure::Dropped(
-                        daruda_store::tasks::machine::UndeliveredReason::ConnectFailed,
-                    ),
-                    cx,
-                );
-            }
+        {
+            crate::runs::RunsHost::delivery_failed(
+                exec,
+                crate::runs::DeliveryFailure::Dropped(
+                    daruda_store::tasks::machine::UndeliveredReason::ConnectFailed,
+                ),
+                cx,
+            );
         }
         self.notify_status_docks(cx);
     }

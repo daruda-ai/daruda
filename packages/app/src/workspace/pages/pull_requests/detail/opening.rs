@@ -98,9 +98,9 @@ impl Workspace {
         if !crate::github::enabled(cx) {
             return;
         }
-        self.pages.pull_requests.pending_open = None;
+        self.pages.pull_requests.forget_awaited_open();
         let searched_alone = self.pages.pull_requests.list_covers_detail();
-        self.pages.pull_requests.searching_list = false;
+        self.pages.pull_requests.stop_searching_list();
         self.select_pr_row((item.repo.clone(), item.pr.number));
         if !self.github_repos().contains(&item.repo) {
             let project = self.lane_scoped.iter().find_map(|(lane, state)| {
@@ -144,19 +144,37 @@ impl Workspace {
     /// Put `item`'s detail on the page: the one already open for that
     /// pull request (a worktree's pane holds it), else a new one.
     fn install_pr_detail(&mut self, item: PrListItem, opening: PrOpening, cx: &mut Context<Self>) {
-        let (hold, reads) = self.pr_detail_for(item, opening, cx);
-        let id = hold.id();
-        self.pages.pull_requests.show_detail(Some(hold));
-        self.settle_pr_details(cx);
-        self.start_pr_detail(id, reads, cx);
+        self.place_pr_detail(
+            item,
+            opening,
+            |ws, hold, _| ws.pages.pull_requests.show_detail(Some(hold)),
+            cx,
+        );
         cx.notify();
+    }
+
+    /// Give `place` a hold on `item`'s detail (the open one, else a new
+    /// one), then settle the details it let go of and start the detail.
+    /// The one way a detail is put up, so none is left unstarted.
+    pub(in crate::workspace::pages::pull_requests) fn place_pr_detail<R>(
+        &mut self,
+        item: PrListItem,
+        opening: PrOpening,
+        place: impl FnOnce(&mut Self, DetailHold, &mut Context<Self>) -> R,
+        cx: &mut Context<Self>,
+    ) -> R {
+        let (hold, start) = self.pr_detail_for(item, opening, cx);
+        let id = hold.id();
+        let placed = place(self, hold, cx);
+        self.settle_pr_details(cx);
+        self.start_pr_detail(id, start, cx);
+        placed
     }
 
     /// A hold on the open detail of `item`'s pull request, or on a new
     /// one, with what is left to do once it is shown. The detail lives as
-    /// long as the hold: the caller gives it to the page or to a pane,
-    /// then starts the detail.
-    pub(in crate::workspace) fn pr_detail_for(
+    /// long as the hold.
+    fn pr_detail_for(
         &mut self,
         item: PrListItem,
         opening: PrOpening,
@@ -203,12 +221,7 @@ impl Workspace {
     }
 
     /// Finish opening detail `id`, now that something shows it.
-    pub(in crate::workspace) fn start_pr_detail(
-        &mut self,
-        id: PrDetailId,
-        start: PrDetailStart,
-        cx: &mut Context<Self>,
-    ) {
+    fn start_pr_detail(&mut self, id: PrDetailId, start: PrDetailStart, cx: &mut Context<Self>) {
         match start {
             PrDetailStart::Shown { at } => self.apply_pr_opening(id, at, cx),
             PrDetailStart::New { read, tab_reads } => {
@@ -233,7 +246,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.pages.pull_requests.pending_open = None;
+        self.pages.pull_requests.forget_awaited_open();
         if let Some(id) = self.pr_detail_id() {
             self.drop_gone_detail(PageDetailId::PullRequest(id), window, cx);
         }
@@ -271,7 +284,7 @@ mod tests {
     /// tab it was left on, it comes back to the file there too.
     #[test]
     fn a_tab_asked_for_opens_and_keeps_the_place_only_on_its_own_tab() {
-        let item = crate::workspace::tests::pull_request_detail::item(7, "feat");
+        let item = crate::workspace::tests::pull_request_support::item(7, "feat");
         let cases = [
             (
                 "no tab: where it was left",

@@ -45,40 +45,32 @@ impl CreatePrModal {
         cx: &mut Context<Self>,
     ) {
         let Some((repo, base)) = self.stack_question(cx) else {
-            self.stack_parent_read = None;
+            self.stack_parent.cancel();
             return;
         };
         let gh = GhHost::global(cx);
-        self.stack_parent_read = Some(cx.spawn_in(window, async move |this, cx| {
-            if let Some(delay) = delay {
-                cx.background_executor().timer(delay).await;
-            }
-            let asked = base.clone();
-            let parent = cx
-                .background_executor()
-                .spawn(async move {
-                    // SILENT-OK: an offer only; a failed read offers none
-                    // and the pull request is created as without it.
-                    let found = gh
-                        .prs_for_branches(&repo, std::slice::from_ref(&base), &[])
-                        .ok()?;
-                    let prs = found.by_branch.get(&base)?;
-                    daruda_github::link::open_for(&base, prs).map(|pr| pr.number)
-                })
-                .await;
-            // SILENT-OK: the form may have closed before GitHub answered.
-            let _ = this.update(cx, |this, cx| {
-                this.stack_parent = parent.map(|number| (asked, number));
-                this.stack_parent_read = None;
-                cx.notify();
-            });
-        }));
+        let asked = base.clone();
+        self.start_keyed_read(
+            |this| &mut this.stack_parent,
+            asked,
+            delay,
+            move || {
+                // SILENT-OK: an offer only; a failed read offers none and
+                // the pull request is created as without it.
+                let found = gh
+                    .prs_for_branches(&repo, std::slice::from_ref(&base), &[])
+                    .ok()?;
+                let prs = found.by_branch.get(&base)?;
+                daruda_github::link::open_for(&base, prs).map(|pr| pr.number)
+            },
+            window,
+            cx,
+        );
     }
 
     /// The pull request the base typed now heads, when one was found.
     pub(super) fn current_stack_parent(&self, cx: &gpui::App) -> Option<u64> {
-        let (base, number) = self.stack_parent.as_ref()?;
-        (Some(base) == self.base_value(cx).as_ref()).then_some(*number)
+        self.stack_parent.current(&self.base_value(cx)?).copied()?
     }
 
     /// What a request carries: the parent, when the user asked to stack
@@ -103,7 +95,7 @@ impl CreatePrModal {
     /// As after creating #483 on #482, GitHub refusing the stacking.
     #[cfg(feature = "screenshot")]
     pub(in crate::workspace::github_ops) fn unstacked_for_shot(mut self) -> Self {
-        self.stack_parent = Some(("sidebar-base".to_owned(), 482));
+        self.stack_parent.seed("sidebar-base".to_owned(), Some(482));
         self.stack_on = Some(482);
         self.state = CreateState::Unstacked {
             left: Unstacked {

@@ -151,7 +151,7 @@ impl Workspace {
         self.show_page(Page::PullRequests, cx);
         // Kept whatever the width now: a window narrowed while searching
         // must still show the list over the detail.
-        self.pages.pull_requests.searching_list = true;
+        self.pages.pull_requests.search_list();
         self.pages
             .pull_requests
             .search
@@ -168,11 +168,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> bool {
         if self.active_page() != Some(Page::PullRequests)
-            || !(self.pages.pull_requests.searching_list || self.pr_search_focused(window, cx))
+            || !(self.pages.pull_requests.searching_list() || self.pr_search_focused(window, cx))
         {
             return false;
         }
-        self.pages.pull_requests.searching_list = false;
+        self.pages.pull_requests.stop_searching_list();
         self.focus_shown_page(window, cx);
         cx.notify();
         true

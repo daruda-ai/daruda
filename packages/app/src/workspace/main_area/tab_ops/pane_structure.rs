@@ -3,7 +3,6 @@
 
 use super::NewPaneKind;
 use crate::workspace::Workspace;
-use crate::workspace::main_area::file_view_pane::images::release_pane_images;
 use crate::workspace::main_area::pane::TabEntry;
 use crate::workspace::main_area::pane_tree::{
     PaneId, SplitDirection, insert_node_at, insert_split_at, remove_pane_from_layout,
@@ -158,13 +157,7 @@ impl Workspace {
         // mark the pane active before `focus_pane` moves keyboard focus there.
         // Mirrors `open_agent_chat_pane`'s reveal + lazy connect.
         if matches!(kind, NewPaneKind::AgentChat) {
-            if !self.docks.bottom.read(cx).is_open {
-                self.docks.bottom.update(cx, |d, cx| {
-                    d.toggle();
-                    cx.notify();
-                });
-                self.main_area.pending_resize = true;
-            }
+            self.ensure_bottom_dock_open(cx);
             self.bump_activity(new_pane_id);
         }
 
@@ -206,9 +199,7 @@ impl Workspace {
         // A pane removal invalidates any in-flight drop-hover target.
         self.main_area.pane_drop_hover = None;
         remove_pane_from_layout(&mut self.tab_at_mut(tab_index).layout, pane_id);
-        self.forget_panes(&[pane_id], cx);
-        release_pane_images(&mut self.active_runtime_mut().panes, &[pane_id], window, cx);
-        self.active_runtime_mut().panes.retain(|p| p.id != pane_id);
+        self.drop_panes(self.active, &[pane_id], window, cx);
 
         if tab_index == self.active_runtime().tabs.active_index() {
             self.refocus_tabs_after_close(next_focus, window, cx);

@@ -261,7 +261,15 @@ impl Workspace {
                         return false;
                     }
                 }
-                _ => return false,
+                // Named rather than `_`, so a new plan is decided here too.
+                // A pane half is no strip slot: these are not planned for it.
+                Some(
+                    TabDropPlan::Reorder { .. }
+                    | TabDropPlan::SendAside { .. }
+                    | TabDropPlan::SendBack { .. }
+                    | TabDropPlan::Refuse,
+                )
+                | None => return false,
             }
             ws.merge_tab_into_pane(
                 dragged_tab_id,

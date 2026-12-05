@@ -3,7 +3,7 @@
 
 use futures::{FutureExt as _, StreamExt as _};
 
-use super::tests::{expect_ping, make_window};
+use super::tests::{Outbox, bridged_pane, expect_ping};
 use crate::remote_channel::bridge::{
     BotQuestionOutcome, PingPrompt, QuestionButton, QuestionPrompt, QuestionPromptRef,
     QuestionReply,
@@ -14,27 +14,6 @@ use crate::surface::strings as s;
 use crate::workspace::main_area::pane_tree::PaneId;
 use daruda_acp::{QuestionField, QuestionFieldKind, QuestionOption, QuestionRequest};
 use daruda_chat::view::QuestionEnd;
-
-type Outbox = crate::telegram::global::TestOutbox;
-
-/// A paired bridge that sends whatever the presence gate would, and one agent
-/// chat pane.
-fn bridged_pane(cx: &mut gpui::TestAppContext) -> (Outbox, gpui::Entity<super::Workspace>, PaneId) {
-    let outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
-    config.telegram.only_when_away = false;
-    cx.update(crate::app_presence::init);
-    let (handle, workspace) = make_window(cx, &config);
-    let pane = handle
-        .update(cx, |_, window, cx| {
-            workspace.update(cx, |ws, cx| ws.open_agent_chat_pane_for_test(window, cx))
-        })
-        .unwrap();
-    cx.run_until_parked();
-    (outbound, workspace, pane)
-}
 
 fn option(value: &str) -> QuestionOption {
     QuestionOption {

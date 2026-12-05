@@ -149,7 +149,7 @@ async fn selecting_a_split_session_updates_the_input_owner_and_tab_focus(cx: &mu
             );
             let second = ws.active_runtime().focused_pane_id;
             assert_ne!(first, second);
-            ws.input_dock.drafts.insert(first, "first draft".into());
+            ws.input_dock.keep_draft(first, "first draft".into());
             ws.input_dock
                 .input
                 .update(cx, |input, cx| input.set_value("second draft", window, cx));
@@ -159,12 +159,11 @@ async fn selecting_a_split_session_updates_the_input_owner_and_tab_focus(cx: &mu
                 .unwrap();
             ws.activate_dock_session(ws.active, &row, window, cx);
             assert_eq!(ws.active_runtime().focused_pane_id, first);
-            assert_eq!(ws.input_dock.owner, Some(first));
+            assert_eq!(ws.input_dock.owner(), Some(first));
             assert_eq!(ws.input_dock.input.read(cx).value().as_str(), "first draft");
             assert_eq!(
                 ws.input_dock
-                    .drafts
-                    .get(&second)
+                    .draft(second)
                     .map(|draft| draft.text().as_ref()),
                 Some("second draft")
             );

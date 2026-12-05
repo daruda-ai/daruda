@@ -79,15 +79,13 @@ impl Workspace {
                         .filter(|tab| !self.is_orchestrator_tab(tab))
                         .count()
                         .min(s.tabs.len().saturating_sub(1));
-                    // A pull request pane keeps which pull request it is;
-                    // what it showed is read from GitHub again.
+                    // The rule restore applies, so a side tab saved is one
+                    // restore takes back.
                     let kept = |tab: &&crate::workspace::main_area::side_group::SideTab| {
                         panes_src
                             .iter()
                             .find(|pane| pane.id == tab.pane)
-                            .is_some_and(|pane| {
-                                pane.is_file() || pane.content.as_pull_request().is_some()
-                            })
+                            .is_some_and(crate::workspace::main_area::side_ops::side_hosts)
                     };
                     let shown = rt.side.active_index();
                     let side_tabs: Vec<_> = rt.side.tabs().iter().filter(kept).collect();

@@ -34,14 +34,14 @@ pub(in crate::workspace) struct InputDock {
     pub(in crate::workspace) visible: bool,
     /// Per-pane unsent text and reference snapshots, swapped by recipient
     /// binding. Empty drafts and closed panes are removed rather than retained.
-    pub(in crate::workspace) drafts: HashMap<PaneId, crate::ui::InputContent>,
+    drafts: HashMap<PaneId, crate::ui::InputContent>,
     /// The input-capable pane whose draft is currently visible in `input` —
     /// the last-focused or explicitly selected Terminal / AgentChat pane. Draft saves key off this
     /// rather than the outgoing `focused_pane_id`, so text typed while a
     /// non-input pane (File / TaskEdit) held focus still saves to the pane it
     /// was meant for on the next input-pane focus. `None` until the first
     /// input-capable pane is focused.
-    pub(in crate::workspace) owner: Option<PaneId>,
+    owner: Option<PaneId>,
     /// What the host remembers about the question the composer answers.
     pub(in crate::workspace) question: super::question_binding_ops::QuestionMarks,
     /// The slash-command list open over the composer, recomputed on every
@@ -56,6 +56,55 @@ pub(in crate::workspace) struct SlashMenu {
 }
 
 impl InputDock {
+    /// The pane whose text the input shows now.
+    pub(in crate::workspace) fn owner(&self) -> Option<PaneId> {
+        self.owner
+    }
+
+    pub(in crate::workspace) fn is_owner(&self, pane: PaneId) -> bool {
+        self.owner == Some(pane)
+    }
+
+    /// The input now shows `pane`'s text, or no pane's.
+    pub(in crate::workspace) fn set_owner(&mut self, pane: Option<PaneId>) {
+        self.owner = pane;
+    }
+
+    /// What `pane` typed and has not sent, kept while it is not the owner.
+    pub(in crate::workspace) fn draft(&self, pane: PaneId) -> Option<&crate::ui::InputContent> {
+        self.drafts.get(&pane)
+    }
+
+    /// The panes holding a draft.
+    pub(in crate::workspace) fn draft_panes(&self) -> impl Iterator<Item = PaneId> + '_ {
+        self.drafts.keys().copied()
+    }
+
+    /// Keep `content` as `pane`'s draft; an empty one is not kept.
+    pub(in crate::workspace) fn keep_draft(
+        &mut self,
+        pane: PaneId,
+        content: crate::ui::InputContent,
+    ) {
+        if content.text().is_empty() {
+            self.drafts.remove(&pane);
+        } else {
+            self.drafts.insert(pane, content);
+        }
+    }
+
+    pub(in crate::workspace) fn drop_draft(&mut self, pane: PaneId) {
+        self.drafts.remove(&pane);
+    }
+
+    /// `pane` is gone: its draft goes, and the input no longer shows it.
+    pub(in crate::workspace) fn forget(&mut self, pane: PaneId) {
+        self.drafts.remove(&pane);
+        if self.owner == Some(pane) {
+            self.owner = None;
+        }
+    }
+
     /// Rows the composer may grow to: the configured cap, or the setting's
     /// ceiling while the user has expanded it.
     pub(in crate::workspace) fn requested_max_rows(&self, configured: u8) -> usize {

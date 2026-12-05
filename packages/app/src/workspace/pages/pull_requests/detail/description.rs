@@ -4,7 +4,6 @@
 //! viewer GitHub lets edit it.
 
 use daruda_github::{Conversation, GhError};
-use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::{Context, Entity, Subscription, Window};
 
 use super::read_slot::{ReadSlot, ReadTicket};
@@ -12,7 +11,7 @@ use super::{Load, PrDetailId, PrDetailState};
 use crate::gh_host::GhHost;
 use crate::github::{DraftStore, PrPoller};
 use crate::surface::strings::pull_requests as s;
-use crate::ui::{InputEvent, TextareaState};
+use crate::ui::TextareaState;
 use crate::workspace::Workspace;
 use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 use daruda_store::review_drafts::{DescriptionDraft, DraftOwner};
@@ -101,17 +100,12 @@ impl Workspace {
         ticket: ReadTicket,
         cx: &mut Context<Self>,
     ) {
-        let Some(detail) = self.pr_detail_mut(id) else {
-            return;
-        };
-        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || gh.pr_conversation(&repo, number),
+        self.send_pr_read(
+            id,
+            |gh, repo, number| gh.pr_conversation(repo, number),
             move |ws, result, cx| ws.land_pr_conversation(id, ticket, result, cx),
-        )
-        .detach();
+            cx,
+        );
     }
 
     pub(in crate::workspace) fn land_pr_conversation(
@@ -124,10 +118,7 @@ impl Workspace {
         let Some(slot) = self.pr_detail_mut(id).and_then(|d| d.conversation.as_mut()) else {
             return;
         };
-        let (answer, error) = match result {
-            Ok(read) => (Ok(read), None),
-            Err(e) => (Err(e.to_string()), Some(e)),
-        };
+        let (answer, error) = super::split(result);
         if !slot.land(ticket, answer) {
             return;
         }
@@ -162,18 +153,14 @@ impl Workspace {
             Some(draft) => (draft.base, draft.text),
             None => (body.clone(), body),
         };
-        let input = crate::ui::make_markdown_prose_state(
+        let (input, typing) = Self::pr_text_box(
             &text,
             "",
             crate::ui::theme::PR_BODY_EDIT_ROWS,
+            move |ws, cx| ws.pr_body_typed(id, cx),
             window,
             cx,
         );
-        let typing = cx.subscribe(&input, move |ws, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                ws.pr_body_typed(id, cx);
-            }
-        });
         input.update(cx, |input, cx| input.focus(window, cx));
         if let Some(detail) = self.pr_detail_mut(id) {
             detail.body_edit = Some(BodyEdit {
@@ -344,13 +331,7 @@ impl Workspace {
                 if let Some(edit) = saving {
                     edit.state = SaveState::Failed(e.to_string());
                 }
-                let report = ErrorReport::new(s::body_save_failed())
-                    .severity(ErrorSeverity::Error)
-                    .from_error(&e)
-                    .at(file!(), line!())
-                    .dedup("github.pr_body.save")
-                    .build();
-                self.report_error(report, cx);
+                self.report_pr_write(s::body_save_failed(), &e, "github.pr_body.save", cx);
             }
         }
         cx.notify();

@@ -5,7 +5,7 @@
 use daruda_github::{PrStack, PrState, StackEntry, StackRead};
 use gpui::{TestAppContext, VisualTestContext};
 
-use super::pull_request_detail::{item, open, repo, window};
+use super::pull_request_support::{item, open, repo, window};
 use crate::workspace::pages::pull_requests::detail::view::{DetailBody, StackView};
 
 fn entry(position: u32, number: u64) -> StackEntry {
@@ -58,7 +58,7 @@ fn a_stacked_pull_request_shows_its_stack_and_goes_to_the_others(cx: &mut TestAp
     gh.set_pr_detail(
         &repo(),
         6,
-        crate::workspace::tests::pull_request_detail::mergeable(6, "base-work"),
+        crate::workspace::tests::pull_request_support::mergeable(6, "base-work"),
     );
     let mut vcx = VisualTestContext::from_window(f.window.into(), cx);
     vcx.update(|window, cx| {
@@ -88,7 +88,7 @@ fn a_server_without_stacks_shows_none(cx: &mut TestAppContext) {
 }
 
 fn refresh(f: &super::GitFixture, cx: &mut TestAppContext) {
-    let id = super::pull_request_detail::id(f, cx);
+    let id = super::pull_request_support::id(f, cx);
     f.ws.update(cx, |ws, cx| ws.refresh_pr_detail(id, cx));
     cx.run_until_parked();
 }

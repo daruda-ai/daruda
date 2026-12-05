@@ -7,7 +7,7 @@
 //! floating ghost, and the Workspace methods the render closures dispatch
 //! to live here; the actual splice is `Workspace::move_tab` in
 //! `tab_ops.rs`. Transient drag state is the single source of truth in
-//! `MainAreaContext.{tab_hover_switch,tab_reorder_preview}`.
+//! `MainAreaContext::tab_drag` (`TabDragState`).
 //!
 //! Per-tab-cell listeners (not one container listener, unlike
 //! `PaneHeaderDrag`): each cell's `on_drag_move` carries its own
@@ -245,9 +245,9 @@ impl Workspace {
     /// Arm (or re-arm) the hover-to-switch timer for `tab_id`. Hovering the
     /// same tab while a countdown is already running is a no-op — only a
     /// *different* `tab_id` restarts the delay. Overwriting
-    /// `tab_hover_switch` drops the previous `Task`, which cancels it
-    /// (mirrors GPUI's own tooltip-delay mechanism). Exposed at
-    /// `pub(super)` (rather than private) so the
+    /// `tab_drag.hover_switch` drops the previous `Task`, which cancels it
+    /// (mirrors GPUI's own tooltip-delay mechanism). Exposed beyond this
+    /// module (rather than private) so the
     /// stale-timer-cancellation guarantee is directly testable — the
     /// `DragMoveEvent` this is normally reached through cannot be
     /// constructed outside `gpui` itself (private fields), so tests must

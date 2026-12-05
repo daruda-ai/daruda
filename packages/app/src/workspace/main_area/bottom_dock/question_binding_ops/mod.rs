@@ -110,12 +110,11 @@ impl Workspace {
         pane: PaneId,
         cx: &mut gpui::Context<Self>,
     ) -> bool {
-        let has_references = if self.input_dock.owner == Some(pane) {
+        let has_references = if self.input_dock.is_owner(pane) {
             !self.input_dock.input.read(cx).tokens().is_empty()
         } else {
             self.input_dock
-                .drafts
-                .get(&pane)
+                .draft(pane)
                 .is_some_and(|draft| !draft.tokens().is_empty())
         };
         if has_references {

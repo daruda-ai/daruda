@@ -482,7 +482,7 @@ fn internal_notice_preserves_workspace_composer_and_queued_edit(cx: &mut TestApp
                     view.begin_edit(id, cx);
                     id
                 });
-                ws.input_dock.owner = Some(target.pane.into());
+                ws.input_dock.set_owner(Some(target.pane.into()));
                 ws.input_dock.input.update(cx, |input, cx| {
                     input.set_value("unfinished composer", window, cx)
                 });

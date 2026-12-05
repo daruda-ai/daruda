@@ -53,7 +53,7 @@ pub(in crate::workspace) struct PullRequestsPage {
     pub(in crate::workspace) cache: PrListCache,
     search: Entity<InputState>,
     /// A narrow detail temporarily gives the list its space during search.
-    pub(super) searching_list: bool,
+    searching_list: bool,
     /// Only the latest explicit link read may navigate this window when it returns.
     pending_open: Option<u64>,
     /// Pull requests a worktree is being made for, so their rows do not
@@ -122,6 +122,21 @@ impl PullRequestsPage {
             .any(detail::PrDetailState::reveals_comment)
     }
 
+    /// The search field took the keyboard: the list is searched, over the
+    /// detail when they do not both fit.
+    pub(super) fn search_list(&mut self) {
+        self.searching_list = true;
+    }
+
+    /// The search is left, or a detail is opened from it.
+    pub(super) fn stop_searching_list(&mut self) {
+        self.searching_list = false;
+    }
+
+    pub(super) fn searching_list(&self) -> bool {
+        self.searching_list
+    }
+
     /// Whether the search puts the list where the detail would be: only
     /// while the list is not drawn beside it, so a split keeps both.
     pub(in crate::workspace) fn list_covers_detail(&self) -> bool {
@@ -142,9 +157,29 @@ impl PullRequestsPage {
         self.show_detail(next);
     }
 
+    /// A read of a pull request link is out as open `ticket`: only the
+    /// latest such open may take the window where it asked to go.
+    fn await_open(&mut self, ticket: u64) {
+        self.pending_open = Some(ticket);
+    }
+
+    /// An open made since overrides the one awaited.
+    fn forget_awaited_open(&mut self) {
+        self.pending_open = None;
+    }
+
+    /// True once, for the open still awaited when its read lands.
+    fn take_awaited_open(&mut self, ticket: u64) -> bool {
+        let latest = self.pending_open == Some(ticket);
+        if latest {
+            self.pending_open = None;
+        }
+        latest
+    }
+
     /// Show over the list the detail `next` holds, or none.
     pub(in crate::workspace) fn show_detail(&mut self, next: Option<details::DetailHold>) {
-        self.searching_list = false;
+        self.stop_searching_list();
         self.details.show_on_page(next);
     }
 

@@ -203,12 +203,7 @@ impl Workspace {
         };
         let token = context.into_token(&reference, &path.to_string_lossy());
         self.activate_bottom_input(cx);
-        if !self.docks.bottom.read(cx).is_open {
-            self.docks.bottom.update(cx, |dock, cx| {
-                dock.toggle();
-                cx.notify();
-            });
-        }
+        self.ensure_bottom_dock_open(cx);
         let result = self.input_dock.input.update(cx, |state, cx| {
             let token = token?;
             let cursor = state.cursor();

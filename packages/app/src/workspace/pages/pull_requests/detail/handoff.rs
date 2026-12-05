@@ -477,19 +477,16 @@ impl Workspace {
         let Prepared::Ready(prompt) = &held.prompt else {
             return;
         };
-        let input = crate::ui::make_markdown_prose_state(
+        let (input, typing) = Self::pr_text_box(
             prompt,
             "",
             crate::ui::theme::PR_BODY_EDIT_ROWS,
+            |_, cx| cx.notify(),
             window,
             cx,
         );
-        cx.subscribe(&input, |_, _, event: &crate::ui::InputEvent, cx| {
-            if matches!(event, crate::ui::InputEvent::Change) {
-                cx.notify();
-            }
-        })
-        .detach();
+        // Only redraws; it ends with the box it watches.
+        typing.detach();
         input.update(cx, |input, cx| input.focus(window, cx));
         held.editor = Some(input);
         cx.notify();

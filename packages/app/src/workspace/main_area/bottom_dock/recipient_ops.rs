@@ -27,7 +27,7 @@ impl Workspace {
             return Some(focused);
         }
         self.input_dock
-            .owner
+            .owner()
             .filter(|id| self.pane_consumes_bottom_input(*id))
     }
 
@@ -37,24 +37,19 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.pane_consumes_bottom_input(id) || self.input_dock.owner == Some(id) {
+        if !self.pane_consumes_bottom_input(id) || self.input_dock.is_owner(id) {
             return;
         }
         let current = self.input_dock.input.read(cx).content();
-        if let Some(owner) = self.input_dock.owner {
-            if current.text().is_empty() {
-                self.input_dock.drafts.remove(&owner);
-            } else {
-                self.input_dock.drafts.insert(owner, current);
-            }
+        if let Some(owner) = self.input_dock.owner() {
+            self.input_dock.keep_draft(owner, current);
         }
         let incoming = self
             .input_dock
-            .drafts
-            .get(&id)
+            .draft(id)
             .cloned()
             .unwrap_or_else(|| crate::ui::InputContent::new(""));
-        self.input_dock.owner = Some(id);
+        self.input_dock.set_owner(Some(id));
         self.input_dock.input.update(cx, |state, cx| {
             state.set_value(incoming, window, cx);
             state.move_cursor_to_end(cx);

@@ -162,10 +162,7 @@ impl Workspace {
         // firing defers to the pulse tick that catches the
         // quiescence settle. Task runs in chats settle off this
         // edge; chats write no status-file hooks.
-        let edge = view.update(cx, |v, cx| v.tick_activity(std::time::Instant::now(), cx));
-        if let Some(outcome) = edge {
-            self.fire_activity_completion(pane_id, outcome, cx);
-        }
+        self.settle_agent_chat_activity(pane_id, &view, cx);
         if super::lane_status::session_status(view.read(cx)) != before {
             self.notify_status_docks(cx);
         }

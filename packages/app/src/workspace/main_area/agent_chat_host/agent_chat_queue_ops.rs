@@ -22,9 +22,13 @@ use daruda_chat::view::{
 /// person-authored subset of `PromptOrigin`. A host notice is not a member,
 /// since classifying its text as a slash command could reset the session
 /// (`/clear`); notices go to `AgentChatView::try_send_internal_prompt_text`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum UserPromptOrigin {
-    InApp,
+    /// Typed in the app; a task's prompt names its run, so the chat reports
+    /// whether it reached the wire.
+    InApp {
+        task: Option<ExecutionRef>,
+    },
     Phone,
     Orchestrator,
 }
@@ -55,19 +59,23 @@ impl Workspace {
         task: Option<ExecutionRef>,
         cx: &mut Context<Self>,
     ) -> Option<PromptDispatch> {
-        self.send_agent_user_prompt_text(pane_id, text, UserPromptOrigin::InApp, task, cx)
+        self.send_agent_user_prompt_text(pane_id, text, UserPromptOrigin::InApp { task }, cx)
     }
 
+    /// A prompt whose sender gets no answer of its own: a full queue is
+    /// toasted, and a task's run is told when its prompt is dropped.
     fn send_agent_user_prompt_text(
         &mut self,
         pane_id: PaneId,
         text: String,
         origin: UserPromptOrigin,
-        task: Option<ExecutionRef>,
         cx: &mut Context<Self>,
     ) -> Option<PromptDispatch> {
-        let dispatch =
-            self.send_agent_prompt_text_with_origin(pane_id, text, origin, task.clone(), cx);
+        let task = match &origin {
+            UserPromptOrigin::InApp { task } => task.clone(),
+            UserPromptOrigin::Phone | UserPromptOrigin::Orchestrator => None,
+        };
+        let dispatch = self.send_agent_prompt_text_with_origin(pane_id, text, origin, cx);
         if dispatch == Some(PromptDispatch::QueueFull) {
             self.report_error(
                 ErrorReport::new(s::agent_chat::queue_full())
@@ -127,7 +135,9 @@ impl Workspace {
         text: String,
         cx: &mut Context<Self>,
     ) -> Option<PromptDispatch> {
-        self.send_agent_prompt_text_with_origin(pane_id, text, UserPromptOrigin::Phone, None, cx)
+        // Not through `send_agent_user_prompt_text`: the phone's reply says
+        // what became of the prompt, so there is nothing to toast.
+        self.send_agent_prompt_text_with_origin(pane_id, text, UserPromptOrigin::Phone, cx)
     }
 
     pub(in crate::workspace) fn send_agent_prompt_text_from_orchestrator(
@@ -136,7 +146,7 @@ impl Workspace {
         text: String,
         cx: &mut Context<Self>,
     ) -> Option<PromptDispatch> {
-        self.send_agent_user_prompt_text(pane_id, text, UserPromptOrigin::Orchestrator, None, cx)
+        self.send_agent_user_prompt_text(pane_id, text, UserPromptOrigin::Orchestrator, cx)
     }
 
     fn send_agent_prompt_text_with_origin(
@@ -144,7 +154,6 @@ impl Workspace {
         pane_id: PaneId,
         text: String,
         origin: UserPromptOrigin,
-        task: Option<ExecutionRef>,
         cx: &mut Context<Self>,
     ) -> Option<PromptDispatch> {
         if self.agent_chat_view(pane_id)?.read(cx).is_read_only() {
@@ -158,7 +167,8 @@ impl Workspace {
             );
             return Some(PromptDispatch::ReadOnly);
         }
-        let dispatch = if task.is_some() {
+        // A task's prompt is its text, never a command.
+        let dispatch = if matches!(origin, UserPromptOrigin::InApp { task: Some(_) }) {
             SlashDispatch::Forward
         } else {
             classify_slash(&text)
@@ -170,17 +180,17 @@ impl Workspace {
             }
             SlashDispatch::Forward => {
                 let view = self.agent_chat_view(pane_id).cloned()?;
-                let prompt_dispatch = match (origin, task) {
-                    (UserPromptOrigin::Phone, _) => {
+                let prompt_dispatch = match origin {
+                    UserPromptOrigin::Phone => {
                         view.update(cx, |v, cx| v.send_prompt_text_from_phone(text, cx))
                     }
-                    (UserPromptOrigin::Orchestrator, _) => {
+                    UserPromptOrigin::Orchestrator => {
                         view.update(cx, |v, cx| v.send_orchestrator_prompt_text(text, cx))
                     }
-                    (UserPromptOrigin::InApp, Some(task)) => {
+                    UserPromptOrigin::InApp { task: Some(task) } => {
                         view.update(cx, |v, cx| v.send_task_prompt_text(text, task, cx))
                     }
-                    (UserPromptOrigin::InApp, None) => {
+                    UserPromptOrigin::InApp { task: None } => {
                         view.update(cx, |v, cx| v.send_prompt_text(text, cx))
                     }
                 };
@@ -203,12 +213,26 @@ impl Workspace {
         let Some(view) = self.agent_chat_view(pane_id).cloned() else {
             return;
         };
+        self.settle_agent_chat_activity(pane_id, &view, cx);
+    }
+
+    /// Advance `view`'s activity span to now and, when that ended its busy
+    /// span, fire the completion: the one route from a tick to
+    /// `fire_activity_completion` outside the pulse. True when it fired.
+    pub(in crate::workspace) fn settle_agent_chat_activity(
+        &mut self,
+        pane_id: PaneId,
+        view: &Entity<AgentChatView>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let edge = view.update(cx, |view, cx| {
             view.tick_activity(std::time::Instant::now(), cx)
         });
-        if let Some(outcome) = edge {
-            self.fire_activity_completion(pane_id, outcome, cx);
-        }
+        let Some(outcome) = edge else {
+            return false;
+        };
+        self.fire_activity_completion(pane_id, outcome, cx);
+        true
     }
 
     /// Remove a single queued prompt from an Agent chat pane. Shim for the
@@ -406,11 +430,6 @@ impl Workspace {
         if self.is_orchestrator_pane(pane_id) {
             crate::control::approval::withdraw_all(cx);
         }
-        let edge = view.update(cx, |view, cx| {
-            view.tick_activity(std::time::Instant::now(), cx)
-        });
-        if let Some(outcome) = edge {
-            self.fire_activity_completion(pane_id, outcome, cx);
-        }
+        self.settle_agent_chat_activity(pane_id, view, cx);
     }
 }

@@ -1,118 +1,20 @@
 //! Workspace state persistence — save / restore project state plus the
 //! helpers (`serialize_layout`, `normalize_ratios`, `rebuild_layout`)
 //! translating between the in-memory pane tree and the on-disk JSON form.
-//! Owns `LaneRuntime`, the per-lane runtime in the single `runtimes` map.
 
 use crate::workspace::main_area::file_view_pane::FileOrigin;
 
 use gpui::App;
 
 use super::Workspace;
+use crate::workspace::LaneRuntime;
 use crate::workspace::main_area::pane::{self, TabEntry};
 use crate::workspace::main_area::pane_tree::{self as pane_tree};
 use daruda_transcript::fold_mode::FoldMode;
 
-use crate::workspace::main_area::side_group::{KeyboardIn, PanePlace};
-use crate::workspace::main_area::tab_strip::TabId;
-use crate::workspace::main_area::tab_strip::TabStrip;
-
 mod rebuild;
 mod restore;
 mod save;
-
-/// Runtime tab/pane state of a single lane. One of these lives in
-/// `MainAreaContext::runtimes` per lane; the active lane is just the
-/// entry under `Workspace::active`. Switching lanes re-points that key
-/// rather than moving any fields.
-#[derive(Default)]
-pub(in crate::workspace) struct LaneRuntime {
-    /// The tabs, the one shown and the ones shown before it.
-    pub tabs: TabStrip,
-    pub panes: Vec<pane::Pane>,
-    pub focused_pane_id: pane_tree::PaneId,
-    /// Id of the tab a left-dock preview opened, among these or the side
-    /// tabs, if one is still open. The
-    /// *only* tab a later preview may replace — anything the user committed
-    /// to by entering it (Enter, a flow, an agent link) is not this one, and
-    /// so survives skimming. One `Option` rather than a flag per tab, like
-    /// zed's `Pane::preview_item_id`: two preview tabs is not a state that
-    /// needs representing.
-    ///
-    /// Not serialized, for the reason the tabs shown before are not:
-    /// previewing is a thing the user is doing right now, and a restored
-    /// session is not in the middle of it. A restored tab is simply committed, so the first
-    /// skim after a restart opens one new tab and reuses it from then on.
-    ///
-    /// Private: claimed and released through [`Self::claim_preview`] and
-    /// [`Self::release_preview`].
-    preview_tab_id: Option<TabId>,
-    /// The tabs shown beside these: files, diffs and a pull request kept
-    /// in view while the tabs on the left change.
-    pub side: crate::workspace::main_area::side_group::SideGroup,
-    /// Which of the two groups the keyboard is in. Written by
-    /// `Workspace::focus_pane` only; read through [`Self::keyboard_in`].
-    pub(in crate::workspace) keyboard: KeyboardIn,
-}
-
-impl LaneRuntime {
-    /// A worktree opened with one tab of one pane, the keyboard in it.
-    pub(in crate::workspace) fn of_one_tab(tab: pane::TabEntry, pane: pane::Pane) -> Self {
-        Self {
-            focused_pane_id: pane.id,
-            tabs: TabStrip::restored(vec![tab], 0),
-            panes: vec![pane],
-            ..Self::default()
-        }
-    }
-
-    /// The scratch tab: the one a later skim replaces, if it is still open.
-    pub(in crate::workspace) fn preview_tab(&self) -> Option<TabId> {
-        self.preview_tab_id
-    }
-
-    /// Make `tab` the scratch tab; the one that was is kept as it is.
-    pub(in crate::workspace) fn claim_preview(&mut self, tab: TabId) {
-        self.preview_tab_id = Some(tab);
-    }
-
-    /// `tab` is kept from now on: entered, moved by hand or gone. Another
-    /// tab's claim stands.
-    pub(in crate::workspace) fn release_preview(&mut self, tab: TabId) {
-        if self.preview_tab_id == Some(tab) {
-            self.preview_tab_id = None;
-        }
-    }
-
-    /// Where `pane` sits: a side tab, or a tab's split tree.
-    pub(in crate::workspace) fn place_of(&self, pane: pane_tree::PaneId) -> Option<PanePlace> {
-        self.side
-            .position_of(pane)
-            .map(PanePlace::Side)
-            .or_else(|| {
-                self.tabs
-                    .iter()
-                    .position(|tab| tab.layout.contains(pane))
-                    .map(PanePlace::Tab)
-            })
-    }
-
-    /// The group the keyboard is in. It can be in the side group only
-    /// while that has a pane on show.
-    pub(in crate::workspace) fn keyboard_in(&self) -> KeyboardIn {
-        match self.keyboard {
-            KeyboardIn::Side if self.side.shown_pane().is_some() => KeyboardIn::Side,
-            KeyboardIn::Side | KeyboardIn::Tabs => KeyboardIn::Tabs,
-        }
-    }
-
-    /// The pane the keyboard is in: the side group's, or the focused one.
-    pub(in crate::workspace) fn keyboard_pane(&self) -> pane_tree::PaneId {
-        match (self.keyboard_in(), self.side.shown_pane()) {
-            (KeyboardIn::Side, Some(pane)) => pane,
-            _ => self.focused_pane_id,
-        }
-    }
-}
 
 impl Workspace {
     fn restore_terminal_output_for(
@@ -132,10 +34,7 @@ impl Workspace {
             })
             .map_or(user.shell.restore_output, |shell| shell.restore_output)
     }
-    /// The active lane's live runtime, resolved from `runtimes` by
-    /// `self.active`. Invariant: the entry is seeded at construction, on
-    /// every `activate_lane`, and on `reset_to_empty_workspace`, so the
-    /// `expect` never fires in correct code.
+
     /// Point the window at `target`, seeding its runtime first so
     /// [`Self::active_runtime`] holds from the next line on.
     pub(in crate::workspace) fn set_active(&mut self, target: daruda_store::project::LaneRef) {
@@ -143,6 +42,10 @@ impl Workspace {
         self.active = target;
     }
 
+    /// The active lane's live runtime, resolved from `runtimes` by
+    /// `self.active`. Invariant: the entry is seeded at construction, on
+    /// every `activate_lane`, and on `reset_to_empty_workspace`, so the
+    /// `expect` never fires in correct code.
     pub(in crate::workspace) fn active_runtime(&self) -> &LaneRuntime {
         self.main_area
             .runtimes
@@ -386,58 +289,62 @@ fn serialize_pane_content(
     cx: &App,
 ) -> daruda_store::project::SerializedPaneContent {
     use daruda_store::project::SerializedPaneContent as Content;
-    if let Some(fv) = pane.file_view() {
-        let (staged, range) = fv.source.to_serialized();
-        return Content::File(daruda_store::project::SerializedFileContent {
-            lane_id: lane,
-            path: fv.path.clone(),
-            staged,
-            range,
-            view_mode: serialize_view_mode(fv.view_mode),
-            reference: fv.origin == FileOrigin::Reference,
-        });
-    }
-    if let Some(pr) = pane.content.as_pull_request() {
-        return Content::PullRequest(daruda_store::project::SerializedPullRequestContent {
-            host: pr.repo.host().to_owned(),
-            owner: pr.repo.owner().to_owned(),
-            name: pr.repo.name().to_owned(),
-            number: pr.number,
-        });
-    }
-    if let Some(ac) = pane.agent_chat_content() {
-        let v = ac.view.read(cx);
-        // Only explicit choices are written, so an untouched pane keeps
-        // following config.
-        let choices = v.pane_choices();
-        let (picked_mode_id, follows_delegated_mode) = serialize_mode_choice(choices.mode);
-        return Content::AgentChat(daruda_store::project::SerializedAgentChatContent {
-            require_exact_resume: ac.restore.requires_exact(),
-            access: v.access(),
-            cwd: ac.cwd.clone(),
-            session_id: v.session_id().map(str::to_owned),
-            pending_handoff: v.pending_handoff().map(str::to_owned),
-            title: v.session_title().map(str::to_owned),
-            agent_id: Some(v.agent_id().to_owned()),
-            account_id: ac.account.to_persisted(),
-            picked_mode_id,
-            follows_delegated_mode,
-            model_id: choices.model_id,
-            content_width: choices.content_width.map(serialize_chat_content_width),
-            tail_window: choices.tail_steps.map(serialize_chat_tail_window),
-            tail_window_calls: choices.tail_calls.map(serialize_chat_tail_window),
-            // Superseded field: never written, so a file carrying it sheds it
-            // on the first save after the split.
-            display_filter: None,
-            visible_kinds: choices
-                .display_filter
-                .map(|f| f.tokens().into_iter().map(str::to_owned).collect()),
-            fold_mode: choices.fold_mode.map(FoldMode::tokens),
-        });
-    }
-    Content::Terminal {
-        cwd: pane.cwd().map(std::path::Path::to_path_buf),
-        account_id: pane.terminal_account_id(),
+    // Exhaustive, so a new pane kind is asked here what it restores as.
+    match &pane.content {
+        pane::PaneContent::File(file) => {
+            let fv = &file.view;
+            let (staged, range) = fv.source.to_serialized();
+            Content::File(daruda_store::project::SerializedFileContent {
+                lane_id: lane,
+                path: fv.path.clone(),
+                staged,
+                range,
+                view_mode: serialize_view_mode(fv.view_mode),
+                reference: fv.origin == FileOrigin::Reference,
+            })
+        }
+        pane::PaneContent::PullRequest(pr) => {
+            Content::PullRequest(daruda_store::project::SerializedPullRequestContent {
+                host: pr.repo.host().to_owned(),
+                owner: pr.repo.owner().to_owned(),
+                name: pr.repo.name().to_owned(),
+                number: pr.number,
+            })
+        }
+        pane::PaneContent::AgentChat(ac) => {
+            let v = ac.view.read(cx);
+            // Only explicit choices are written, so an untouched pane keeps
+            // following config.
+            let choices = v.pane_choices();
+            let (picked_mode_id, follows_delegated_mode) = serialize_mode_choice(choices.mode);
+            Content::AgentChat(daruda_store::project::SerializedAgentChatContent {
+                require_exact_resume: ac.restore.requires_exact(),
+                access: v.access(),
+                cwd: ac.cwd.clone(),
+                session_id: v.session_id().map(str::to_owned),
+                pending_handoff: v.pending_handoff().map(str::to_owned),
+                title: v.session_title().map(str::to_owned),
+                agent_id: Some(v.agent_id().to_owned()),
+                account_id: ac.account.to_persisted(),
+                picked_mode_id,
+                follows_delegated_mode,
+                model_id: choices.model_id,
+                content_width: choices.content_width.map(serialize_chat_content_width),
+                tail_window: choices.tail_steps.map(serialize_chat_tail_window),
+                tail_window_calls: choices.tail_calls.map(serialize_chat_tail_window),
+                // Superseded field: never written, so a file carrying it sheds it
+                // on the first save after the split.
+                display_filter: None,
+                visible_kinds: choices
+                    .display_filter
+                    .map(|f| f.tokens().into_iter().map(str::to_owned).collect()),
+                fold_mode: choices.fold_mode.map(FoldMode::tokens),
+            })
+        }
+        pane::PaneContent::Terminal(terminal) => Content::Terminal {
+            cwd: pane.cwd().map(std::path::Path::to_path_buf),
+            account_id: terminal.account.to_persisted(),
+        },
     }
 }
 

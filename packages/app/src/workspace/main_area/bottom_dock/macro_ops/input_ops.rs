@@ -116,7 +116,7 @@ impl Workspace {
         let (draft_owner, prompt_text) = match self.submit_attached_composer(trimmed.to_owned(), cx)
         {
             AttachmentSubmitOutcome::Rejected => return,
-            AttachmentSubmitOutcome::Accepted => (self.input_dock.owner, trimmed),
+            AttachmentSubmitOutcome::Accepted => (self.input_dock.owner(), trimmed),
             AttachmentSubmitOutcome::NotApplicable => {
                 if trimmed.is_empty() {
                     // An empty composer is not a command: through the funnel a focused
@@ -161,7 +161,7 @@ impl Workspace {
         };
         self.cache_queued_input(before, &content, prompt_text, cx);
         if let Some(owner) = draft_owner {
-            self.input_dock.drafts.remove(&owner);
+            self.input_dock.drop_draft(owner);
         }
         self.input_dock
             .input

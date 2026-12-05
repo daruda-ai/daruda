@@ -271,6 +271,20 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Open the bottom dock if it is shut: the dock is notified (it renders
+    /// cached) and the panes are sized to the room left. Unlike its toggle,
+    /// this does not save the dock; a caller's durable change does.
+    pub(in crate::workspace) fn ensure_bottom_dock_open(&mut self, cx: &mut Context<Self>) {
+        if self.docks.bottom.read(cx).is_open {
+            return;
+        }
+        self.docks.bottom.update(cx, |dock, cx| {
+            dock.toggle();
+            cx.notify();
+        });
+        self.main_area.pending_resize = true;
+    }
+
     pub(in crate::workspace) fn on_toggle_right_dock(
         &mut self,
         _: &ToggleRightDock,

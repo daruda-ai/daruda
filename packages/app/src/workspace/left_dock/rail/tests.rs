@@ -188,7 +188,7 @@ async fn expanded_rail_selects_terminal_and_agent_panes_without_a_chooser(
         vcx.run_until_parked();
         workspace.read_with(vcx, |workspace, _| {
             assert_eq!(workspace.active_runtime().focused_pane_id, pane);
-            assert_eq!(workspace.input_dock.owner, Some(pane));
+            assert_eq!(workspace.input_dock.owner(), Some(pane));
             assert!(workspace.docks.session_chooser.is_none());
         });
     }

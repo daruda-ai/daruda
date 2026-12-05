@@ -7,9 +7,7 @@ use gpui::{Context, Window};
 use super::{
     Load, PrDetailId, PrDetailState, PrTab, ReadSlot, ReadTicket, split, thread_actions, view,
 };
-use crate::gh_host::GhHost;
 use crate::workspace::Workspace;
-use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 
 impl PrDetailState {
     /// The read the threads' slot waits on, for a test to answer it late.
@@ -100,17 +98,12 @@ impl Workspace {
         ticket: ReadTicket,
         cx: &mut Context<Self>,
     ) {
-        let Some(detail) = self.pr_detail_mut(id) else {
-            return;
-        };
-        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || gh.review_threads(&repo, number),
+        self.send_pr_read(
+            id,
+            |gh, repo, number| gh.review_threads(repo, number),
             move |ws, result, cx| ws.land_pr_threads(id, ticket, result, cx),
-        )
-        .detach();
+            cx,
+        );
     }
 
     /// Only the newest read lands: after a refresh an older answer would

@@ -65,17 +65,12 @@ impl Workspace {
         page: u32,
         cx: &mut Context<Self>,
     ) {
-        let Some(detail) = self.pr_detail_mut(id) else {
-            return;
-        };
-        let (repo, number) = (detail.item.repo.clone(), detail.item.pr.number);
-        let gh = GhHost::global(cx);
-        spawn_bg_work_and_mutate(
-            cx,
-            move || gh.pr_files_page(&repo, number, page),
+        self.send_pr_read(
+            id,
+            move |gh, repo, number| gh.pr_files_page(repo, number, page),
             move |ws, result, cx| ws.land_pr_files(id, ticket, page, result, cx),
-        )
-        .detach();
+            cx,
+        );
     }
 
     /// Only the page waited on lands; a further page is sent at once.
@@ -94,10 +89,7 @@ impl Workspace {
         let Some(state) = files.as_mut() else {
             return;
         };
-        let (answer, error) = match result {
-            Ok(read) => (Ok(read), None),
-            Err(e) => (Err(e.to_string()), Some(e)),
-        };
+        let (answer, error) = super::super::split(result);
         // The head as last read, unless a read of it is out: then the files
         // take it when that read lands.
         let head = detail.pr.confirmed().map(|pr| pr.head_sha.as_str());

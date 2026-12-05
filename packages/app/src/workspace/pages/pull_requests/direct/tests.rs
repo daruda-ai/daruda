@@ -3,7 +3,7 @@ use gpui::{TestAppContext, VisualTestContext};
 use super::PrDestination;
 use crate::workspace::pages::Page;
 use crate::workspace::pages::pull_requests::detail::PrTab;
-use crate::workspace::tests::pull_request_detail::{repo, window};
+use crate::workspace::tests::pull_request_support::{repo, window};
 
 #[gpui::test]
 fn a_reference_is_placed_in_a_repository(cx: &mut TestAppContext) {
@@ -131,7 +131,7 @@ fn owner_and_name_on_two_hosts_are_not_guessed_between(cx: &mut TestAppContext) 
 #[gpui::test]
 fn nothing_is_asked_of_github_while_it_is_off(cx: &mut TestAppContext) {
     let (f, _gh, _) = window(cx);
-    crate::workspace::tests::pull_request_detail::set_github_enabled(cx, false);
+    crate::workspace::tests::pull_request_support::set_github_enabled(cx, false);
     let placed =
         f.ws.read_with(cx, |ws, cx| ws.resolve_pr_address("#7", cx).is_err());
     assert!(placed);
@@ -203,7 +203,7 @@ fn a_url_to_another_pull_request_opens_it_on_its_tab(cx: &mut TestAppContext) {
     gh.set_pr_detail(
         &repo(),
         8,
-        crate::workspace::tests::pull_request_detail::detail(8, "other"),
+        crate::workspace::tests::pull_request_support::detail(8, "other"),
     );
     let mut vcx = VisualTestContext::from_window(f.window.into(), cx);
     for url in [
@@ -272,7 +272,7 @@ fn a_late_link_read_cannot_take_focus_from_a_pr_selected_after_it(cx: &mut TestA
         f.ws.update(cx, |ws, cx| {
             let (linked_repo, address) = ws.resolve_pr_address("o/r#7", cx).unwrap();
             ws.open_pr_by_address(linked_repo, address, PrDestination::Page, window, cx);
-            let newer = crate::workspace::tests::pull_request_detail::detail(8, "next");
+            let newer = crate::workspace::tests::pull_request_support::detail(8, "next");
             ws.show_page(Page::PullRequests, cx);
             ws.open_pr_detail(super::listed(repo(), &newer), window, cx);
         })

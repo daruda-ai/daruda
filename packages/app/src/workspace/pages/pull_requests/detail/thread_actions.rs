@@ -9,7 +9,6 @@
 use std::collections::HashMap;
 
 use daruda_github::{GhError, RepoId, ReviewComment, ReviewThread, ReviewThreads};
-use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::{Context, Entity, Subscription, Window};
 
 use super::read_slot::ReadTicket;
@@ -17,7 +16,7 @@ use super::{Load, PrDetailId, PrDetailState, TabRead};
 use crate::gh_host::GhHost;
 use crate::github::{DraftStore, PrPoller};
 use crate::surface::strings::pull_requests as s;
-use crate::ui::{InputEvent, TextareaState};
+use crate::ui::TextareaState;
 use crate::workspace::Workspace;
 use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 use daruda_store::review_drafts::{DraftOwner, SentReply};
@@ -170,24 +169,87 @@ pub(in crate::workspace) enum Settled {
     NotPosted,
 }
 
-/// One thread's reply box and action.
-#[derive(Default)]
-pub(in crate::workspace) struct ThreadWork {
-    /// Open while a reply is written; kept when posting it fails.
-    pub reply: Option<Entity<TextareaState>>,
-    /// Shared by the navigation button in this thread's two locations.
-    pub(super) navigation_focus: Option<gpui::FocusHandle>,
-    /// Redraws the detail as the reply is typed, so Post follows it.
-    typing: Option<Subscription>,
-    pub op: Option<ThreadOp>,
+/// A reply being written: the box and what goes with it while it is open.
+struct ReplyBox {
+    input: Entity<TextareaState>,
     /// Whose draft the reply is, fixed when the box opened.
     owner: Option<DraftOwner>,
     /// Typed into the box after its text went out: posting it then leaves
     /// the box open with what was typed, rather than closing it unread.
     typed_after_send: bool,
+    /// Keeps the draft and Post following what is typed.
+    _typing: Subscription,
+}
+
+/// One thread's reply box and action.
+#[derive(Default)]
+pub(in crate::workspace) struct ThreadWork {
+    /// Open while a reply is written; kept when posting it fails.
+    reply: Option<ReplyBox>,
+    /// Shared by the navigation button in this thread's two locations.
+    pub(super) navigation_focus: Option<gpui::FocusHandle>,
+    op: Option<ThreadOp>,
 }
 
 impl ThreadWork {
+    /// The reply box, while one is open.
+    pub(in crate::workspace) fn reply(&self) -> Option<&Entity<TextareaState>> {
+        self.reply.as_ref().map(|reply| &reply.input)
+    }
+
+    pub(in crate::workspace) fn op(&self) -> Option<&ThreadOp> {
+        self.op.as_ref()
+    }
+
+    /// Whose draft the open reply is.
+    fn reply_owner(&self) -> Option<&DraftOwner> {
+        self.reply.as_ref()?.owner.as_ref()
+    }
+
+    fn open_reply(
+        &mut self,
+        input: Entity<TextareaState>,
+        typing: Subscription,
+        owner: Option<DraftOwner>,
+    ) {
+        self.reply = Some(ReplyBox {
+            input,
+            owner,
+            typed_after_send: false,
+            _typing: typing,
+        });
+    }
+
+    /// Wait on the threads read `pending` names to say whether the reply
+    /// posted.
+    fn hold(&mut self, pending: PendingReply) {
+        self.op = Some(ThreadOp::Checking(pending));
+    }
+
+    /// A reply that failed to send may have posted all the same: checked
+    /// against the read `pending` names. Nothing changes unless it had failed.
+    fn recheck_failed_reply(&mut self, pending: PendingReply) {
+        if matches!(self.op, Some(ThreadOp::Failed(ThreadAction::Replying, _))) {
+            self.hold(pending);
+        }
+    }
+
+    /// The box closes and what it was doing is let go.
+    fn cancel(&mut self) {
+        self.close_reply();
+        self.op = None;
+    }
+
+    /// Typed into: after the text went out, what was typed is kept open.
+    fn typed(&mut self) {
+        let sent = self.sent_unsettled();
+        if let Some(reply) = self.reply.as_mut()
+            && sent
+        {
+            reply.typed_after_send = true;
+        }
+    }
+
     /// A reply still being checked when its threads answer at `ticket`:
     /// `arrived` says whether it posted, or `None` when that read cannot.
     /// Posted, the box closes; not posted, it failed after all; unknown, it
@@ -239,13 +301,13 @@ impl ThreadWork {
 
     fn close_reply(&mut self) {
         self.reply = None;
-        self.typing = None;
-        self.typed_after_send = false;
     }
 
     /// The reply went out: its box closes unless typed into since.
     fn posted(&mut self) {
-        if std::mem::take(&mut self.typed_after_send) {
+        if let Some(reply) = self.reply.as_mut()
+            && std::mem::take(&mut reply.typed_after_send)
+        {
             return;
         }
         self.close_reply();
@@ -267,7 +329,7 @@ impl ThreadWork {
 impl std::fmt::Debug for ThreadWork {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ThreadWork")
-            .field("reply", &self.reply.as_ref().map(Entity::entity_id))
+            .field("reply", &self.reply().map(Entity::entity_id))
             .field("op", &self.op)
             .finish()
     }
@@ -292,7 +354,7 @@ impl ThreadsWork {
         cx: &mut Context<Workspace>,
     ) {
         let held = self.work.entry(thread.to_owned()).or_default();
-        if let Some(reply) = &held.reply {
+        if let Some(reply) = held.reply() {
             reply.update(cx, |reply, cx| reply.focus(window, cx));
         } else {
             held.navigation_focus
@@ -327,8 +389,10 @@ impl ThreadsWork {
             return false;
         }
         work.op = Some(ThreadOp::Running(action));
-        if action == ThreadAction::Replying {
-            work.typed_after_send = false;
+        if action == ThreadAction::Replying
+            && let Some(reply) = work.reply.as_mut()
+        {
+            reply.typed_after_send = false;
         }
         true
     }
@@ -481,13 +545,7 @@ impl Workspace {
     ) -> Option<ReadTicket> {
         PrPoller::nudge(repo, cx);
         if let Some(e) = error {
-            let report = ErrorReport::new(action.failure_title())
-                .severity(ErrorSeverity::Error)
-                .from_error(&e)
-                .at(file!(), line!())
-                .dedup("github.pr_thread.action")
-                .build();
-            self.report_error(report, cx);
+            self.report_pr_write(action.failure_title(), &e, "github.pr_thread.action", cx);
             let reread = self.pr_detail_mut(id).map(|detail| detail.reread_threads());
             if let Some((_, Some(read))) = &reread {
                 self.send_pr_tab_read(id, *read, cx);

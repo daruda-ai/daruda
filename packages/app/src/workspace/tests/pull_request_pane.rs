@@ -10,7 +10,7 @@ use daruda_store::project::LaneRef;
 use gpui::{AppContext as _, TestAppContext, VisualTestContext};
 
 use super::GitFixture;
-use super::pull_request_detail::{detail, item, open, repo, window};
+use super::pull_request_support::{detail, item, open, repo, window};
 use crate::workspace::main_area::pane::{PaneContent, PrPaneDetail, PrPaneRead};
 use crate::workspace::main_area::side_group::GroupsShown;
 use crate::workspace::pages::Page;
@@ -594,7 +594,7 @@ fn with_github_off_the_pane_is_not_restored(cx: &mut TestAppContext) {
     let (f, gh, lane) = worktree(cx);
     open_pane(&f, lane, item(7, "feat"), cx);
     let reads = gh.count(GhOp::PrDetail);
-    super::pull_request_detail::set_github_enabled(cx, false);
+    super::pull_request_support::set_github_enabled(cx, false);
 
     let restored = restart(&f, cx);
     assert_eq!(restored_pane(&restored, cx), None);

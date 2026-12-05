@@ -2,7 +2,7 @@ use gpui::{TestAppContext, VisualTestContext};
 
 use super::super::super::direct::PrDestination;
 use super::*;
-use crate::workspace::tests::pull_request_detail::{repo, window};
+use crate::workspace::tests::pull_request_support::{repo, window};
 
 #[test]
 fn a_url_fragment_matches_its_comment_kind_and_entire_number() {

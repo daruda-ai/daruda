@@ -183,8 +183,10 @@ is read beside a chat goes aside: files, diffs and a pull request
   worktree has no tab. A side pane never becomes it. Splitting and the bottom
   input act on it.
 - **Which group the keyboard is in** is `LaneRuntime::keyboard`
-  (`KeyboardIn`), written only by `Workspace::focus_pane`. Read it through
-  `keyboard_is_aside()`; it is in the side tabs only while they are drawn.
+  (`KeyboardIn`), written only by `set_keyboard_in`: `Workspace::focus_pane`
+  calls it as a pane takes the keyboard, and `focus_tabs_group` when the tabs
+  have no pane to take it. Read it through `keyboard_is_aside()`; it is in
+  the side tabs only while they are drawn.
 - **Commands about what the user is looking at** (find, save, close, send to
   chat, the focused file view) use `Workspace::keyboard_pane()`, not
   `focused_pane_id`. A panel row that opened a file without moving the

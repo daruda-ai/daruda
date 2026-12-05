@@ -60,11 +60,28 @@ impl Workspace {
         self.sync_question_composer(window, cx);
     }
 
-    /// Drop a removed pane's bottom-dock input draft and clear `InputDock::owner`
-    /// when it pointed here, so the next focus does not save stale visible
-    /// text back to a gone pane. Single site every pane-removal path (close
-    /// pane / tab / lane / project) calls, keeping `InputDock::drafts` free of
-    /// dead entries.
+    /// Drop `ids` from `lane`'s panes: what the window keeps for them is
+    /// forgotten, a file's images are released and the panes are removed.
+    /// Taking them out of a strip or a layout is the caller's, first.
+    pub(in crate::workspace) fn drop_panes(
+        &mut self,
+        lane: daruda_store::project::LaneRef,
+        ids: &[PaneId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.forget_panes(ids, cx);
+        if let Some(runtime) = self.main_area.runtimes.get_mut(&lane) {
+            crate::workspace::main_area::file_view_pane::images::release_pane_images(
+                &mut runtime.panes,
+                ids,
+                window,
+                cx,
+            );
+            runtime.panes.retain(|pane| !ids.contains(&pane.id));
+        }
+    }
+
     /// Forget every per-pane record the workspace keeps for panes that are
     /// going away — tracking, unseen outcomes, focus recency, input draft, a zoom on one of them.
     /// The one call each teardown (pane, tab, lane, project) makes, so none
@@ -135,8 +152,13 @@ impl Workspace {
         }
     }
 
+    /// Drop a removed pane's bottom-dock input draft and clear `InputDock::owner`
+    /// when it pointed here, so the next focus does not save stale visible
+    /// text back to a gone pane. Single site every pane-removal path (close
+    /// pane / tab / lane / project) calls, keeping `InputDock::drafts` free of
+    /// dead entries.
     pub(in crate::workspace) fn forget_pane_input_state(&mut self, pane_id: PaneId) {
-        self.input_dock.drafts.remove(&pane_id);
+        self.input_dock.forget(pane_id);
         for state in self.lane_scoped.values_mut() {
             state.queued_input_cache.forget_pane(pane_id);
         }
@@ -149,9 +171,6 @@ impl Workspace {
             chat.queued_input_cache.forget_pane(pane_id);
         }
         self.input_dock.question.forget_pane(pane_id);
-        if self.input_dock.owner == Some(pane_id) {
-            self.input_dock.owner = None;
-        }
     }
 
     /// True when `id` names a pane that reads the shared bottom-dock input:

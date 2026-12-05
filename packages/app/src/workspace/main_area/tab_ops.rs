@@ -8,7 +8,6 @@ use super::pane::TabEntry;
 use super::pane_tree::PaneId;
 use super::tab_strip::TabHistory;
 use crate::workspace::Workspace;
-use crate::workspace::main_area::file_view_pane::images::release_pane_images;
 use crate::workspace::main_area::tab_strip::TabId;
 
 /// What content a newly split-off pane should hold. Keeps the split entry
@@ -124,8 +123,7 @@ impl Workspace {
     ) {
         let pane_ids: Vec<PaneId> = self.active_runtime().panes.iter().map(|p| p.id).collect();
         self.main_area.pane_drop_hover = None;
-        self.forget_panes(&pane_ids, cx);
-        release_pane_images(&mut self.active_runtime_mut().panes, &pane_ids, window, cx);
+        self.drop_panes(self.active, &pane_ids, window, cx);
         *self.active_runtime_mut() = crate::workspace::LaneRuntime::default();
         // Emptying a lane is a durable change that must survive restart, so
         // self-schedule the persist here: interactive close paths reach
@@ -158,11 +156,7 @@ impl Workspace {
 
         let tab = self.unlist_tab(index);
         let pane_ids = tab.layout.pane_ids();
-        self.forget_panes(&pane_ids, cx);
-        release_pane_images(&mut self.active_runtime_mut().panes, &pane_ids, window, cx);
-        self.active_runtime_mut()
-            .panes
-            .retain(|p| !pane_ids.contains(&p.id));
+        self.drop_panes(self.active, &pane_ids, window, cx);
         self.focus_active_tab(window, cx);
         cx.notify();
     }
@@ -272,7 +266,7 @@ impl Workspace {
     /// App-level access, not `&mut Window`, so `set_focused_pane` /
     /// `focus_pane` are unreachable here; and stealing OS keyboard focus
     /// mid-drag would be disruptive anyway. The switch is purely visual
-    /// until `drop_tab_onto_bar` commits a real reorder through
+    /// until `drop_tab_onto_strip` commits a real reorder through
     /// `mutate_durable`.
     pub(in crate::workspace) fn switch_tab_for_drag_preview(
         &mut self,
@@ -367,8 +361,4 @@ impl Workspace {
             self.move_tab(tab_index, tab_index + 1, cx);
         }
     }
-
-    // ---- Split management ----
-
-    // ---- Dirty-checked close entry points ----
 }

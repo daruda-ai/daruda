@@ -370,7 +370,7 @@ fn a_person_can_say_an_unconfirmed_reply_did_not_post() {
 #[test]
 fn a_posted_reply_appears_once_across_an_overlapping_read() {
     use super::super::ReadSlot;
-    use crate::workspace::tests::pull_request_detail::item;
+    use crate::workspace::tests::pull_request_support::item;
 
     let posted = thread_with(&[("posted", "Done")]).comments.remove(0);
     for already_present in [false, true] {

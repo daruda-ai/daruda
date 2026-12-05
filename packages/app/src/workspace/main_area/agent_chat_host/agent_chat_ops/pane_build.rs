@@ -374,13 +374,7 @@ impl Workspace {
         // input lives in the bottom dock; open the dock first so it's visible
         // before `focus_pane` activates the input panel and moves focus to it.
         // The focused *pane* stays this one, so input routes to its ACP session.
-        if !self.docks.bottom.read(cx).is_open {
-            self.docks.bottom.update(cx, |d, cx| {
-                d.toggle();
-                cx.notify();
-            });
-            self.main_area.pending_resize = true;
-        }
+        self.ensure_bottom_dock_open(cx);
         Some(pane_id)
     }
 

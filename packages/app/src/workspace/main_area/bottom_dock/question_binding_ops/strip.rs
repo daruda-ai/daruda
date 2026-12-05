@@ -143,13 +143,7 @@ impl Workspace {
             return;
         };
         // The card works with the dock shut, so writing opens it.
-        if !self.docks.bottom.read(cx).is_open {
-            self.docks.bottom.update(cx, |dock, cx| {
-                dock.toggle();
-                cx.notify();
-            });
-            self.main_area.pending_resize = true;
-        }
+        self.ensure_bottom_dock_open(cx);
         if self.active_runtime().focused_pane_id == pane {
             self.focus_pane(pane, window, cx);
         } else {

@@ -379,14 +379,7 @@ impl Workspace {
         let Some(tab) = self.active_runtime_mut().side.remove(index) else {
             return;
         };
-        self.forget_panes(&[tab.pane], cx);
-        super::file_view_pane::images::release_pane_images(
-            &mut self.active_runtime_mut().panes,
-            &[tab.pane],
-            window,
-            cx,
-        );
-        self.active_runtime_mut().panes.retain(|p| p.id != tab.pane);
+        self.drop_panes(self.active, &[tab.pane], window, cx);
         self.resize_all_tabs(window, cx);
         if was_aside {
             self.focus_side_group(window, cx);

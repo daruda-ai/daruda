@@ -167,9 +167,9 @@ pub(super) fn threads_view(
                 row.resolved_here = work.resolved_here(&thread.id);
                 row.draft = drafted(&thread.id);
                 if let Some(work) = work.get(&thread.id) {
-                    row.reply = work.reply.clone();
+                    row.reply = work.reply().cloned();
                     row.navigation_focus = work.navigation_focus.clone();
-                    row.op = work.op.clone();
+                    row.op = work.op().cloned();
                 }
                 row
             })
