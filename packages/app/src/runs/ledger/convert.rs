@@ -1,8 +1,8 @@
 //! The run-owned types and their store-level twins the ledger records.
 
-use daruda_store::run_ledger::{LedgerEnd, LedgerKey, LedgerPointers, RunLedgerEvent, RunLocation};
+use daruda_store::run_ledger::{LedgerEnd, LedgerKey, RunLedgerEvent, RunLocation};
 
-use crate::runs::result::{FlowRunLocation, Pointers, RunKey, RunSnapshot, RunState};
+use crate::runs::result::{FlowRunLocation, RunKey, RunSnapshot, RunState};
 
 pub(super) fn ledger_key(key: &RunKey) -> LedgerKey {
     match key {
@@ -58,13 +58,7 @@ pub(super) fn ledger_end(snapshot: &RunSnapshot) -> Option<LedgerEnd> {
         why: snapshot.why.clone(),
         ended_as: *ended_as,
         text: text.clone(),
-        pointers: LedgerPointers {
-            run_dir: pointers.run_dir.clone(),
-            report: pointers.report.clone(),
-            outputs: pointers.outputs.clone(),
-            chat: pointers.chat.clone(),
-            transcript: pointers.transcript.clone(),
-        },
+        pointers: pointers.clone(),
     })
 }
 
@@ -76,13 +70,7 @@ pub(super) fn snapshot_of(key: RunKey, end: &LedgerEnd) -> RunSnapshot {
         state: RunState::Ended {
             ended_as: end.ended_as,
             text: end.text.clone(),
-            pointers: Pointers {
-                run_dir: end.pointers.run_dir.clone(),
-                report: end.pointers.report.clone(),
-                outputs: end.pointers.outputs.clone(),
-                chat: end.pointers.chat.clone(),
-                transcript: end.pointers.transcript.clone(),
-            },
+            pointers: end.pointers.clone(),
         },
     }
 }

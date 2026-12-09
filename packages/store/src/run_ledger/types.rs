@@ -51,8 +51,10 @@ impl EndedAs {
     }
 }
 
+/// Where a run's artifacts are. The app's run results carry this same value;
+/// the control wire keeps its own copy, whose decoding is strict.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LedgerPointers {
+pub struct RunPointers {
     #[serde(default)]
     pub run_dir: Option<PathBuf>,
     #[serde(default)]
@@ -76,7 +78,7 @@ pub struct LedgerEnd {
     #[serde(default)]
     pub text: Option<String>,
     #[serde(default)]
-    pub pointers: LedgerPointers,
+    pub pointers: RunPointers,
 }
 
 /// An end and the ledger-wide episode number that identifies it.

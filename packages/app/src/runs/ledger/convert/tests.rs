@@ -1,5 +1,5 @@
 use super::*;
-use crate::runs::result::EndedAs;
+use crate::runs::result::{EndedAs, Pointers};
 
 /// Every way a run can end, and every pointer, comes back from the ledger
 /// as it was recorded.

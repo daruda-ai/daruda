@@ -19,7 +19,7 @@ fn end_event(key: LedgerKey, episode: u64) -> RunLedgerEvent {
             why: None,
             ended_as: EndedAs::Completed,
             text: None,
-            pointers: LedgerPointers::default(),
+            pointers: RunPointers::default(),
         },
         evicts: Vec::new(),
         ended_at_ms: None,

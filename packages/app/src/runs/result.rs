@@ -1,7 +1,7 @@
 //! Execution results owned by the process, independent of transport types.
 use daruda_control_types::agent_text::bound_agent_text;
 use daruda_core::text::char_prefix;
-pub(crate) use daruda_store::run_ledger::EndedAs;
+pub(crate) use daruda_store::run_ledger::{EndedAs, RunPointers as Pointers};
 use daruda_store::tasks::{ExecutionRef, Lifecycle, TaskExecution, TaskRecord};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -86,15 +86,6 @@ pub(crate) struct Progress {
     pub attempt: Option<u32>,
     pub elapsed_secs: u64,
     pub chat: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Pointers {
-    pub run_dir: Option<std::path::PathBuf>,
-    pub report: Option<std::path::PathBuf>,
-    pub outputs: Vec<std::path::PathBuf>,
-    pub chat: Option<String>,
-    pub transcript: Option<std::path::PathBuf>,
 }
 
 #[derive(Clone, Debug)]

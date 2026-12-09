@@ -15,8 +15,8 @@ pub use machine::RunLedgerMachine;
 pub use store::{Answered, LedgerBarrier, MarkHold, RunLedgerError, RunLedgerStore};
 pub(crate) use types::DirectoryHolds;
 pub use types::{
-    EndedAs, EntryState, LedgerEnd, LedgerKey, LedgerPointers, LedgerRejected, RecordedEnd,
-    ReleaseReason, RunLedgerEntry, RunLedgerEvent, RunLedgerState, RunLocation,
+    EndedAs, EntryState, LedgerEnd, LedgerKey, LedgerRejected, RecordedEnd, ReleaseReason,
+    RunLedgerEntry, RunLedgerEvent, RunLedgerState, RunLocation, RunPointers,
 };
 
 /// Unreported ends the ledger keeps. A newer end beyond it evicts the oldest.
