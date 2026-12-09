@@ -475,7 +475,7 @@ fn second_copy(f: &GitFixture, cx: &mut TestAppContext) {
             .git
             .push_target
             .clone();
-        let project = ws.project_ids.mint().expect("a free project id");
+        let project = ws.project_id_mint.mint().expect("a free project id");
         let other = crate::project::Project::bootstrap_placeholder(
             project,
             std::env::temp_dir().join("daruda-pr-second-copy"),

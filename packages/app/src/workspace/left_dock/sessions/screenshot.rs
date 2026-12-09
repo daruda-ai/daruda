@@ -42,7 +42,7 @@ impl Workspace {
             ("Orbit", open_source),
         ] {
             let mut project = crate::project::Project::bootstrap_placeholder(
-                self.project_ids.mint().expect("a free project id"),
+                self.project_id_mint.mint().expect("a free project id"),
                 self.data_dir.clone(),
             );
             project.name = name.into();

@@ -53,7 +53,7 @@ fn make_workspace_with_dirs(
 /// setup, and terminal pane spawn — none of which the DnD reorder ops
 /// care about). The returned id matches what production would mint.
 fn push_project_in_memory(ws: &mut Workspace, root: &str) -> ProjectId {
-    let id = ws.project_ids.mint().expect("a free project id");
+    let id = ws.project_id_mint.mint().expect("a free project id");
     let mut p = crate::project::Project::bootstrap(
         id,
         std::path::PathBuf::from(root),

@@ -90,7 +90,7 @@ impl Workspace {
     /// Add a freshly-opened project to this workspace and activate its
     /// first lane.
     ///
-    /// Mints a new [`ProjectId`] from the monotonic `project_ids`
+    /// Mints a new [`ProjectId`] from the monotonic `project_id_mint`
     /// counter, walks the filesystem at `root` to discover git
     /// lanes (or falls back to one default), and pushes the result
     /// onto `self.projects`. Then routes through `activate_lane`
@@ -111,7 +111,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<LaneRef> {
-        let new_id: ProjectId = self.project_ids.mint()?;
+        let new_id: ProjectId = self.project_id_mint.mint()?;
         let tab_order = self.projects.len() as u32;
         // Policy B: when this root already has a `ProjectState` on disk
         // (from another workspace), reuse its UUID so the new runtime

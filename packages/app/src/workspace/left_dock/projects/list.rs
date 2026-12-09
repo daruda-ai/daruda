@@ -284,7 +284,7 @@ mod tests {
         );
         workspace.update(cx, |ws, cx| {
             for name in ["b", "c", "d"] {
-                let id = ws.project_ids.mint().expect("a free project id");
+                let id = ws.project_id_mint.mint().expect("a free project id");
                 let mut project = crate::project::Project::bootstrap(
                     id,
                     root.join(name),

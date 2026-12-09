@@ -234,7 +234,7 @@ impl Workspace {
             }
         }
         let mut notes = crate::project::Project::bootstrap_placeholder(
-            self.project_ids.mint().expect("a free project id"),
+            self.project_id_mint.mint().expect("a free project id"),
             self.data_dir.clone(),
         );
         notes.name = "obsidian-sync".into();
@@ -245,7 +245,7 @@ impl Workspace {
         };
         self.projects.push(notes);
         let mut corp = crate::project::Project::bootstrap_placeholder(
-            self.project_ids.mint().expect("a free project id"),
+            self.project_id_mint.mint().expect("a free project id"),
             self.data_dir.clone(),
         );
         corp.name = "internal-tool".into();

@@ -190,7 +190,7 @@ impl Workspace {
                 .unwrap_or_default(),
             active: daruda_store::project::LaneRef::default(),
             groups: super::group_ops::Groups::default(),
-            project_ids: project_ops::ProjectIds::after(usize::from(project.is_some())),
+            project_id_mint: project_ops::ProjectIds::after(usize::from(project.is_some())),
             window_open_policy: daruda_store::project::WindowOpenPolicy::default(),
             settings: None,
             overlays: command::overlays::CommandOverlays::default(),

@@ -18,7 +18,7 @@ impl Workspace {
             .keep();
         let dir = seed(&root, shot);
         let mut project = crate::project::Project::bootstrap_placeholder(
-            self.project_ids.mint().expect("a free project id"),
+            self.project_id_mint.mint().expect("a free project id"),
             root,
         );
         project.name = "Flow history preview".into();

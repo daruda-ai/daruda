@@ -34,7 +34,7 @@ fn two_projects(
     );
     let (first, second) = ws.update(cx, |ws, _| {
         let first = ws.active.project;
-        let second = ws.project_ids.mint().expect("a free project id");
+        let second = ws.project_id_mint.mint().expect("a free project id");
         let project =
             crate::project::Project::bootstrap_placeholder(second, dir.path().join("other"));
         let lane = daruda_store::project::LaneRef {
@@ -356,7 +356,7 @@ fn rehoming_a_hidden_draft_keeps_the_browsed_project(cx: &mut TestAppContext) {
     let (dir, window, ws, closing, survivor) = two_projects(cx);
     let mut vcx = VisualTestContext::from_window(window.into(), cx);
     ws.update_in(&mut vcx, |ws, window, cx| {
-        let browsed = ws.project_ids.mint().expect("a free project id");
+        let browsed = ws.project_id_mint.mint().expect("a free project id");
         ws.projects
             .push(crate::project::Project::bootstrap_placeholder(
                 browsed,
