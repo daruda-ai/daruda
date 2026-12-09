@@ -752,7 +752,6 @@ mod tests {
                 ws.apply_config(&config, cx);
             });
             vcx.run_until_parked();
-            vcx.run_until_parked();
             let summary = vcx.debug_bounds("git-summary").unwrap();
             let counts = vcx.debug_bounds("git-summary-counts").unwrap();
             for selector in ["git-discard-all", "git-stage-toggle"] {
