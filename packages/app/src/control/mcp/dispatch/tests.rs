@@ -47,18 +47,8 @@ fn answer_on(
 
 /// The payload the model reads, out of the one text block.
 /// A configuration and a bridge that can actually deliver a card.
-fn reachable_phone(cx: &mut App) -> crate::telegram::global::TestOutbox {
-    use gpui::BorrowAppContext as _;
-
-    crate::settings_store::SettingsStore::init(cx);
-    cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-        let mut cfg = (*store.user()).clone();
-        cfg.telegram.enabled = true;
-        cfg.telegram.authorized_chat_id = Some(42);
-        cfg.telegram.only_when_away = false;
-        store.set_user_for_testing(cfg);
-    });
-    crate::telegram::global::install_for_test(true, Some(42), cx)
+fn reachable_phone(cx: &mut App) -> crate::remote_channel::global::test_support::TestOutbox {
+    crate::remote_channel::global::test_support::install_reachable_telegram(cx)
 }
 
 fn cancellation(request_id: i64) -> String {
@@ -139,8 +129,7 @@ async fn a_gated_tool_refuses_when_the_budget_is_spent(cx: &mut TestAppContext) 
         .workspace
         .read_with(cx, |ws, _| (ws.uuid(), ws.control_active_lane().project));
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        crate::telegram::global::install_for_test(false, None, cx);
+        crate::remote_channel::global::test_support::install_telegram(false, None, cx);
         for _ in 0..guards::AGENT_LANE_BUDGET {
             guards::note_agent_created_lane(cx);
         }
@@ -180,8 +169,7 @@ async fn a_deferred_answer_comes_back_on_the_same_id(cx: &mut TestAppContext) {
         .workspace
         .read_with(cx, |ws, _| (ws.uuid(), ws.control_active_lane().project));
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        crate::telegram::global::install_for_test(false, None, cx);
+        crate::remote_channel::global::test_support::install_telegram(false, None, cx);
     });
 
     let mut session = ConnectionSession::handshaked_for_test(1);

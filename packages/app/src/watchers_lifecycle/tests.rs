@@ -2,7 +2,6 @@ use super::*;
 use crate::control::approval::{self, ApprovalOutcome};
 use crate::platform::presence::AwaySignal;
 use crate::remote_channel::global::Delivery;
-use crate::settings_store::SettingsStore;
 use std::time::{Duration, Instant};
 
 fn away(cx: &mut App) {
@@ -20,15 +19,9 @@ fn away(cx: &mut App) {
 
 #[gpui::test]
 fn the_presence_pump_relays_waiting_approvals_without_a_workspace(cx: &mut gpui::TestAppContext) {
-    let (mut remote, mut telegram, id) = cx.update(|cx| {
+    let (mut remote, id) = cx.update(|cx| {
         let remote = crate::remote_channel::global::tests::setup(cx);
-        let telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
-        let mut config = SettingsStore::global(cx).user().clone();
-        config.telegram.enabled = true;
-        config.telegram.authorized_chat_id = Some(42);
-        config.telegram.only_when_away = true;
-        cx.global_mut::<SettingsStore>()
-            .set_user_for_testing(config);
+        crate::remote_channel::global::test_support::add_telegram(cx);
         let (id, _) = approval::request(
             "Create worktree".into(),
             Delivery::Presence { away: false },
@@ -36,7 +29,7 @@ fn the_presence_pump_relays_waiting_approvals_without_a_workspace(cx: &mut gpui:
         );
         away(cx);
         spawn_presence_and_phone_pump(cx);
-        (remote, telegram, id)
+        (remote, id)
     });
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(15));
@@ -46,28 +39,18 @@ fn the_presence_pump_relays_waiting_approvals_without_a_workspace(cx: &mut gpui:
         channels.push(pending.id);
     }
     channels.sort();
-    assert_eq!(channels, ["personal", "work"]);
-    assert!(matches!(
-        telegram.try_recv(),
-        Ok(crate::remote_channel::bridge::Outbound::Approval(_))
-    ));
+    assert_eq!(channels, ["personal", "telegram", "work"]);
     cx.executor().advance_clock(Duration::from_secs(15));
     cx.run_until_parked();
     assert!(remote.try_recv().is_err());
-    assert!(telegram.try_recv().is_err());
     cx.update(|cx| assert!(approval::withdraw(id, cx)));
 }
 
 #[gpui::test]
 fn the_presence_pump_does_not_relay_a_cancelled_approval(cx: &mut gpui::TestAppContext) {
-    let (mut remote, mut telegram, answer) = cx.update(|cx| {
+    let (mut remote, answer) = cx.update(|cx| {
         let mut remote = crate::remote_channel::global::tests::setup(cx);
-        let telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
-        let mut config = SettingsStore::global(cx).user().clone();
-        config.telegram.enabled = true;
-        config.telegram.authorized_chat_id = Some(42);
-        cx.global_mut::<SettingsStore>()
-            .set_user_for_testing(config);
+        crate::remote_channel::global::test_support::add_telegram(cx);
         let (id, answer) = approval::request(
             "Create worktree".into(),
             Delivery::Presence { away: false },
@@ -77,28 +60,27 @@ fn the_presence_pump_does_not_relay_a_cancelled_approval(cx: &mut gpui::TestAppC
         assert!(approval::withdraw(id, cx));
         away(cx);
         spawn_presence_and_phone_pump(cx);
-        (remote, telegram, answer)
+        (remote, answer)
     });
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(15));
     cx.run_until_parked();
     assert_eq!(answer.try_recv(), Ok(ApprovalOutcome::Withdrawn));
     assert!(remote.try_recv().is_err());
-    assert!(telegram.try_recv().is_err());
 }
 
 #[gpui::test]
 fn an_away_relay_near_expiry_leaves_two_minutes_to_answer(cx: &mut gpui::TestAppContext) {
-    let (mut remote, mut telegram, id, answer) = cx.update(|cx| {
+    let (mut remote, id, answer) = cx.update(|cx| {
         let mut remote = crate::remote_channel::global::tests::setup(cx);
-        let telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
+        crate::remote_channel::global::test_support::add_telegram(cx);
         let (id, answer) = approval::request(
             "Create worktree".into(),
             Delivery::Presence { away: false },
             cx,
         );
         assert_eq!(remote.try_recv().unwrap().id, "personal");
-        (remote, telegram, id, answer)
+        (remote, id, answer)
     });
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(284));
@@ -109,8 +91,9 @@ fn an_away_relay_near_expiry_leaves_two_minutes_to_answer(cx: &mut gpui::TestApp
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(15));
     cx.run_until_parked();
-    assert_eq!(remote.try_recv().unwrap().id, "work");
-    assert!(telegram.try_recv().is_ok());
+    let mut relayed = [remote.try_recv().unwrap().id, remote.try_recv().unwrap().id];
+    relayed.sort();
+    assert_eq!(relayed, ["telegram", "work"]);
     cx.executor().advance_clock(Duration::from_secs(2));
     cx.run_until_parked();
     assert!(answer.is_empty());

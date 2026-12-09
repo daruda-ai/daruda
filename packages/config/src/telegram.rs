@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 /// Telegram bot bridge settings. The bot token itself is a secret and
-/// never lives here — it is stored in the macOS Keychain (see
-/// `daruda`'s `telegram::keychain` module). This struct only holds
+/// never lives here — it is stored in the OS credential store (see
+/// `daruda`'s `remote_channel::keychain` module). This struct only holds
 /// non-secret configuration: whether the bridge is active, and the
 /// chat id captured during pairing.
 #[derive(Debug, Clone, Deserialize, Serialize)]

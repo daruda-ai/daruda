@@ -73,7 +73,7 @@ fn busy_pane_off_screen_with(
         cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
             let mut cfg = (*store.user()).clone();
             cfg.usage.stop_on_overage = enabled;
-            cfg.telegram = config.telegram.clone();
+            cfg.remote = config.remote.clone();
             store.set_user_for_testing(cfg);
         });
         crate::overage_policy::OveragePolicy::sync(cx);
@@ -186,14 +186,17 @@ async fn with_the_setting_off_a_billed_reply_changes_nothing(cx: &mut TestAppCon
 
 /// Telegram paired, with an outbound queue a test can drain.
 fn paired_with_phone(cx: &mut TestAppContext) -> (daruda_config::Config, Outbox) {
-    let outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
-    (config, outbound)
+    cx.update(|cx| {
+        let outbound =
+            crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx);
+        let config = crate::settings_store::SettingsStore::global(cx)
+            .user()
+            .clone();
+        (config, outbound)
+    })
 }
 
-type Outbox = crate::telegram::global::TestOutbox;
+type Outbox = crate::remote_channel::global::test_support::TestOutbox;
 
 fn drained_plain_texts(outbound: &mut Outbox) -> Vec<String> {
     use futures::{FutureExt as _, StreamExt as _};

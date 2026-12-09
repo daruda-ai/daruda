@@ -107,7 +107,7 @@ nucleo-matcher = "0.3.1"
 # OS APIs daruda calls directly, beyond what `gpui_platform` already selects
 # for the window/rendering backend — dock/taskbar attention, idle time,
 # Keychain-equivalent secret storage. See packages/app/src/platform/attention.rs
-# and packages/app/src/telegram/keychain.rs for the call sites. `gpui_macos` is
+# and packages/app/src/remote_channel/keychain/ for the call sites. `gpui_macos` is
 # also listed here (not just pulled transitively via `gpui_platform`) because
 # the `screenshot` feature below references `gpui_macos/test-support` directly.
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -227,11 +227,10 @@ normal Task session termination, so work success must be judged from the result.
 
 `remote_channel::delivery::remote_delivery(solicited, away)` maps solicited
 work to `Delivery::Explicit`; other work uses `Delivery::Presence { away }`
-and each channel's `only_when_away`. Telegram honors the same delivery policy
-as Slack and Discord. Solicitation is captured before approval or asynchronous
-work; presence is read when the message is actually offered. `control_say`
-opens a `PhoneTurn` only for Phone input; Orchestrator input uses InApp with
-the same slash-command and clear handling. A solicited chat announcement
+and each channel's `only_when_away`. Solicitation is captured before approval
+or asynchronous work; presence is read when the message is actually offered.
+`control_say` opens a `PhoneTurn` only for Phone input; Orchestrator input uses
+InApp with the same slash-command and clear handling. A solicited chat announcement
 selects the chat and records its ping. An unsolicited announcement is a Notice,
 which changes neither selection nor reply-to/last-ping routing.
 `Delivery::reaches(only_when_away)` is the one test of whether a delivery
@@ -249,7 +248,8 @@ re-offered. Up to 64 settlement receipts per identity survive an unavailable
 editor or failed edit; they retry on reconnection and every 15 seconds until
 successful or evicted. An edit the platform refuses for good (message, chat or
 bot access gone, or a malformed request) is dropped and logged once instead.
-A different bot, or Telegram unpairing or disabling, drops the ledger, pending
+A different bot, or a channel's recipient changing or the channel being
+disabled, drops the ledger, pending
 edits and callback tombstones with its live tokens; a waiting approval is then
 offered once to the new identity. The 64 most recent settled callbacks
 identify taps even before a send returns its message ids; the 64 most recent

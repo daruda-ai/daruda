@@ -19,7 +19,7 @@ impl Workspace {
     /// straight onto the wire and the view itself arms the first-response
     /// watch. Local-only slash commands never reach the agent, so they receive
     /// the fixed fallback ack immediately. A `pub(crate)` entry point for
-    /// `crate::telegram::global`'s poll loop to call into (which lives outside
+    /// `crate::remote_channel`'s inbound dispatch to call into (which lives outside
     /// `workspace/` and can't reach the `pub(super)` version).
     /// `false` means the pane is gone. Reported rather than swallowed: the
     /// caller resolves the target from a *remembered* selection or last-pinged

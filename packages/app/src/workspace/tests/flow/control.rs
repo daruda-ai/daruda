@@ -20,7 +20,7 @@ use crate::workspace::flow;
 /// subprocess — one `run_until_parked` only proves gpui has nothing left to
 /// do, not that `true` has exited, and under a loaded test machine it has not.
 fn outcome_reaches_the_phone(
-    outbound: &mut crate::telegram::global::TestOutbox,
+    outbound: &mut crate::remote_channel::global::test_support::TestOutbox,
     cx: &mut TestAppContext,
 ) -> Option<crate::remote_channel::bridge::Outbound> {
     // The real engine is the point here: hand-settling would skip
@@ -82,37 +82,6 @@ nodes:
     kind: command
     run: \"true\"
 ";
-
-/// [`workspace_with_a_flow`] with the bridge on and a chat paired — what the
-/// relay tests need and the refusal tests above do not.
-fn telegram_workspace_with_a_flow(
-    cx: &mut TestAppContext,
-    flow: &str,
-) -> (
-    tempfile::TempDir,
-    gpui::Entity<Workspace>,
-    std::path::PathBuf,
-    gpui::WindowHandle<gpui_component::Root>,
-) {
-    let lane = tempfile::tempdir().expect("tempdir");
-    let flows = flow::paths::flows_dir(lane.path());
-    std::fs::create_dir_all(&flows).expect("create flows dir");
-    let flow_path = flows.join("ship.yaml");
-    std::fs::write(&flow_path, flow).expect("write flow");
-
-    let config = daruda_config::Config {
-        telegram: daruda_config::TelegramConfig {
-            enabled: true,
-            authorized_chat_id: Some(42),
-            ..daruda_config::TelegramConfig::default()
-        },
-        ..daruda_config::Config::default()
-    };
-    let project = daruda_store::project::Project::from_path(lane.path());
-    let built = build_workspace_with(cx, &config, Some(project));
-    let (wh, ws) = registered(cx, built);
-    (lane, ws, flow_path, wh)
-}
 
 /// Names a dependency no node declares — a graph the engine refuses to build.
 const DANGLING_DEP: &str = "\
@@ -1091,16 +1060,15 @@ async fn started_run_reports_its_outcome(
     origin: crate::control::exec::CommandOrigin,
     cx: &mut TestAppContext,
 ) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let lane = tempfile::tempdir().expect("tempdir");
     let flows = crate::workspace::flow::paths::flows_dir(lane.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     std::fs::write(flows.join("ship.yaml"), COMMAND_ONLY).expect("write flow");
 
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
+    let config = daruda_config::Config::default();
     let project = daruda_store::project::Project::from_path(lane.path());
     let built = build_workspace_with(cx, &config, Some(project));
     let (wh, ws) = registered(cx, built);
@@ -1161,9 +1129,10 @@ async fn started_run_reports_its_outcome(
 /// who started it is at the desktop, reading the toast.
 #[gpui::test]
 async fn a_desktop_started_run_stays_off_the_phone(cx: &mut TestAppContext) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let (lane, ws, _path, _wh) = telegram_workspace_with_a_flow(cx, COMMAND_ONLY);
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
+    let (lane, ws, _path, _wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
 
     let lane_ref = ws.update(cx, |ws, cx| {
         let lane_ref = ws.active_ref();
@@ -1191,9 +1160,10 @@ async fn a_desktop_started_run_stays_off_the_phone(cx: &mut TestAppContext) {
 /// exists to kill, so the cancelled outcome gets its own test.
 #[gpui::test]
 async fn a_cancelled_phone_started_run_still_reports_back(cx: &mut TestAppContext) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let (_lane, ws, _path, wh) = telegram_workspace_with_a_flow(cx, COMMAND_ONLY);
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
+    let (_lane, ws, _path, wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
     // A real run: its log thread wakes the app from outside the scheduler,
     // so the opt-out has to come before the run starts.
     cx.executor().allow_parking();
@@ -1231,8 +1201,9 @@ async fn a_cancelled_phone_started_run_still_reports_back(cx: &mut TestAppContex
 /// for it. The phone is still answered, once.
 #[gpui::test]
 async fn a_phone_started_run_answers_with_no_window_open(cx: &mut TestAppContext) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let lane = tempfile::tempdir().expect("tempdir");
     let run_dir = lane.path().join("run");
     cx.update(|cx| {
@@ -1274,8 +1245,9 @@ async fn a_phone_started_run_answers_with_no_window_open(cx: &mut TestAppContext
 
 #[gpui::test]
 fn an_orchestrator_flow_end_has_no_direct_phone_notice(cx: &mut TestAppContext) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let lane = tempfile::tempdir().unwrap();
     let run_dir = lane.path().join("orchestrator-run");
     cx.update(|cx| {
@@ -1716,9 +1688,10 @@ async fn a_refused_start_tells_the_control_caller_why(cx: &mut TestAppContext) {
 /// own toast; the log still says the phone started it.
 #[gpui::test]
 async fn a_desktop_resume_of_a_phone_started_run_stays_off_the_phone(cx: &mut TestAppContext) {
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let (lane, ws, _path, _wh) = telegram_workspace_with_a_flow(cx, COMMAND_ONLY);
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
+    let (lane, ws, _path, _wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
     // A real run: its log thread wakes the app from outside the scheduler.
     cx.executor().allow_parking();
     let run_id = ws.update(cx, |ws, cx| {

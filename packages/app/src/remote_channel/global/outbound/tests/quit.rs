@@ -3,7 +3,6 @@ use crate::remote_channel::bridge::{
     BridgePing, FlowAskPrompt, MessageTail, PermissionDecision, PermissionPromptRef, PingPrompt,
     QuestionButton, QuestionPrompt, QuestionPromptRef,
 };
-use crate::telegram::global::TelegramBridge;
 use std::time::{Duration, Instant};
 
 fn ping(header: &str, prompt: PingPrompt) -> BridgePing {
@@ -56,24 +55,13 @@ fn offer_every_kind(cx: &mut App) -> smol::channel::Receiver<ApprovalOutcome> {
         ),
     ];
     for ping in pings {
-        cx.global::<TelegramBridge>().send(ping.clone(), cx);
         assert!(RemoteChannels::send_ping(ping, Delivery::Explicit, cx));
     }
     answer
 }
 
-fn deliver(
-    remote: &mut futures::channel::mpsc::UnboundedReceiver<Pending>,
-    telegram: &mut crate::telegram::global::TestOutbox,
-    first_id: i64,
-    cx: &mut App,
-) {
+fn deliver(remote: &mut futures::channel::mpsc::UnboundedReceiver<Pending>, cx: &mut App) {
     complete(begin(remote, cx), cx);
-    let mut id = first_id;
-    while let Some(finish) = telegram.begin_send(id, cx) {
-        finish(cx);
-        id += 1;
-    }
 }
 
 fn labelled<'a>(channel: &str, label: &str, cx: &'a App) -> Vec<&'a str> {
@@ -91,14 +79,14 @@ fn labelled<'a>(channel: &str, label: &str, cx: &'a App) -> Vec<&'a str> {
 #[gpui::test]
 fn quitting_cancels_every_live_card_and_finishes_queued_settlements(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (settled, _answer) = approval::request("Settled".into(), Delivery::Explicit, cx);
-        deliver(&mut remote, &mut telegram, 10, cx);
+        deliver(&mut remote, cx);
         cx.global_mut::<EditCapture>().fail = Some(transient());
         assert!(approval::resolve_desktop(settled.0, "approve", cx));
         cx.global_mut::<EditCapture>().fail = None;
         let _answer = offer_every_kind(cx);
-        deliver(&mut remote, &mut telegram, 20, cx);
+        deliver(&mut remote, cx);
         cx.global_mut::<EditCapture>().edits.clear();
 
         let left = crate::remote_channel::cards::quit::begin(cx)
@@ -127,9 +115,9 @@ fn quitting_cancels_every_live_card_and_finishes_queued_settlements(cx: &mut gpu
 #[gpui::test]
 fn a_card_closed_at_quit_is_not_edited_or_offered_again(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, _answer) = approval::request("Approve this".into(), Delivery::Explicit, cx);
-        deliver(&mut remote, &mut telegram, 10, cx);
+        deliver(&mut remote, cx);
         crate::remote_channel::cards::quit::begin(cx)
             .wait(Instant::now() + Duration::from_secs(10));
         assert_eq!(cx.global::<EditCapture>().edits.len(), 3);
@@ -137,7 +125,6 @@ fn a_card_closed_at_quit_is_not_edited_or_offered_again(cx: &mut gpui::TestAppCo
         assert!(crate::remote_channel::cards::quit::begin(cx).is_empty());
         approval::relay_outstanding(cx);
         assert!(remote.next().now_or_never().is_none());
-        assert!(telegram.try_recv().is_err());
         assert!(approval::resolve_desktop(id.0, "approve", cx));
         flush_edits(cx);
         assert_eq!(cx.global::<EditCapture>().edits.len(), 3);
@@ -147,10 +134,9 @@ fn a_card_closed_at_quit_is_not_edited_or_offered_again(cx: &mut gpui::TestAppCo
 #[gpui::test]
 fn a_bot_that_is_not_serving_keeps_its_cards(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, _answer) = approval::request("Approve this".into(), Delivery::Explicit, cx);
-        deliver(&mut remote, &mut telegram, 10, cx);
-        cx.global_mut::<TelegramBridge>().release_claim();
+        deliver(&mut remote, cx);
         for connection in cx.global_mut::<RemoteChannels>().connections.values_mut() {
             connection.revoke_bot();
         }
@@ -171,7 +157,7 @@ fn a_bot_that_is_not_serving_keeps_its_cards(cx: &mut gpui::TestAppContext) {
         edited.sort();
         assert_eq!(
             edited,
-            ["personal", "work"],
+            ["personal", "telegram", "work"],
             "the same identity still owns the cards quit left open"
         );
     });

@@ -32,10 +32,6 @@ impl Harness {
         self.desk.bind(owner)
     }
 
-    fn retire(&mut self) -> bool {
-        self.desk.retire()
-    }
-
     fn claim(&mut self, card: CardId) -> Option<SendClaim> {
         self.desk.claim(card)
     }
@@ -392,20 +388,6 @@ fn rebinding_the_same_owner_keeps_tokens_and_another_drops_them() {
 }
 
 #[test]
-fn retiring_forgets_every_token_and_tombstone() {
-    let mut harness = Harness::bound("a");
-    let (_, approve, _) = delivered_approval(&mut harness);
-    let (card, outbound) = flow_ask(3);
-    let (_, flow) = sending(&mut harness, (card.clone(), outbound));
-    harness.settle(&card, "Done");
-    assert!(harness.retire(), "retiring a serving identity ends it");
-    assert!(!harness.retire(), "nothing served, nothing ended");
-    assert_eq!(harness.tap(&approve), InboundAction::StaleApproval);
-    assert_eq!(harness.tap(&flow[0]), InboundAction::Ignore);
-    assert!(harness.claim_approval(ApprovalId(1)).is_some());
-}
-
-#[test]
 fn a_reply_answers_a_delivered_question_card_until_it_settles() {
     let mut harness = Harness::bound("bot");
     let (card, outbound) = question_ping(9);
@@ -493,4 +475,87 @@ fn open_cards_are_found_by_scope() {
     );
     assert_eq!(harness.open_questions(pane(1), 1, None), vec![question]);
     assert!(harness.open_questions(pane(1), 1, Some(5)).is_empty());
+}
+
+/// A card that outlived its process leaves buttons in the chat history. The
+/// next process numbers its requests from the start again, so a token is
+/// minted per desk and an old one never resolves a new request.
+#[test]
+fn an_approval_token_from_another_desk_does_not_resolve() {
+    let (_, stale, _) = delivered_approval(&mut Harness::bound("bot"));
+    let mut harness = Harness::bound("bot");
+    let (_, approve, _) = delivered_approval(&mut harness);
+    assert_ne!(stale, approve);
+    assert_eq!(harness.tap(&stale), InboundAction::StaleApproval);
+}
+
+/// Every option an agent offers becomes its own button and token — codex
+/// offers several allow-shaped options beside reject — and each token
+/// answers with its own decision. A permission token is a bare id, outside
+/// every prefixed namespace.
+#[test]
+fn a_permission_card_mints_one_token_per_option() {
+    for options in [
+        vec![
+            ("Allow", PermissionDecision::Allow("opt_allow".into())),
+            ("Reject", PermissionDecision::Reject("opt_reject".into())),
+        ],
+        vec![
+            ("Allow Once", PermissionDecision::Allow("allow_once".into())),
+            (
+                "Allow for Session",
+                PermissionDecision::Allow("allow_always".into()),
+            ),
+            (
+                "Allow Commands Starting With …",
+                PermissionDecision::Allow("accept_execpolicy_amendment".into()),
+            ),
+            ("Reject", PermissionDecision::Reject("reject_once".into())),
+        ],
+    ] {
+        let mut harness = Harness::bound("bot");
+        let outbound = Outbound::Ping(BridgePing {
+            pane: pane(1),
+            header: "permission".into(),
+            tail: MessageTail::Plain(String::new()),
+            prompt: Some(PingPrompt::Permission(PermissionPromptRef {
+                session: 1,
+                perm_id: 9,
+                buttons: options
+                    .iter()
+                    .map(|(label, decision)| ((*label).into(), decision.clone()))
+                    .collect(),
+            })),
+            weight: crate::remote_channel::bridge::PingWeight::Progress,
+        });
+        let Some(Begun::Ping { message, .. }) = harness.desk.begin(None, outbound) else {
+            panic!("a ping begins as a ping");
+        };
+        let buttons: Vec<(String, String)> = message
+            .keyboard
+            .expect("a permission card has buttons")
+            .rows
+            .into_iter()
+            .flatten()
+            .collect();
+        let labels: Vec<&str> = buttons.iter().map(|(label, _)| label.as_str()).collect();
+        let expected: Vec<&str> = options.iter().map(|(label, _)| *label).collect();
+        assert_eq!(labels, expected);
+        let tokens: std::collections::HashSet<&String> =
+            buttons.iter().map(|(_, token)| token).collect();
+        assert_eq!(tokens.len(), options.len(), "{expected:?}");
+        assert_eq!(harness.desk.live_token_count(), options.len());
+        for ((_, token), (_, decision)) in buttons.iter().zip(&options) {
+            assert!(!token.contains(':'), "{token} is a bare id");
+            assert_eq!(
+                harness.tap(token),
+                InboundAction::RespondPermission {
+                    pane: pane(1),
+                    session: 1,
+                    perm_id: 9,
+                    decision: decision.clone(),
+                }
+            );
+        }
+    }
 }

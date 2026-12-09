@@ -520,7 +520,6 @@ async fn workspace_flow_and_two_tasks_return_one_pointer_group(cx: &mut TestAppC
         result::{ControlResult, LaneHandle},
         spec::{GatedCommand, ResolvedCommand, ResolvedFlowCommand},
     };
-    use gpui::BorrowAppContext as _;
     let fixture = crate::test_support::workspace_with_agent_chat(cx);
     let orchestrator = crate::test_support::register_test_orchestrator(cx);
     let orchestrator_ws = host(cx);
@@ -528,14 +527,7 @@ async fn workspace_flow_and_two_tasks_return_one_pointer_group(cx: &mut TestAppC
     let _orchestrator_probe = connect(orchestrator, cx);
     let _probes = cx.update(crate::workspace::Workspace::fake_agent_connections_for_test);
     let _outbox = cx.update(|cx| {
-        let outbox = crate::telegram::global::install_for_test(true, Some(42), cx);
-        cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-            let mut config = daruda_config::Config::default();
-            config.telegram.enabled = true;
-            config.telegram.authorized_chat_id = Some(42);
-            store.set_user_for_testing(config);
-        });
-        outbox
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
     });
     orchestrator_ws.update(cx, |ws, cx| {
         ws.agent_chat_view(orchestrator.pane.into())

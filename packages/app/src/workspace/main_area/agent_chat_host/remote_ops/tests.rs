@@ -3,6 +3,7 @@ use gpui::AppContext as _;
 
 use super::{permission_buttons, permission_wait_text, preview_for};
 use crate::remote_channel::bridge::PermissionDecision;
+use crate::remote_channel::global::test_support;
 use crate::surface::strings as s;
 use crate::workspace::main_area::pane_tree::PaneId;
 use daruda_acp::{PermissionChoice, PermissionKindView};
@@ -28,16 +29,18 @@ pub(super) fn expect_ping(
     }
 }
 
-pub(super) type Outbox = crate::telegram::global::TestOutbox;
+pub(super) type Outbox = crate::remote_channel::global::test_support::TestOutbox;
 
-/// A phone paired with chat 42: the bridge installed, and a config that
-/// enables it, for the test to adjust before it opens the window.
+/// A phone paired with chat 42: the Telegram channel installed, and the
+/// config that holds it, for the test to adjust before it opens the window.
 pub(super) fn phone_paired(cx: &mut gpui::TestAppContext) -> (Outbox, daruda_config::Config) {
-    let outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
-    let mut config = daruda_config::Config::default();
-    config.telegram.enabled = true;
-    config.telegram.authorized_chat_id = Some(42);
-    (outbound, config)
+    cx.update(|cx| {
+        let outbound = test_support::install_telegram(true, Some(42), cx);
+        let config = crate::settings_store::SettingsStore::global(cx)
+            .user()
+            .clone();
+        (outbound, config)
+    })
 }
 
 /// A paired bridge that sends whatever the presence gate would, and one agent
@@ -46,7 +49,7 @@ pub(super) fn bridged_pane(
     cx: &mut gpui::TestAppContext,
 ) -> (Outbox, gpui::Entity<super::Workspace>, PaneId) {
     let (outbound, mut config) = phone_paired(cx);
-    config.telegram.only_when_away = false;
+    test_support::telegram_mut(&mut config).only_when_away = false;
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -198,7 +201,7 @@ async fn a_phone_turn_relays_while_the_user_is_present(cx: &mut gpui::TestAppCon
 
     let (mut outbound, config) = phone_paired(cx);
     assert!(
-        config.telegram.only_when_away,
+        test_support::telegram_mut(&mut config.clone()).only_when_away,
         "the default gate must be on"
     );
     cx.update(crate::app_presence::init);
@@ -327,7 +330,7 @@ async fn opting_out_of_the_presence_gate_sends_while_the_user_is_present(
     use crate::platform::presence::AwaySignal;
 
     let (mut outbound, mut config) = phone_paired(cx);
-    config.telegram.only_when_away = false;
+    test_support::telegram_mut(&mut config).only_when_away = false;
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -896,7 +899,7 @@ async fn permission_delivery_history_tracks_recipient_and_connection(
     use std::time::{Duration, Instant};
 
     let (mut outbound, mut config) = phone_paired(cx);
-    config.telegram.only_when_away = false;
+    test_support::telegram_mut(&mut config).only_when_away = false;
     cx.update(crate::app_presence::init);
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
@@ -945,10 +948,12 @@ async fn permission_delivery_history_tracks_recipient_and_connection(
         (None, false),
         (Some(84), true),
     ] {
-        config.telegram.authorized_chat_id = recipient;
+        test_support::telegram_mut(&mut config).recipient =
+            test_support::telegram_channel(true, recipient).recipient;
         cx.update(|cx| {
             cx.global_mut::<crate::settings_store::SettingsStore>()
                 .set_user_for_testing(config.clone());
+            test_support::serve(cx);
         });
         cx.run_until_parked();
         workspace.update(cx, |ws, cx| {
@@ -967,10 +972,11 @@ async fn permission_delivery_history_tracks_recipient_and_connection(
     // Switching a channel off and on serves its cards as a new identity too:
     // the request waiting through it is offered again.
     for (enabled, should_send) in [(false, false), (true, true)] {
-        config.telegram.enabled = enabled;
+        test_support::telegram_mut(&mut config).enabled = enabled;
         cx.update(|cx| {
             cx.global_mut::<crate::settings_store::SettingsStore>()
                 .set_user_for_testing(config.clone());
+            test_support::serve(cx);
         });
         cx.run_until_parked();
         workspace.update(cx, |ws, cx| {
@@ -985,9 +991,10 @@ async fn permission_delivery_history_tracks_recipient_and_connection(
     }
 
     workspace.update(cx, |ws, cx| {
-        config.telegram.only_when_away = true;
+        test_support::telegram_mut(&mut config).only_when_away = true;
         cx.global_mut::<crate::settings_store::SettingsStore>()
             .set_user_for_testing(config.clone());
+        test_support::serve(cx);
         ws.apply_config(&config, cx);
         for reconnect in [false, true] {
             view.update(cx, |v, cx| {
@@ -1204,6 +1211,7 @@ pub(super) fn make_window(
         crate::settings_store::SettingsStore::init(cx);
         cx.global_mut::<crate::settings_store::SettingsStore>()
             .set_user_for_testing(config.clone());
+        test_support::serve(cx);
     });
     // A pane's phone pings name the project that owns it, so the workspace
     // opens one — a plain directory under the test's own data dir.
@@ -1245,7 +1253,7 @@ async fn permission_levels_reach_task_results_with_phone_disabled(cx: &mut gpui:
         seed::{self, SeedEnd, SeedRun},
     };
     let config = daruda_config::Config::default();
-    assert!(!config.telegram.enabled);
+    assert!(config.remote.channels.is_empty());
     let (handle, workspace) = make_window(cx, &config);
     let pane = handle
         .update(cx, |_, window, cx| {

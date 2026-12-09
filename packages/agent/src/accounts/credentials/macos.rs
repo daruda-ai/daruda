@@ -76,7 +76,7 @@ fn read_scoped_keychain_credentials(config_dir: &Path) -> Result<(String, PlanIn
 /// timed out, failed, or cancelled) so a discarded login never leaves an
 /// orphaned OS credential behind. Mirrors the `security
 /// delete-generic-password` invocation in
-/// `app/src/telegram/keychain.rs::delete_token`. "Item not found" is the
+/// `app/src/remote_channel/keychain/macos.rs::delete`. "Item not found" is the
 /// expected common case (the login never got far enough to write
 /// credentials) and is silently ignored; any other failure is logged,
 /// not surfaced — same "no functional impact" call as the config-dir

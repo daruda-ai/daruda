@@ -7,7 +7,7 @@ use super::pairing::Pairing;
 use super::runtime::{self, BotSession, Handoff, Status, Worker, WorkerEvent};
 use crate::settings_store::SettingsStore;
 use crate::surface::strings as s;
-use daruda_config::remote::{ChannelConfig, ChannelKind, RemoteRecipient};
+use daruda_config::remote::{ChannelConfig, RemoteRecipient};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{App, Global};
 use std::cell::RefCell;
@@ -686,23 +686,15 @@ pub(crate) fn reconcile(cx: &mut App) {
         );
         return;
     }
-    // WORKAROUND: Telegram still runs through the legacy TelegramBridge, which polls the same bot, until the switch-over - step 5 of the Telegram merge
-    // A Telegram channel gets no connection: no worker, keychain read or send.
-    let served = || {
-        config
-            .remote
-            .channels
-            .iter()
-            .filter(|c| c.kind != ChannelKind::Telegram)
-    };
+    let channels = &config.remote.channels;
     bridge.connections.retain(|id, connection| {
         matches!(connection.worker, WorkerState::UpdatingCredential { .. })
-            || served().any(|c| c.id == *id)
+            || channels.iter().any(|c| c.id == *id)
     });
-    bridge
-        .handoffs
-        .retain(|id, _| bridge.connections.contains_key(id) || served().any(|c| c.id == *id));
-    for config in served() {
+    bridge.handoffs.retain(|id, _| {
+        bridge.connections.contains_key(id) || channels.iter().any(|c| c.id == *id)
+    });
+    for config in channels {
         if let Some(connection) = bridge.connections.get_mut(&config.id)
             && matches!(connection.worker, WorkerState::UpdatingCredential { .. })
         {
@@ -774,5 +766,7 @@ fn start_worker(
     }
 }
 
+#[cfg(test)]
+pub(crate) mod test_support;
 #[cfg(test)]
 pub(crate) mod tests;

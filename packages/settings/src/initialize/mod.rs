@@ -185,10 +185,6 @@ impl SettingsView {
             window,
             cx,
         ));
-        section_focus_targets
-            .entry(BuiltinSection::RemoteControl)
-            .or_default()
-            .push(telegram_token_input.read(cx).focus_handle(cx));
         let telegram_token_configured = services.telegram_token_stored();
 
         let BehaviorSelects {

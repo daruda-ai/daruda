@@ -24,14 +24,8 @@ fn setup_bridge(
 ) -> Receiver<crate::remote_channel::bridge::Outbound> {
     let (tx, rx) = smol::channel::unbounded();
     cx.update(|cx| {
-        let mut config = crate::settings_store::SettingsStore::global(cx)
-            .user()
-            .clone();
-        config.telegram.enabled = enabled;
-        config.telegram.authorized_chat_id = chat_id;
-        cx.global_mut::<crate::settings_store::SettingsStore>()
-            .set_user_for_testing(config);
-        let mut outbound = crate::telegram::global::install_for_test(enabled, chat_id, cx);
+        let mut outbound =
+            crate::remote_channel::global::test_support::install_telegram(enabled, chat_id, cx);
         cx.background_executor()
             .spawn(async move {
                 use futures::StreamExt as _;
@@ -132,7 +126,9 @@ fn desktop_without_a_phone_can_answer_a_hidden_orchestrator_card(cx: &mut TestAp
 #[gpui::test]
 fn a_failed_phone_queue_leaves_the_desktop_request_answerable(cx: &mut TestAppContext) {
     let (_fixture, view) = desktop_host(cx);
-    let outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     drop(outbound);
     let (id, answer) = cx.update(|cx| request("Create a task".into(), Delivery::Explicit, cx));
     cx.run_until_parked();
@@ -143,7 +139,7 @@ fn a_failed_phone_queue_leaves_the_desktop_request_answerable(cx: &mut TestAppCo
     );
     cx.update(|cx| {
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
+            crate::remote_channel::global::test_support::approval_tokens(cx),
             0
         );
         assert!(resolve_desktop(id.0, "refuse", cx));
@@ -284,12 +280,7 @@ fn local_approvals_follow_each_telegram_connections_presence_setting(cx: &mut Te
         (true, Delivery::Explicit, true),
     ] {
         cx.update(|cx| {
-            let mut config = crate::settings_store::SettingsStore::global(cx)
-                .user()
-                .clone();
-            config.telegram.only_when_away = only_when_away;
-            cx.global_mut::<crate::settings_store::SettingsStore>()
-                .set_user_for_testing(config);
+            crate::remote_channel::global::test_support::set_only_when_away(only_when_away, cx)
         });
         let (id, answer) = cx.update(|cx| request("Create a task".into(), delivery, cx));
         cx.run_until_parked();

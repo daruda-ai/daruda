@@ -259,17 +259,6 @@ fn settled_messages_are_remembered_for_stale_taps_and_bounded() {
 }
 
 #[test]
-fn retiring_drops_records_and_the_identity() {
-    let mut owned: OwnedCards<&str, &str, i64> = OwnedCards::default();
-    owned.bind("bot");
-    owned.ledger_mut().claim(approval()).unwrap();
-    assert_eq!(owned.retire(), vec![approval()]);
-    assert!(owned.owner().is_none());
-    assert!(owned.bind("bot").is_empty());
-    assert!(!owned.ledger().contains(&approval()));
-}
-
-#[test]
 fn queued_settlement_edits_follow_the_identity_and_not_a_connection() {
     let mut owned: OwnedCards<&str, &str, i64> = OwnedCards::default();
     owned.bind("bot");
@@ -278,8 +267,5 @@ fn queued_settlement_edits_follow_the_identity_and_not_a_connection() {
     let (id, _, _) = owned.edits.claim().pop().unwrap();
     owned.edits.finish(id, EditOutcome::Transient);
     owned.bind("replacement");
-    assert!(owned.edits.claim().is_empty());
-    owned.edits.push("replacement-message", "Refused".into());
-    owned.retire();
     assert!(owned.edits.claim().is_empty());
 }

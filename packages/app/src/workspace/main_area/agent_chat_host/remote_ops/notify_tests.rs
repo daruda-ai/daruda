@@ -275,7 +275,7 @@ async fn a_permission_no_channel_took_is_offered_once_one_can(cx: &mut gpui::Tes
             view.update(cx, |v, cx| {
                 v.hold_permission_card_for_test(request.clone(), cx)
             });
-            let take_back = crate::telegram::global::lend_bot_elsewhere_for_test(cx);
+            let take_back = crate::remote_channel::global::test_support::lend_bot_elsewhere(cx);
             ws.relay_permission_wait_to_remote(pane, &request, cx);
             assert!(outbound.next().now_or_never().is_none());
 

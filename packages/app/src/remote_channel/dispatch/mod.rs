@@ -14,74 +14,47 @@ pub(crate) mod target;
 pub(crate) use target::Aimed;
 use target::{dispatch_to_workspace, permission_feedback};
 
+/// The connection a routed action came in on, by its channel id.
 #[derive(Clone)]
-pub enum Target {
-    Telegram,
-    Remote(String),
-}
+pub struct Target(pub String);
 
 impl Target {
     /// `None` once the bridge global is gone or the connection was revoked —
     /// an answer with no table to resolve against is dropped, not panicked on.
     fn state<'a>(&self, cx: &'a mut App) -> Option<&'a mut CommandState> {
-        match self {
-            Self::Telegram => {
-                if !cx.has_global::<crate::telegram::global::TelegramBridge>() {
-                    return None;
-                }
-                Some(
-                    cx.global_mut::<crate::telegram::global::TelegramBridge>()
-                        .command_state_mut(),
-                )
-            }
-            Self::Remote(id) => {
-                if !cx.has_global::<super::global::RemoteChannels>() {
-                    return None;
-                }
-                Some(
-                    cx.global_mut::<super::global::RemoteChannels>()
-                        .connections
-                        .get_mut(id)?
-                        .core
-                        .command_state_mut(),
-                )
-            }
+        if !cx.has_global::<super::global::RemoteChannels>() {
+            return None;
         }
+        Some(
+            cx.global_mut::<super::global::RemoteChannels>()
+                .connections
+                .get_mut(&self.0)?
+                .core
+                .command_state_mut(),
+        )
     }
 
     /// The surface a tap on this recipient's card came from. `None` once the
     /// connection is gone, like [`Self::state`].
     fn answerer(&self, cx: &App) -> Option<crate::control::approval::Answerer> {
         use crate::control::approval::Answerer;
-        match self {
-            Self::Telegram => Some(Answerer::Telegram),
-            Self::Remote(id) => {
-                let kind = cx
-                    .try_global::<super::global::RemoteChannels>()?
-                    .connections
-                    .get(id)?
-                    .config
-                    .kind;
-                Some(match kind {
-                    daruda_config::remote::ChannelKind::Slack => Answerer::Slack,
-                    daruda_config::remote::ChannelKind::Discord => Answerer::Discord,
-                    daruda_config::remote::ChannelKind::Telegram => Answerer::Telegram,
-                })
-            }
-        }
+        let kind = cx
+            .try_global::<super::global::RemoteChannels>()?
+            .connections
+            .get(&self.0)?
+            .config
+            .kind;
+        Some(match kind {
+            daruda_config::remote::ChannelKind::Slack => Answerer::Slack,
+            daruda_config::remote::ChannelKind::Discord => Answerer::Discord,
+            daruda_config::remote::ChannelKind::Telegram => Answerer::Telegram,
+        })
     }
 
     /// Point this recipient's commands at `pane`, then hand back the table the
     /// reply renders against. `None` like [`Self::state`].
     fn select<'a>(&self, pane: Option<PaneRef>, cx: &'a mut App) -> Option<&'a mut CommandState> {
-        match self {
-            Self::Telegram => {
-                let state = self.state(cx)?;
-                state.select(pane);
-                Some(state)
-            }
-            Self::Remote(id) => super::global::RemoteChannels::select(id, pane, cx),
-        }
+        super::global::RemoteChannels::select(&self.0, pane, cx)
     }
 
     /// Forget a gone pane on this recipient's routing, then hand back the
@@ -91,28 +64,16 @@ impl Target {
         pane: PaneRef,
         cx: &'a mut App,
     ) -> Option<(commands::Absorbed, &'a mut CommandState)> {
-        match self {
-            Self::Telegram => {
-                if !cx.has_global::<crate::telegram::global::TelegramBridge>() {
-                    return None;
-                }
-                let bridge = cx.global_mut::<crate::telegram::global::TelegramBridge>();
-                let absorbed = bridge.forget_target(pane);
-                Some((absorbed, bridge.command_state_mut()))
-            }
-            Self::Remote(id) => {
-                if !cx.has_global::<super::global::RemoteChannels>() {
-                    return None;
-                }
-                let core = &mut cx
-                    .global_mut::<super::global::RemoteChannels>()
-                    .connections
-                    .get_mut(id)?
-                    .core;
-                let absorbed = core.forget(pane);
-                Some((absorbed, core.command_state_mut()))
-            }
+        if !cx.has_global::<super::global::RemoteChannels>() {
+            return None;
         }
+        let core = &mut cx
+            .global_mut::<super::global::RemoteChannels>()
+            .connections
+            .get_mut(&self.0)?
+            .core;
+        let absorbed = core.forget(pane);
+        Some((absorbed, core.command_state_mut()))
     }
 }
 
@@ -293,9 +254,7 @@ pub(crate) fn handle_in_app(aimed: Aimed, target: &Target, cx: &mut App) -> Effe
             label: s::control::listing_stale(),
             edit: Edit::KeepButtons,
         },
-        InboundAction::Ignore | InboundAction::Unsupported | InboundAction::Paired { .. } => {
-            Effect::None
-        }
+        InboundAction::Ignore => Effect::None,
     }
 }
 

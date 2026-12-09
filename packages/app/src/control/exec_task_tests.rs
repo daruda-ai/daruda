@@ -5,23 +5,10 @@ use crate::control::approval::{ApprovalChoice, resolve_only_pending_for_test};
 use crate::test_support::{ControlFixture, workspace_with_agent_chat};
 use daruda_store::project::ProjectUuid;
 use daruda_store::tasks::{Lifecycle, TaskRunIn};
-use gpui::BorrowAppContext as _;
 
 /// A bridge that can deliver an approval card, so a gated command waits.
-fn pair_bridge(cx: &mut gpui::App) -> crate::telegram::global::TestOutbox {
-    crate::settings_store::SettingsStore::init(cx);
-    let outbound = crate::telegram::global::install_for_test(true, Some(42), cx);
-    cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-        store.set_user_for_testing(daruda_config::Config {
-            telegram: daruda_config::TelegramConfig {
-                enabled: true,
-                authorized_chat_id: Some(42),
-                only_when_away: false,
-            },
-            ..daruda_config::Config::default()
-        });
-    });
-    outbound
+fn pair_bridge(cx: &mut gpui::App) -> crate::remote_channel::global::test_support::TestOutbox {
+    crate::remote_channel::global::test_support::install_reachable_telegram(cx)
 }
 
 fn project_of(

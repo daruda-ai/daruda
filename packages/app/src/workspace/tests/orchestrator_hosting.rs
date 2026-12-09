@@ -32,7 +32,6 @@ fn seed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
 #[gpui::test]
 fn an_orchestrator_stop_withdraws_all_pending_approvals(cx: &mut TestAppContext) {
     use crate::control::approval::{self, ApprovalChoice, ApprovalOutcome};
-    use gpui::BorrowAppContext as _;
 
     let fixture = crate::test_support::workspace_with_agent_chat(cx);
     let orchestrator = cx
@@ -41,13 +40,7 @@ fn an_orchestrator_stop_withdraws_all_pending_approvals(cx: &mut TestAppContext)
         })
         .expect("live window");
     let _outbound = cx.update(|cx| {
-        cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-            let mut config = (*store.user()).clone();
-            config.telegram.enabled = true;
-            config.telegram.authorized_chat_id = Some(42);
-            store.set_user_for_testing(config);
-        });
-        crate::telegram::global::install_for_test(true, Some(42), cx)
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
     });
     let requests = cx.update(|cx| {
         [
@@ -80,7 +73,7 @@ fn an_orchestrator_stop_withdraws_all_pending_approvals(cx: &mut TestAppContext)
             } else {
                 assert_eq!(approval::waiting_count_for_test(cx), 0);
                 assert_eq!(
-                    crate::telegram::global::pending_approval_tokens_for_test(cx),
+                    crate::remote_channel::global::test_support::approval_tokens(cx),
                     0
                 );
                 for (id, answer) in &requests {
@@ -767,8 +760,9 @@ fn hidden_orchestrator_pulse_emits_completion_and_phone_fallback(cx: &mut TestAp
     use crate::workspace::main_area::agent_chat_host::remote_ops::FIRST_RESPONSE_FALLBACK_SECS;
     use daruda_chat::view::TurnOutcome;
     let (window, workspace) = build_workspace(cx);
-    let mut outbound =
-        cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let mut outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let pane = cx
         .update_window(window.into(), |_, window, cx| {
             workspace.update(cx, |ws, cx| {

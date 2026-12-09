@@ -3,7 +3,7 @@ use crate::remote_channel::bridge::{
     BridgePing, MessageTail, PermissionDecision, PermissionPromptRef,
 };
 use crate::remote_channel::cards::tests::EditCapture;
-use crate::telegram::global::{TelegramBridge, TestOutbox};
+use crate::remote_channel::global::{Delivery, RemoteChannels, test_support::TestOutbox};
 use daruda_acp::{PermissionChoice, PermissionItem, PermissionKindView};
 use gpui::TestAppContext;
 
@@ -36,7 +36,7 @@ fn send(
     outbox: &mut TestOutbox,
     cx: &mut App,
 ) -> impl FnOnce(&mut App) + use<> {
-    cx.global::<TelegramBridge>().send(
+    RemoteChannels::send_ping(
         BridgePing {
             pane,
             header: "Project".into(),
@@ -50,6 +50,7 @@ fn send(
             )),
             weight: crate::remote_channel::bridge::PingWeight::Progress,
         },
+        Delivery::Explicit,
         cx,
     );
     outbox
@@ -71,7 +72,8 @@ fn desktop_permission_and_stop_settle_the_phone_cards_through_host_events(cx: &m
         }
     });
     cx.update(|cx| {
-        let mut outbox = crate::telegram::global::install_for_test(true, Some(42), cx);
+        let mut outbox =
+            crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx);
         cx.set_global(EditCapture::default());
         let session = view.read(cx).permission_session();
         for id in 1..=3 {
@@ -120,7 +122,8 @@ fn a_replaced_sessions_late_receipt_and_button_cannot_answer_its_reused_request_
     });
     let old_session = view.read_with(cx, |view, _| view.permission_session());
     let (mut outbox, old_sent) = cx.update(|cx| {
-        let mut outbox = crate::telegram::global::install_for_test(true, Some(42), cx);
+        let mut outbox =
+            crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx);
         cx.set_global(EditCapture::default());
         let sent = send(pane, old_session, 0, &mut outbox, cx);
         (outbox, sent)

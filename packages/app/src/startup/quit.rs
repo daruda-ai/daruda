@@ -47,7 +47,8 @@ mod tests {
                 )),
                 cx,
             );
-            let mut telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
+            let mut telegram =
+                crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx);
             cx.set_global(EditCapture::default());
             let (_, _answer) =
                 crate::control::approval::request("Approve this".into(), Delivery::Explicit, cx);

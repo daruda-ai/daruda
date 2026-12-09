@@ -719,8 +719,8 @@ impl Workspace {
     }
 
     /// The workspace's persisted identity — needed by cross-cutting
-    /// App-level services (e.g. the Telegram bridge,
-    /// `crate::telegram::global`) that route by `WorkspaceUuid` since
+    /// App-level services (e.g. the remote channels,
+    /// `crate::remote_channel::global`) that route by `WorkspaceUuid` since
     /// `PaneId` alone is only unique within one workspace, not across
     /// all open windows.
     ///

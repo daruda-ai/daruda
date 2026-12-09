@@ -47,13 +47,27 @@ fn a_page_focuses_its_first_row_not_its_first_constructed_input(cx: &mut TestApp
 
 #[gpui::test]
 fn a_page_with_only_hand_drawn_inputs_focuses_one_of_them(cx: &mut TestAppContext) {
+    let (wh, win) = build_window_with_config(cx, super::one_ssh_row_config());
+    assert!(focus_lands_on(
+        cx,
+        wh,
+        &win,
+        BuiltinSection::SessionHosts,
+        |w, cx| { w.session_host_rows[0].label_input.read(cx).focus_handle(cx) }
+    ));
+}
+
+/// Remote Control's inputs are the hosted channel settings', which this view
+/// does not hold, so the panel takes focus.
+#[gpui::test]
+fn a_page_whose_inputs_are_hosted_focuses_the_panel(cx: &mut TestAppContext) {
     let (wh, win) = build_window(cx);
     assert!(focus_lands_on(
         cx,
         wh,
         &win,
         BuiltinSection::RemoteControl,
-        |w, cx| { w.telegram_token_input.read(cx).focus_handle(cx) }
+        |w, _| { w.panel_focus_handle.clone() }
     ));
 }
 

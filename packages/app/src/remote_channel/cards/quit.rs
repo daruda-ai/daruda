@@ -135,11 +135,9 @@ impl Settling {
 /// cancelled by the quit.
 pub(crate) fn begin(cx: &mut App) -> Settling {
     let cancelled = crate::surface::strings::notification::card_cancelled_at_quit();
-    let mut edits = crate::telegram::global::TelegramBridge::quit_edits(&cancelled, cx);
-    edits.extend(crate::remote_channel::global::RemoteChannels::quit_edits(
+    Settling::start(crate::remote_channel::global::RemoteChannels::quit_edits(
         &cancelled, cx,
-    ));
-    Settling::start(edits)
+    ))
 }
 
 #[cfg(test)]

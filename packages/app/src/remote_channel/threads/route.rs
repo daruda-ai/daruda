@@ -32,7 +32,7 @@ pub(crate) fn route_message(
         Some(_) => ThreadReply::Untracked,
         None => route_reply(id, bot, reply_to.map(String::as_str), cx),
     };
-    let target = dispatch::Target::Remote(id.into());
+    let target = dispatch::Target(id.into());
     let connection = cx.global_mut::<RemoteChannels>().connections.get_mut(id)?;
     Some(match thread {
         ThreadReply::Untracked => Ok(connection.core.route_text(text, reply_to.cloned(), card)),

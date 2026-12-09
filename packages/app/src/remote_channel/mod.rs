@@ -24,13 +24,7 @@ pub(crate) fn send_approval_card(
     delivery: global::Delivery,
     cx: &mut gpui::App,
 ) -> bool {
-    let telegram = crate::telegram::global::TelegramBridge::send_approval_card(
-        id,
-        summary.clone(),
-        delivery,
-        cx,
-    );
-    global::RemoteChannels::send_approval(id, summary, delivery, cx) || telegram
+    global::RemoteChannels::send_approval(id, summary, delivery, cx)
 }
 
 pub(crate) fn send_flow_ask(
@@ -38,13 +32,10 @@ pub(crate) fn send_flow_ask(
     delivery: global::Delivery,
     cx: &gpui::App,
 ) -> bool {
-    let telegram =
-        crate::telegram::global::TelegramBridge::send_flow_ask(prompt.clone(), delivery, cx);
-    global::RemoteChannels::send_flow_ask(prompt, delivery, cx) || telegram
+    global::RemoteChannels::send_flow_ask(prompt, delivery, cx)
 }
 
 pub(crate) fn settle_card(card: cards::CardId, label: &str, cx: &mut gpui::App) {
-    crate::telegram::global::TelegramBridge::settle_card(&card, label, cx);
     global::RemoteChannels::settle_card(&card, label, cx);
 }
 
@@ -69,7 +60,6 @@ pub(crate) fn apply_card_completion<Receipt>(
 
 pub(crate) fn settle_permissions(pane: bridge::PaneRef, session: u64, cx: &mut gpui::App) {
     let label = crate::surface::strings::notification::remote_permission_cancelled();
-    crate::telegram::global::TelegramBridge::settle_permissions(pane, session, &label, cx);
     global::RemoteChannels::settle_permissions(pane, session, &label, cx);
 }
 
@@ -82,13 +72,6 @@ pub(crate) fn settle_questions(
     label: &str,
     cx: &mut gpui::App,
 ) {
-    crate::telegram::global::TelegramBridge::settle_questions(
-        pane,
-        session,
-        question_id,
-        label,
-        cx,
-    );
     global::RemoteChannels::settle_questions(pane, session, question_id, label, cx);
 }
 
@@ -115,15 +98,8 @@ pub(crate) fn announce_chat_created(
             crate::surface::strings::control::chat_announced_only(agent, mode)
         }
     };
-    let telegram = crate::telegram::global::TelegramBridge::announce_chat(
-        pane,
-        header.clone(),
-        tail.clone(),
-        delivery,
-        cx,
-    );
-    let remote = global::RemoteChannels::announce_chat(pane, header, tail, delivery, cx);
-    if !telegram && !remote && matches!(delivery, global::Delivery::Explicit) {
+    let sent = global::RemoteChannels::announce_chat(pane, header, tail, delivery, cx);
+    if !sent && matches!(delivery, global::Delivery::Explicit) {
         LogWriter::log(
             ErrorReport::new("Chat announcement not sent: no remote channel can deliver it")
                 .severity(ErrorSeverity::Warning)
@@ -155,16 +131,13 @@ pub(crate) fn send_ping(
     delivery: global::Delivery,
     cx: &gpui::App,
 ) -> bool {
-    let telegram = crate::telegram::global::TelegramBridge::send_ping(ping.clone(), delivery, cx);
-    global::RemoteChannels::send_ping(ping, delivery, cx) || telegram
+    global::RemoteChannels::send_ping(ping, delivery, cx)
 }
 
 /// Send a pane-less notice to every channel `delivery` reaches. Whether any
 /// channel took it.
 pub(crate) fn send_notice(text: String, delivery: global::Delivery, cx: &gpui::App) -> bool {
-    let telegram =
-        crate::telegram::global::TelegramBridge::notify_with_delivery(text.clone(), delivery, cx);
-    global::RemoteChannels::send_notice_with_delivery(text, delivery, cx) || telegram
+    global::RemoteChannels::send_notice_with_delivery(text, delivery, cx)
 }
 
 /// Tell every channel that can hear it something owed to a command the phone

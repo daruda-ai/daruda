@@ -58,9 +58,9 @@ pub(crate) fn channel_key(kind: ChannelKind) -> ChannelKey {
 
 /// The history a new writer for `kind`'s bot `bot` starts from, when it must
 /// be read before the bot's claim: Telegram attributes the legacy bridge's
-/// cursor to the first bot that asks, in a journal the claim does not guard,
-/// exactly as the legacy bridge does. `None` when the history is imported
-/// inside the open instead, under the claim.
+/// cursor to the first bot that asks, in a journal the claim does not guard.
+/// `None` when the history is imported inside the open instead, under the
+/// claim.
 pub(crate) fn pre_claim_seed(
     kind: ChannelKind,
     data: &std::path::Path,

@@ -19,7 +19,7 @@ impl SettingsView {
     ) -> Option<AnyElement> {
         let cards = layout::page(section)?;
         let mut body = page_stack();
-        for spec in cards {
+        for spec in cards.iter().filter(|card| !card.hidden()) {
             body = body.child(self.render_layout_card(section, spec, cx));
         }
         Some(body.into_any_element())
@@ -35,6 +35,7 @@ impl SettingsView {
         let cards = layout::page(section)?;
         cards
             .iter()
+            .filter(|card| !card.hidden())
             .filter(|card| {
                 !matches!(card, Card::Advanced(_)) || self.advanced_open.contains(&section)
             })

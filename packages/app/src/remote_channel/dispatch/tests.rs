@@ -65,7 +65,11 @@ async fn a_lent_target_is_reported_back_to_the_sender(cx: &mut gpui::TestAppCont
         }),
         &mut async_cx,
     );
-    let effect = handle(aimed, &super::Target::Telegram, &mut async_cx);
+    let effect = handle(
+        aimed,
+        &super::Target(crate::remote_channel::global::test_support::TELEGRAM.into()),
+        &mut async_cx,
+    );
 
     match effect {
         super::Effect::Reply(reply) => assert_eq!(
@@ -97,7 +101,7 @@ async fn a_target_the_sender_named_is_delivered_in_silence(cx: &mut gpui::TestAp
             },
             adopted: None,
         },
-        &super::Target::Telegram,
+        &super::Target(crate::remote_channel::global::test_support::TELEGRAM.into()),
         &mut async_cx,
     );
 
@@ -130,14 +134,20 @@ async fn task_start_runs_the_task_the_listing_numbered(cx: &mut gpui::TestAppCon
     });
     cx.run_until_parked();
     let task = created.await.expect("recorded");
-    cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let mut async_cx = cx.to_async();
     let mut run = |command| {
         let aimed = super::Aimed {
             action: InboundAction::RunCommand { command },
             adopted: None,
         };
-        match handle(aimed, &super::Target::Telegram, &mut async_cx) {
+        match handle(
+            aimed,
+            &super::Target(crate::remote_channel::global::test_support::TELEGRAM.into()),
+            &mut async_cx,
+        ) {
             super::Effect::Reply(reply) => reply.text,
             _ => panic!("a command is answered"),
         }
@@ -167,7 +177,11 @@ async fn task_start_runs_the_task_the_listing_numbered(cx: &mut gpui::TestAppCon
             action: InboundAction::RunCommand { command },
             adopted: None,
         };
-        match handle(aimed, &super::Target::Telegram, &mut async_cx) {
+        match handle(
+            aimed,
+            &super::Target(crate::remote_channel::global::test_support::TELEGRAM.into()),
+            &mut async_cx,
+        ) {
             super::Effect::Reply(reply) => reply.text,
             _ => panic!("a command is answered"),
         }
@@ -197,7 +211,6 @@ async fn task_start_runs_the_task_the_listing_numbered(cx: &mut gpui::TestAppCon
 async fn a_task_start_that_fails_later_is_told_as_a_notice(cx: &mut gpui::TestAppContext) {
     use crate::control::spec::{ControlCommand, Ordinal, TaskCommand};
     use crate::lane::git::{FakeFailure, FakeRepo, GitOp};
-    use gpui::BorrowAppContext as _;
     let fake = crate::test_support::fake_git(cx);
     let fixture = crate::test_support::workspace_for_control(cx);
     fake.add_repo(FakeRepo::at(fixture.root()).branch("main"));
@@ -248,18 +261,7 @@ async fn a_task_start_that_fails_later_is_told_as_a_notice(cx: &mut gpui::TestAp
             }],
             cx,
         );
-        crate::settings_store::SettingsStore::init(cx);
-        cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-            store.set_user_for_testing(daruda_config::Config {
-                telegram: daruda_config::TelegramConfig {
-                    enabled: true,
-                    authorized_chat_id: Some(42),
-                    ..Default::default()
-                },
-                ..daruda_config::Config::default()
-            });
-        });
-        crate::telegram::global::install_for_test(true, Some(42), cx)
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
     });
     let mut async_cx = cx.to_async();
     let mut run = |command| {
@@ -267,7 +269,11 @@ async fn a_task_start_that_fails_later_is_told_as_a_notice(cx: &mut gpui::TestAp
             action: InboundAction::RunCommand { command },
             adopted: None,
         };
-        match handle(aimed, &super::Target::Telegram, &mut async_cx) {
+        match handle(
+            aimed,
+            &super::Target(crate::remote_channel::global::test_support::TELEGRAM.into()),
+            &mut async_cx,
+        ) {
             super::Effect::Reply(reply) => reply.text,
             _ => panic!("a command is answered"),
         }
@@ -311,20 +317,22 @@ async fn a_task_start_that_fails_later_is_told_as_a_notice(cx: &mut gpui::TestAp
 fn a_tap_is_attributed_to_its_channel_kind(cx: &mut gpui::TestAppContext) {
     use crate::control::approval::Answerer;
     cx.update(|cx| {
+        use crate::remote_channel::global::test_support::{TELEGRAM, add_telegram};
         let _outgoing = crate::remote_channel::global::tests::setup(cx);
+        add_telegram(cx);
         assert_eq!(
-            super::Target::Remote("work".into()).answerer(cx),
+            super::Target("work".into()).answerer(cx),
             Some(Answerer::Slack)
         );
         assert_eq!(
-            super::Target::Remote("personal".into()).answerer(cx),
+            super::Target("personal".into()).answerer(cx),
             Some(Answerer::Discord)
         );
         assert_eq!(
-            super::Target::Telegram.answerer(cx),
+            super::Target(TELEGRAM.into()).answerer(cx),
             Some(Answerer::Telegram)
         );
-        assert_eq!(super::Target::Remote("missing".into()).answerer(cx), None);
+        assert_eq!(super::Target("missing".into()).answerer(cx), None);
     });
 }
 
@@ -348,13 +356,13 @@ fn a_late_flow_answer_names_why_it_was_not_used() {
 }
 
 #[gpui::test]
-async fn unsupported_actions_do_not_require_connection_state(cx: &mut gpui::TestAppContext) {
+async fn ignored_actions_do_not_require_connection_state(cx: &mut gpui::TestAppContext) {
     let effect = handle(
         super::Aimed {
-            action: InboundAction::Unsupported,
+            action: InboundAction::Ignore,
             adopted: None,
         },
-        &super::Target::Remote("missing".into()),
+        &super::Target("missing".into()),
         &mut cx.to_async(),
     );
     assert!(matches!(effect, super::Effect::None));
@@ -388,7 +396,7 @@ async fn a_revoked_connection_drops_the_answer_instead_of_panicking(cx: &mut gpu
                 action,
                 adopted: None,
             },
-            &super::Target::Remote("missing".into()),
+            &super::Target("missing".into()),
             &mut cx.to_async(),
         );
         assert!(matches!(effect, super::Effect::None));
@@ -412,7 +420,7 @@ fn a_use_command_rebuilds_the_viewed_app_home(cx: &mut gpui::TestAppContext) {
         RemoteChannels::select("work", Some(picked), cx);
     });
     cx.run_until_parked();
-    let target = Target::Remote("work".into());
+    let target = Target("work".into());
     for (label, scheduled) in [("the pick cleared", true), ("cleared already", false)] {
         // Checked inside the update that ran the command: the rebuild runs
         // when it ends.

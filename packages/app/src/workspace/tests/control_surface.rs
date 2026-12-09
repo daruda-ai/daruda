@@ -2,40 +2,32 @@
 //! adapter's ordinal table, `/use` makes one of those rows the target, and a
 //! plain message afterwards reaches that pane with no reply-to.
 //!
-//! The bridge core is driven directly rather than through the poll loop —
-//! `global.rs`'s loop is HTTP on both ends, and every decision it makes is
-//! already in `BridgeCore` and `remote_channel::command`.
+//! The routing core is driven directly rather than through a channel's
+//! session — the transports are HTTP on both ends, and every decision they
+//! leave to the app is already in `RoutingCore` and `remote_channel::command`.
 
 use gpui::TestAppContext;
 
 use crate::control::spec::{ControlCommand, Ordinal, ResolvedCommand, UseTarget};
-use crate::remote_channel::bridge::{InboundAction, PaneRef, Routed, Unaimed};
+use crate::remote_channel::bridge::{InboundAction, PaneRef, Routed, RoutingCore, Unaimed};
 use crate::remote_channel::command::{Resolution, absorb, resolve_command};
-use crate::remote_channel::transport::telegram::client::{Update, UpdateKind};
-use crate::telegram::bridge::BridgeCore;
 use crate::test_support::{ControlFixture, workspace_for_control, workspace_with_agent_chat};
 use crate::workspace::SlashClaim;
 use crate::workspace::main_area::pane_tree::PaneId;
 use gpui::AppContext as _;
 
-fn message(update_id: i64, chat_id: i64, text: &str) -> Update {
-    Update {
-        update_id,
-        kind: UpdateKind::Message {
-            chat_id,
-            text: text.to_string(),
-            reply_to_message_id: None,
-        },
-    }
+/// Route `text` from the paired conversation, with no reply-to.
+fn route(core: &mut RoutingCore<String>, text: &str) -> Routed {
+    core.route_text(text.into(), None, None)
 }
 
 #[gpui::test]
 async fn list_then_use_then_plain_text_reaches_the_selected_pane(cx: &mut TestAppContext) {
     let fixture = workspace_with_agent_chat(cx);
-    let mut core = BridgeCore::new(true, Some(42), 0);
+    let mut core = RoutingCore::<String>::default();
 
     // `/list` routes as a command, and its result fills the ordinal table.
-    let action = core.route(message(1, 42, "/list")).action.ready();
+    let action = route(&mut core, "/list").ready();
     assert_eq!(
         action,
         InboundAction::RunCommand {
@@ -62,7 +54,7 @@ async fn list_then_use_then_plain_text_reaches_the_selected_pane(cx: &mut TestAp
     assert_eq!(target.pane, fixture.pane());
 
     // Plain text now names that pane without a reply-to.
-    let action = core.route(message(2, 42, "add tests too")).action.ready();
+    let action = route(&mut core, "add tests too").ready();
     assert_eq!(
         action,
         InboundAction::InjectPrompt {
@@ -75,7 +67,7 @@ async fn list_then_use_then_plain_text_reaches_the_selected_pane(cx: &mut TestAp
 #[gpui::test]
 async fn say_by_ordinal_resolves_to_the_listed_pane(cx: &mut TestAppContext) {
     let fixture = workspace_with_agent_chat(cx);
-    let mut core = BridgeCore::new(true, Some(42), 0);
+    let mut core = RoutingCore::<String>::default();
 
     let listing = cx.update(crate::control::exec::listing);
     absorb(
@@ -84,9 +76,7 @@ async fn say_by_ordinal_resolves_to_the_listed_pane(cx: &mut TestAppContext) {
         core.command_state_mut(),
     );
 
-    let InboundAction::RunCommand { command } =
-        core.route(message(1, 42, "/say 1 go on")).action.ready()
-    else {
+    let InboundAction::RunCommand { command } = route(&mut core, "/say 1 go on").ready() else {
         panic!("/say routes as a command");
     };
     let Resolution::Run(ResolvedCommand::Say { target, text }, addressed) =
@@ -108,15 +98,15 @@ async fn say_by_ordinal_resolves_to_the_listed_pane(cx: &mut TestAppContext) {
     assert!(outcome.is_ok(), "the pane accepted the prompt: {outcome:?}");
 }
 
-/// The property `global.rs`'s poll loop depends on, and the reason it routes
-/// and acts on one update at a time instead of routing a whole `getUpdates`
-/// batch first: routing must observe state that acting on an *earlier* update
-/// changed. A batch holding `/use 1` and the message that means it is the case
-/// that broke when the loop collected first.
+/// The property a connection's inbound queue depends on, and the reason it
+/// routes and acts on one command at a time instead of routing a whole batch
+/// first: routing must observe state that acting on an *earlier* command
+/// changed. A batch holding `/use 1` and the message that means it is the
+/// case that breaks when a batch is routed first.
 #[gpui::test]
 async fn routing_observes_state_an_earlier_update_changed(cx: &mut TestAppContext) {
     let fixture = workspace_with_agent_chat(cx);
-    let mut core = BridgeCore::new(true, Some(42), 0);
+    let mut core = RoutingCore::<String>::default();
 
     let listing = cx.update(crate::control::exec::listing);
     absorb(
@@ -127,15 +117,14 @@ async fn routing_observes_state_an_earlier_update_changed(cx: &mut TestAppContex
 
     // Before: the same plain text has nowhere to go.
     assert_eq!(
-        core.route(message(1, 42, "add tests too")).action,
+        route(&mut core, "add tests too"),
         Routed::NeedsTarget(Unaimed::Text {
             text: "add tests too".into()
         })
     );
 
     // Act on `/use 1`, exactly as the loop would between two routes.
-    let InboundAction::RunCommand { command } = core.route(message(2, 42, "/use 1")).action.ready()
-    else {
+    let InboundAction::RunCommand { command } = route(&mut core, "/use 1").ready() else {
         panic!("/use routes as a command");
     };
     let Resolution::Select(Some(summary)) = resolve_command(command, core.command_state_mut())
@@ -146,7 +135,7 @@ async fn routing_observes_state_an_earlier_update_changed(cx: &mut TestAppContex
 
     // After: the identical text now resolves, without any reply-to.
     assert_eq!(
-        core.route(message(3, 42, "add tests too")).action.ready(),
+        route(&mut core, "add tests too").ready(),
         InboundAction::InjectPrompt {
             pane: PaneRef {
                 workspace: fixture.workspace.read_with(cx, |ws, _| ws.uuid()),
@@ -158,23 +147,22 @@ async fn routing_observes_state_an_earlier_update_changed(cx: &mut TestAppContex
 }
 
 /// A command reply must not become the next plain message's destination.
-/// `send_command_reply` achieves that by never calling `record_sent`; this
-/// pins the consequence, which is what a regression would actually change.
+/// A reply is sent without being recorded as a ping; this pins the
+/// consequence, which is what a regression would actually change.
 #[gpui::test]
 async fn answering_a_command_does_not_steal_the_plain_text_target(cx: &mut TestAppContext) {
     let fixture = workspace_with_agent_chat(cx);
-    let mut core = BridgeCore::new(true, Some(42), 0);
+    let mut core = RoutingCore::<String>::default();
 
     // A ping established the fallback target the way a real relay would.
     let pinged = PaneRef {
         workspace: fixture.workspace.read_with(cx, |ws, _| ws.uuid()),
         pane: fixture.pane(),
     };
-    core.record_sent(7, pinged);
+    core.record_sent("7".into(), pinged);
 
     // Answering `/list` walks the whole command path — resolve, run, absorb.
-    let InboundAction::RunCommand { command } = core.route(message(1, 42, "/list")).action.ready()
-    else {
+    let InboundAction::RunCommand { command } = route(&mut core, "/list").ready() else {
         panic!("/list routes as a command");
     };
     let Resolution::Run(resolved, addressed) = resolve_command(command, core.command_state_mut())
@@ -192,7 +180,7 @@ async fn answering_a_command_does_not_steal_the_plain_text_target(cx: &mut TestA
 
     // The fallback is still the pinged pane, not anything the listing named.
     assert_eq!(
-        core.route(message(2, 42, "carry on")).action.ready(),
+        route(&mut core, "carry on").ready(),
         InboundAction::InjectPrompt {
             pane: pinged,
             text: "carry on".into(),
@@ -206,11 +194,9 @@ async fn answering_a_command_does_not_steal_the_plain_text_target(cx: &mut TestA
 #[gpui::test]
 async fn an_ordinal_with_no_listing_behind_it_is_refused(cx: &mut TestAppContext) {
     let _fixture = workspace_with_agent_chat(cx);
-    let mut core = BridgeCore::new(true, Some(42), 0);
+    let mut core = RoutingCore::<String>::default();
 
-    let InboundAction::RunCommand { command } =
-        core.route(message(1, 42, "/say 1 go on")).action.ready()
-    else {
+    let InboundAction::RunCommand { command } = route(&mut core, "/say 1 go on").ready() else {
         panic!("/say routes as a command");
     };
     assert!(matches!(

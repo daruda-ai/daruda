@@ -1,5 +1,5 @@
 use super::*;
-use gpui::{BorrowAppContext as _, TestAppContext};
+use gpui::TestAppContext;
 
 /// A bridge that can actually deliver a card. Enabled *and* paired,
 /// because an undeliverable one settles the request immediately — which
@@ -16,18 +16,8 @@ fn setup_bridge(
 ) -> Receiver<crate::remote_channel::bridge::Outbound> {
     let (tx, rx) = smol::channel::unbounded();
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-            store.set_user_for_testing(daruda_config::Config {
-                telegram: daruda_config::TelegramConfig {
-                    enabled,
-                    authorized_chat_id: chat_id,
-                    ..Default::default()
-                },
-                ..daruda_config::Config::default()
-            });
-        });
-        let mut outbound = crate::telegram::global::install_for_test(enabled, chat_id, cx);
+        let mut outbound =
+            crate::remote_channel::global::test_support::install_telegram(enabled, chat_id, cx);
         // Drain the bridge's `futures` channel into a `smol` one so the
         // tests can await it with the same primitive the store uses.
         cx.background_executor()
@@ -157,7 +147,7 @@ async fn a_withdrawn_request_settles_once_and_forgets_its_tokens(cx: &mut TestAp
         ));
         assert_eq!(waiting_count_for_test(cx), 0);
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
+            crate::remote_channel::global::test_support::approval_tokens(cx),
             0
         );
     });
@@ -307,7 +297,7 @@ async fn settling_forgets_the_cards_tokens(cx: &mut TestAppContext) {
     let (id, _rx) = request_one(cx);
     cx.update(|cx| {
         assert!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx) > 0,
+            crate::remote_channel::global::test_support::approval_tokens(cx) > 0,
             "the card is answerable while it waits"
         );
         assert!(resolve(
@@ -317,7 +307,7 @@ async fn settling_forgets_the_cards_tokens(cx: &mut TestAppContext) {
             cx
         ));
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
+            crate::remote_channel::global::test_support::approval_tokens(cx),
             0,
             "an answered card leaves no live tokens"
         );

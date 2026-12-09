@@ -27,7 +27,7 @@ pub(crate) fn thread_of(data: &str) -> Option<&str> {
 pub(crate) fn tap(id: &str, bot: &BotSession, data: &str, cx: &mut App) -> Option<Effect> {
     let thread = thread_of(data)?;
     let effect = match route::pane_of_thread(id, bot, thread, cx) {
-        Some(pane) => dispatch::stop_pane(pane, &dispatch::Target::Remote(id.into()), cx),
+        Some(pane) => dispatch::stop_pane(pane, &dispatch::Target(id.into()), cx),
         None => Effect::text(s::remote_channel::thread_closed()),
     };
     Some(never_strip_root(effect))

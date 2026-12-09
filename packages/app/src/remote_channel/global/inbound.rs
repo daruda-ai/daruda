@@ -142,7 +142,7 @@ fn dispatch_claimed(
         }
     };
     let aimed = dispatch::target::aim_in_app(routed, cx);
-    let effect = dispatch::handle_in_app(aimed, &dispatch::Target::Remote(id.into()), cx);
+    let effect = dispatch::handle_in_app(aimed, &dispatch::Target(id.into()), cx);
     if let IncomingKind::Callback {
         data, message_id, ..
     } = &incoming.kind

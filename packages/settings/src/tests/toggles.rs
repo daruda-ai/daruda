@@ -45,19 +45,17 @@ fn basic_toggles_and_section_focus(cx: &mut TestAppContext) {
 }
 
 /// Regression: `validate()` must never let clicking Save revert a
-/// Telegram pairing that completed asynchronously (the bridge's poll
-/// loop, via `InboundAction::Paired`) while the Settings window was
-/// still open. `base_config` is a snapshot taken at window-open time,
+/// Telegram pairing written to the live config while the Settings window
+/// was still open. `base_config` is a snapshot taken at window-open time,
 /// so the fix re-reads `authorized_chat_id` live from `SettingsStore`
 /// instead of trusting that stale snapshot.
 #[gpui::test]
 fn validate_does_not_revert_background_pairing(cx: &mut TestAppContext) {
     let (_wh, win) = build_window(cx);
 
-    // Simulate the poll loop's `InboundAction::Paired` persist step —
-    // it mutates `SettingsStore`'s live config directly, bypassing this
-    // window entirely, exactly as `telegram::global::dispatch_action`
-    // does. Uses `set_user_for_testing` (in-memory only), NOT the real
+    // Simulate a pairing persisted outside this window: it mutates
+    // `SettingsStore`'s live config directly, bypassing this window
+    // entirely. Uses `set_user_for_testing` (in-memory only), NOT the real
     // `patch_user` — `patch_user` calls `daruda_config::patch_config_file`,
     // which writes to the actual `config_path()` on disk regardless of
     // test context (there is no test-mode redirect), so calling it here

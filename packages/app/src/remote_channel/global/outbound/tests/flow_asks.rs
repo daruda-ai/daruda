@@ -86,12 +86,12 @@ fn dialog(fixture: &crate::test_support::ControlFixture, cx: &mut gpui::TestAppC
 #[gpui::test]
 fn a_phone_flow_answer_closes_the_modal_and_settles_all_channels(cx: &mut gpui::TestAppContext) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, mut telegram) = cx.update(queued);
+    let mut remote = cx.update(queued_with_telegram);
     let receiver = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     cx.run_until_parked();
     assert!(dialog(&fixture, cx));
     let sending = cx.update(|cx| begin(&mut remote, cx));
-    assert_eq!(sending.len(), 2);
+    assert_eq!(sending.len(), 3);
     let (pending, prepared) = &sending[0];
     assert!(prepared.pane.is_none());
     let buttons = &prepared.message.keyboard.as_ref().unwrap().rows[0];
@@ -126,7 +126,6 @@ fn a_phone_flow_answer_closes_the_modal_and_settles_all_channels(cx: &mut gpui::
                     .clone(),
             )
     });
-    let telegram_sent = cx.update(|cx| telegram.begin_send(101, cx).unwrap());
     cx.update(|cx| {
         assert!(matches!(
             dispatch::handle_in_app(
@@ -134,7 +133,7 @@ fn a_phone_flow_answer_closes_the_modal_and_settles_all_channels(cx: &mut gpui::
                     action,
                     adopted: None
                 },
-                &Target::Remote(pending.id.clone()),
+                &Target(pending.id.clone()),
                 cx
             ),
             Effect::Feedback {
@@ -147,7 +146,7 @@ fn a_phone_flow_answer_closes_the_modal_and_settles_all_channels(cx: &mut gpui::
                 action: losing_action,
                 adopted: None,
             },
-            &Target::Remote("other".into()),
+            &Target("other".into()),
             cx,
         );
     });
@@ -157,7 +156,6 @@ fn a_phone_flow_answer_closes_the_modal_and_settles_all_channels(cx: &mut gpui::
     cx.update(|cx| {
         assert!(cx.global::<EditCapture>().edits.is_empty());
         complete(sending, cx);
-        telegram_sent(cx);
         assert_eq!(cx.global::<EditCapture>().edits.len(), 3);
         assert!(
             cx.global::<EditCapture>()
@@ -180,7 +178,7 @@ fn a_desktop_flow_answer_settles_delivered_cards_and_keeps_sibling_questions(
     cx: &mut gpui::TestAppContext,
 ) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, mut telegram) = cx.update(queued);
+    let mut remote = cx.update(queued_with_telegram);
     let first = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     let second = cx.update(|cx| park(fixture.root(), &run_dir, 2, cx));
     cx.run_until_parked();
@@ -198,8 +196,6 @@ fn a_desktop_flow_answer_settles_delivered_cards_and_keeps_sibling_questions(
             })
             .unwrap();
         complete(sending, cx);
-        telegram.begin_send(102, cx).unwrap()(cx);
-        telegram.begin_send(103, cx).unwrap()(cx);
         RunsHost::answer_flow_ask(fixture.root(), &run_dir, 1, allow(), cx).unwrap();
         token
     });
@@ -216,7 +212,7 @@ fn a_desktop_flow_answer_settles_delivered_cards_and_keeps_sibling_questions(
         assert!(second.is_empty());
         let action = cx.global_mut::<RemoteChannels>().connections.get_mut("work").unwrap().route_tap(&token);
         assert!(matches!(action, crate::remote_channel::bridge::InboundAction::ResolveFlowAsk { ask_id: 1, .. }));
-        let effect = dispatch::handle_in_app(Aimed { action, adopted: None }, &Target::Remote("work".into()), cx);
+        let effect = dispatch::handle_in_app(Aimed { action, adopted: None }, &Target("work".into()), cx);
         assert!(matches!(effect, Effect::Feedback { label, .. } if label == crate::surface::strings::flow::ask_already_answered()));
     });
     cx.run_until_parked();
@@ -229,7 +225,7 @@ fn a_flow_answer_before_transport_preparation_retires_the_queued_buttons(
     cx: &mut gpui::TestAppContext,
 ) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, mut telegram) = cx.update(queued);
+    let mut remote = cx.update(queued_with_telegram);
     let _receiver = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     cx.run_until_parked();
     cx.update(|cx| RunsHost::answer_flow_ask(fixture.root(), &run_dir, 1, allow(), cx).unwrap());
@@ -238,7 +234,6 @@ fn a_flow_answer_before_transport_preparation_retires_the_queued_buttons(
         while let Some(Some(pending)) = remote.next().now_or_never() {
             assert!(prepare(&pending, cx).is_none());
         }
-        assert!(telegram.begin_send(105, cx).is_none());
         assert!(cx.global::<EditCapture>().edits.is_empty());
     });
 }
@@ -246,7 +241,7 @@ fn a_flow_answer_before_transport_preparation_retires_the_queued_buttons(
 #[gpui::test]
 fn a_retired_flow_send_cannot_forget_a_new_owners_callback_tokens(cx: &mut gpui::TestAppContext) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, _telegram) = cx.update(queued);
+    let mut remote = cx.update(queued);
     let _receiver = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     cx.run_until_parked();
     let mut sending = cx.update(|cx| begin(&mut remote, cx));
@@ -289,7 +284,7 @@ fn a_retired_flow_send_cannot_forget_a_new_owners_callback_tokens(cx: &mut gpui:
 #[gpui::test]
 fn a_flow_tap_with_no_window_still_reaches_the_process_owned_run(cx: &mut gpui::TestAppContext) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, _telegram) = cx.update(queued);
+    let mut remote = cx.update(queued);
     let receiver = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     cx.run_until_parked();
     let sending = cx.update(|cx| begin(&mut remote, cx));
@@ -313,7 +308,7 @@ fn a_flow_tap_with_no_window_still_reaches_the_process_owned_run(cx: &mut gpui::
                 action,
                 adopted: None,
             },
-            &Target::Remote(pending.id.clone()),
+            &Target(pending.id.clone()),
             cx,
         );
     });
@@ -325,7 +320,7 @@ fn old_run_phone_tokens_cannot_answer_a_replacement_with_the_same_question_numbe
     cx: &mut gpui::TestAppContext,
 ) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, _telegram) = cx.update(queued);
+    let mut remote = cx.update(queued);
     let _old = cx.update(|cx| park(fixture.root(), &run_dir, 1, cx));
     cx.run_until_parked();
     let sending = cx.update(|cx| begin(&mut remote, cx));
@@ -360,7 +355,7 @@ fn old_run_phone_tokens_cannot_answer_a_replacement_with_the_same_question_numbe
                 action,
                 adopted: None,
             },
-            &Target::Remote(pending.id.clone()),
+            &Target(pending.id.clone()),
             cx,
         );
         assert_eq!(
@@ -375,7 +370,7 @@ fn old_run_phone_tokens_cannot_answer_a_replacement_with_the_same_question_numbe
 #[gpui::test]
 fn flow_stop_end_and_both_pruning_paths_settle_cards(cx: &mut gpui::TestAppContext) {
     let (fixture, run_dir) = fixture(cx);
-    let (mut remote, mut telegram) = cx.update(queued);
+    let mut remote = cx.update(queued_with_telegram);
     for cause in ["stop", "end", "advance", "park", "closed_answer"] {
         let tree = fixture.root().join(cause);
         std::fs::create_dir_all(&tree).unwrap();
@@ -397,7 +392,6 @@ fn flow_stop_end_and_both_pruning_paths_settle_cards(cx: &mut gpui::TestAppConte
         let receiver = cx.update(|cx| park(&tree, &run, 1, cx));
         cx.run_until_parked();
         let sending = cx.update(|cx| begin(&mut remote, cx));
-        let telegram_sent = cx.update(|cx| telegram.begin_send(104, cx).unwrap());
         if matches!(cause, "advance" | "park" | "closed_answer") {
             drop(receiver);
         }
@@ -436,7 +430,6 @@ fn flow_stop_end_and_both_pruning_paths_settle_cards(cx: &mut gpui::TestAppConte
         cx.run_until_parked();
         cx.update(|cx| {
             complete(sending, cx);
-            telegram_sent(cx);
             let edits = std::mem::take(&mut cx.global_mut::<EditCapture>().edits);
             assert_eq!(edits.len(), 3, "{cause}");
             assert!(
@@ -445,7 +438,6 @@ fn flow_stop_end_and_both_pruning_paths_settle_cards(cx: &mut gpui::TestAppConte
                     .all(|edit| edit.label == crate::surface::strings::flow::ask_withdrawn()),
                 "{cause}"
             );
-            while telegram.try_recv().is_ok() {}
         });
     }
 }

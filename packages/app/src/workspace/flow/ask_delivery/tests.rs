@@ -61,7 +61,7 @@ fn flow_question_delivery_uses_the_submission_stamp_and_each_connections_presenc
     let run_dir = tree.path().join("run");
     cx.update(|cx| {
         let mut remote = crate::remote_channel::global::tests::setup(cx);
-        let mut telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
+        crate::remote_channel::global::test_support::add_telegram(cx);
         RunsHost::ensure_installed(cx);
         RunsHost::seed_flow_run(
             tree.path().to_path_buf(),
@@ -76,10 +76,10 @@ fn flow_question_delivery_uses_the_submission_stamp_and_each_connections_presenc
         );
         for (index, (submitter, away, expected)) in [
             (FlowSubmitter::Desktop, false, 1),
-            (FlowSubmitter::Desktop, true, 2),
-            (FlowSubmitter::Orchestrator { solicited: true }, false, 2),
+            (FlowSubmitter::Desktop, true, 3),
+            (FlowSubmitter::Orchestrator { solicited: true }, false, 3),
             (FlowSubmitter::Orchestrator { solicited: false }, false, 1),
-            (FlowSubmitter::Phone, false, 2),
+            (FlowSubmitter::Phone, false, 3),
         ]
         .into_iter()
         .enumerate()
@@ -105,7 +105,7 @@ fn flow_question_delivery_uses_the_submission_stamp_and_each_connections_presenc
             }
             assert_eq!(channels.len(), expected);
             assert!(channels.contains(&"personal".to_string()));
-            assert_eq!(telegram.try_recv().is_ok(), expected == 2);
+            assert_eq!(channels.contains(&"telegram".to_string()), expected == 3);
         }
     });
 }
@@ -118,7 +118,7 @@ fn an_already_closed_or_replaced_flow_question_never_sends_or_notifies(
     let run_dir = tree.path().join("run");
     cx.update(|cx| {
         let mut remote = crate::remote_channel::global::tests::setup(cx);
-        let mut telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
+        crate::remote_channel::global::test_support::add_telegram(cx);
         RunsHost::ensure_installed(cx);
         RunsHost::seed_flow_run(
             tree.path().to_path_buf(),
@@ -146,7 +146,6 @@ fn an_already_closed_or_replaced_flow_question_never_sends_or_notifies(
             cx,
         );
         assert!(remote.next().now_or_never().is_none());
-        assert!(telegram.try_recv().is_err());
         assert!(crate::platform::notifications::take_recorded_for_test().is_empty());
     });
 }

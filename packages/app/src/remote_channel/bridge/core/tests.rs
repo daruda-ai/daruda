@@ -180,3 +180,165 @@ fn a_thread_reply_reaches_its_pane_without_moving_the_target() {
     ));
     assert_eq!(injected_into(&mut core), Some(pane(1)));
 }
+
+/// How each kind of text is classified before any target is consulted. A
+/// typo or a slash daruda does not own is never answered here: the agent's
+/// slash namespace is open, so only the pane can say whether `/usage` is its
+/// command or a typo of `/use`. With nothing to aim at, the question is
+/// handed on rather than dropped.
+#[test]
+fn text_is_classified_before_its_target_is_chosen() {
+    use crate::control::spec::{ControlCommand, ParseError};
+    let target = pane(10);
+    let unknown_slash = |name: &str, text: &str, suggestion| InboundAction::UnknownSlash {
+        pane: target,
+        name: name.into(),
+        text: text.into(),
+        suggestion,
+    };
+    let cases: [(&str, Option<PaneRef>, Routed); 8] = [
+        (
+            "/list",
+            None,
+            Routed::Ready(InboundAction::RunCommand {
+                command: ControlCommand::List,
+            }),
+        ),
+        (
+            "/lst",
+            None,
+            Routed::NeedsTarget(Unaimed::Slash {
+                name: "lst".into(),
+                text: "/lst".into(),
+                suggestion: Some("list"),
+            }),
+        ),
+        // An agent command must reach the agent, not a typo answer.
+        (
+            "/usage",
+            Some(target),
+            Routed::Ready(unknown_slash("usage", "/usage", Some("use"))),
+        ),
+        // With no target the reason is the missing target, not a typo.
+        (
+            "/usage",
+            None,
+            Routed::NeedsTarget(Unaimed::Slash {
+                name: "usage".into(),
+                text: "/usage".into(),
+                suggestion: Some("use"),
+            }),
+        ),
+        // A command daruda owns, used wrongly, stays daruda's to answer.
+        (
+            "/say",
+            Some(target),
+            Routed::Ready(InboundAction::ReportParseError {
+                error: ParseError::MissingArgument { command: "say" },
+            }),
+        ),
+        (
+            "hello",
+            None,
+            Routed::NeedsTarget(Unaimed::Text {
+                text: "hello".into(),
+            }),
+        ),
+        (
+            "add tests too",
+            Some(target),
+            Routed::Ready(InboundAction::InjectPrompt {
+                pane: target,
+                text: "add tests too".into(),
+            }),
+        ),
+        // The selection does not outrank an owned command.
+        (
+            "/list",
+            Some(target),
+            Routed::Ready(InboundAction::RunCommand {
+                command: ControlCommand::List,
+            }),
+        ),
+    ];
+    for (text, selected, expected) in cases {
+        let mut core = RoutingCore::<String>::default();
+        core.command_state_mut().select(selected);
+        assert_eq!(
+            core.route_text(text.into(), None, None),
+            expected,
+            "{text} with selection {selected:?}"
+        );
+    }
+}
+
+/// A reply to a recorded ping goes to that ping's pane even when another
+/// pane spoke since; a reply to a message no longer recorded falls back to
+/// the pane that spoke last.
+#[test]
+fn a_reply_reaches_its_pings_pane_or_falls_back_to_the_last_one() {
+    let mut core = RoutingCore::<String>::default();
+    core.record_sent("41".into(), pane(10));
+    core.record_sent("50".into(), pane(99));
+    for (reply_to, expected) in [("41", pane(10)), ("999", pane(99))] {
+        assert_eq!(
+            core.route_text("answer".into(), Some(reply_to.into()), None)
+                .ready(),
+            InboundAction::InjectPrompt {
+                pane: expected,
+                text: "answer".into(),
+            },
+            "reply to {reply_to}"
+        );
+    }
+}
+
+/// The reply table is bounded: past the cap the oldest messages are
+/// forgotten, and a reply to one of them falls back to the last pinged pane.
+#[test]
+fn the_reply_table_evicts_its_oldest_messages() {
+    let mut core = RoutingCore::<String>::default();
+    let extra = 5;
+    for i in 0..(SENT_PINGS_CAP + extra) as u64 {
+        core.record_sent(i.to_string(), pane(i));
+    }
+    assert_eq!(core.sent_pings.len(), SENT_PINGS_CAP);
+    assert_eq!(core.sent_pings_order.len(), SENT_PINGS_CAP);
+    let newest = (SENT_PINGS_CAP + extra - 1) as u64;
+    let oldest_kept = extra as u64;
+    for (reply_to, expected) in [(0, newest), (oldest_kept, oldest_kept)] {
+        assert_eq!(
+            core.route_text("late reply".into(), Some(reply_to.to_string()), None)
+                .ready(),
+            InboundAction::InjectPrompt {
+                pane: pane(expected),
+                text: "late reply".into(),
+            },
+            "reply to {reply_to}"
+        );
+    }
+}
+
+/// A listing button selects its row's pane, and keeps doing so when tapped
+/// again; a token from no listing answers as stale.
+#[test]
+fn a_listing_tap_selects_its_row_until_the_listing_is_superseded() {
+    use crate::control::spec::Ordinal;
+    let mut core = RoutingCore::<String>::default();
+    let target = pane(10);
+    core.command_state_mut()
+        .record_listing(&crate::remote_channel::command::tests::listing_of(&[
+            target,
+        ]));
+    let token = core
+        .command_state_mut()
+        .listing_token(Ordinal(1))
+        .expect("a token for the first row");
+    for _ in 0..2 {
+        assert_eq!(
+            core.route_listing(&token),
+            InboundAction::SelectTarget { pane: target }
+        );
+    }
+    assert_eq!(core.route_listing("l:unknown"), InboundAction::StaleListing);
+}

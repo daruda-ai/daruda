@@ -1,9 +1,9 @@
-//! The Telegram adapter's half of the control surface: the conversation state
+//! A remote channel's half of the control surface: the conversation state
 //! the core deliberately does not hold, plus the rendering of a result.
 //!
 //! An ordinal only means something against the listing that produced it, and a
 //! selected target only means something for this chat. Both belong here, next
-//! to `BridgeCore`'s existing `sent_pings` / `last_pinged` table.
+//! to `RoutingCore`'s `sent_pings` / `last_pinged` table.
 //!
 //! This file owns that state and the resolution of a parsed command against
 //! it; turning an outcome into a message a phone shows is [`render`]'s.

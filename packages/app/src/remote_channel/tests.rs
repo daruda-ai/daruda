@@ -18,11 +18,20 @@ fn flow_question(ask_id: u64) -> bridge::FlowAskPrompt {
 fn flow_question_fanout_attempts_every_eligible_channel(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         let mut remote = global::tests::setup(cx);
-        let mut telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
+        global::test_support::add_telegram(cx);
         for (index, (delivery, expected)) in [
-            (global::Delivery::Explicit, 2),
-            (global::Delivery::Presence { away: false }, 1),
-            (global::Delivery::Presence { away: true }, 2),
+            (
+                global::Delivery::Explicit,
+                &["personal", "telegram", "work"][..],
+            ),
+            (
+                global::Delivery::Presence { away: false },
+                &["personal"][..],
+            ),
+            (
+                global::Delivery::Presence { away: true },
+                &["personal", "telegram", "work"][..],
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -38,29 +47,12 @@ fn flow_question_fanout_attempts_every_eligible_channel(cx: &mut gpui::TestAppCo
                 assert_eq!(queued.buttons, prompt.buttons);
                 channels.push(pending.id);
             }
-            assert_eq!(channels.len(), expected);
-            assert!(channels.contains(&"personal".to_string()));
-            if expected == 2 {
-                let crate::remote_channel::bridge::Outbound::FlowAsk(queued) =
-                    telegram.try_recv().unwrap()
-                else {
-                    panic!("flow question");
-                };
-                assert_eq!(queued.buttons, prompt.buttons);
-            } else {
-                assert!(telegram.try_recv().is_err());
-            }
+            channels.sort();
+            assert_eq!(channels, expected, "{delivery:?}");
         }
         drop(remote);
-        assert!(send_flow_ask(
-            flow_question(3),
-            global::Delivery::Explicit,
-            cx
-        ));
-        assert!(telegram.try_recv().is_ok());
-        drop(telegram);
         assert!(!send_flow_ask(
-            flow_question(4),
+            flow_question(3),
             global::Delivery::Explicit,
             cx
         ));

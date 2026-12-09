@@ -30,8 +30,8 @@ mod control_ops;
 mod control_task_ops;
 mod notification_ops;
 /// The external control surface's vocabulary answer — see [`SlashClaim`].
-/// Re-exported because `telegram::global`'s poll loop folds per-window answers
-/// and lives outside `crate::workspace`.
+/// Re-exported because `crate::remote_channel` folds per-window answers and
+/// lives outside `crate::workspace`.
 pub(crate) use control_ops::{
     ArrangedLane, ArrangedProject, ArrangedSection, ChatDisclosure, ChatLabel, SlashClaim,
 };

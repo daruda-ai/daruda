@@ -3,21 +3,12 @@ use crate::control::{approval, exec::CommandOrigin, guards};
 use crate::surface::strings as s;
 use gpui::TestAppContext;
 
-fn setup(cx: &mut App) -> crate::telegram::global::TestOutbox {
+fn setup(cx: &mut App) -> crate::remote_channel::global::test_support::TestOutbox {
     crate::settings_store::SettingsStore::init(cx);
-    cx.global_mut::<crate::settings_store::SettingsStore>()
-        .set_user_for_testing(daruda_config::Config {
-            telegram: daruda_config::TelegramConfig {
-                enabled: true,
-                authorized_chat_id: Some(42),
-                only_when_away: false,
-            },
-            ..Default::default()
-        });
     for _ in 0..15 {
         guards::note_agent_created_lane(cx);
     }
-    crate::telegram::global::install_for_test(true, Some(42), cx)
+    crate::remote_channel::global::test_support::install_reachable_telegram(cx)
 }
 
 /// A window holding a project, whose worktree creations these ask about:

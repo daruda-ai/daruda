@@ -48,7 +48,6 @@ mod slot_actions;
 mod smoke;
 mod startup;
 pub mod surface;
-mod telegram;
 #[cfg(test)]
 mod test_support;
 mod text_run_host;

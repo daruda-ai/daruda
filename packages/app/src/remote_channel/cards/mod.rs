@@ -9,8 +9,6 @@ pub(crate) mod quit;
 mod tokens;
 pub(crate) use desk::{Begun, CardDesk, CardScope, QuestionCard};
 pub(crate) use edits::{EditFailure, EditOutcome, EditQueue, RETRY_INTERVAL};
-#[cfg(test)]
-pub(crate) use tokens::{APPROVAL_TOKEN_PREFIX, TOKENS_PER_KIND_CAP};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum CardId {
@@ -52,16 +50,6 @@ pub(crate) enum SendOutcome<Receipt> {
     Unconfirmed,
     /// Nothing left this process, so the person cannot hold the card.
     NotSent,
-}
-
-impl<Receipt> SendOutcome<Receipt> {
-    pub(crate) fn map<Other>(self, f: impl FnOnce(Receipt) -> Other) -> SendOutcome<Other> {
-        match self {
-            Self::Delivered(receipt) => SendOutcome::Delivered(f(receipt)),
-            Self::Unconfirmed => SendOutcome::Unconfirmed,
-            Self::NotSent => SendOutcome::NotSent,
-        }
-    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -302,14 +290,6 @@ impl<Owner: PartialEq, Receipt, Message: PartialEq> OwnedCards<Owner, Receipt, M
             owner: Some(owner),
             ..Self::default()
         };
-        forgotten
-    }
-
-    /// End the identity: nobody serves these cards any more, so their records
-    /// are dropped and returned for the caller to forget their tokens.
-    pub(crate) fn retire(&mut self) -> Vec<CardId> {
-        let forgotten = self.ledger.cards().cloned().collect();
-        *self = Self::default();
         forgotten
     }
 

@@ -8,16 +8,17 @@ use futures::FutureExt as _;
 mod flow_asks;
 mod quit;
 
-fn queued(
-    cx: &mut App,
-) -> (
-    futures::channel::mpsc::UnboundedReceiver<Pending>,
-    crate::telegram::global::TestOutbox,
-) {
+fn queued(cx: &mut App) -> futures::channel::mpsc::UnboundedReceiver<Pending> {
     let remote = crate::remote_channel::global::tests::setup(cx);
-    let telegram = crate::telegram::global::install_for_test(true, Some(42), cx);
     cx.set_global(EditCapture::default());
-    (remote, telegram)
+    remote
+}
+
+/// [`queued`] with a paired Telegram channel beside Slack and Discord.
+fn queued_with_telegram(cx: &mut App) -> futures::channel::mpsc::UnboundedReceiver<Pending> {
+    let remote = queued(cx);
+    crate::remote_channel::global::test_support::add_telegram(cx);
+    remote
 }
 
 fn begin(
@@ -49,22 +50,20 @@ fn complete(sending: Vec<(Pending, Prepared)>, cx: &mut App) {
 #[gpui::test]
 fn a_desktop_approval_settles_every_channel_using_its_delivered_ids(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
-        assert!(
-            !crate::telegram::global::TelegramBridge::send_approval_card(
-                id,
-                "duplicate".into(),
-                Delivery::Explicit,
-                cx
-            )
-        );
+        assert!(!RemoteChannels::send_approval(
+            id,
+            "duplicate".into(),
+            Delivery::Explicit,
+            cx
+        ));
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
-            2
+            crate::remote_channel::global::test_support::approval_tokens(cx),
+            6,
+            "two buttons on each channel's card"
         );
         complete(begin(&mut remote, cx), cx);
-        telegram.begin_send(10, cx).unwrap()(cx);
         assert!(approval::resolve_desktop(id.0, "approve", cx));
         assert_eq!(answer.try_recv(), Ok(ApprovalOutcome::Approved));
         let edits = &cx.global::<EditCapture>().edits;
@@ -74,15 +73,14 @@ fn a_desktop_approval_settles_every_channel_using_its_delivered_ids(cx: &mut gpu
         assert_eq!(channels, ["personal", "telegram", "work"]);
         assert!(edits.iter().all(|edit| edit.original == "Create worktree"
             && edit.label == crate::surface::strings::control::approval_approved_desktop()));
-        // Each remote card went out in two parts with its buttons on the
-        // second; only that part is rewritten, so the first keeps its text.
+        // Each card went out in two parts with its buttons on the second;
+        // only that part is rewritten, so the first keeps its text.
         assert_eq!(
             edits
                 .iter()
-                .filter(|edit| edit.channel != "telegram")
                 .flat_map(|edit| edit.ids.iter().map(String::as_str))
                 .collect::<std::collections::BTreeSet<_>>(),
-            ["personal-2", "work-2"].into()
+            ["personal-2", "telegram-2", "work-2"].into()
         );
         assert!(!approval::resolve(
             id,
@@ -101,7 +99,7 @@ fn a_desktop_approval_settles_every_channel_using_its_delivered_ids(cx: &mut gpu
                 )
         );
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
+            crate::remote_channel::global::test_support::approval_tokens(cx),
             0
         );
     });
@@ -110,15 +108,13 @@ fn a_desktop_approval_settles_every_channel_using_its_delivered_ids(cx: &mut gpu
 #[gpui::test]
 fn withdrawing_while_sending_settles_all_late_receipts(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         let sending = begin(&mut remote, cx);
-        let telegram_sent = telegram.begin_send(11, cx).unwrap();
         assert!(approval::withdraw(id, cx));
         assert_eq!(answer.try_recv(), Ok(ApprovalOutcome::Withdrawn));
         assert!(cx.global::<EditCapture>().edits.is_empty());
         complete(sending, cx);
-        telegram_sent(cx);
         assert_eq!(cx.global::<EditCapture>().edits.len(), 3);
         assert!(
             cx.global::<EditCapture>()
@@ -138,13 +134,12 @@ fn withdrawing_while_sending_settles_all_late_receipts(cx: &mut gpui::TestAppCon
 #[gpui::test]
 fn settlement_before_preparation_drops_queued_cards_and_tokens(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, _) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         assert!(approval::resolve_desktop(id.0, "refuse", cx));
         while let Some(Some(pending)) = remote.next().now_or_never() {
             assert!(prepare(&pending, cx).is_none());
         }
-        assert!(telegram.begin_send(12, cx).is_none());
         assert!(cx.global::<EditCapture>().edits.is_empty());
         assert!(
             cx.global::<RemoteChannels>()
@@ -153,7 +148,7 @@ fn settlement_before_preparation_drops_queued_cards_and_tokens(cx: &mut gpui::Te
                 .all(|connection| connection.desk.borrow().approval_token_count() == 0)
         );
         assert_eq!(
-            crate::telegram::global::pending_approval_tokens_for_test(cx),
+            crate::remote_channel::global::test_support::approval_tokens(cx),
             0
         );
     });
@@ -166,10 +161,9 @@ fn transient() -> EditFailure {
 #[gpui::test]
 fn a_card_whose_message_is_gone_is_not_edited_again(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, answer) = approval::request("Deleted".into(), Delivery::Explicit, cx);
         complete(begin(&mut remote, cx), cx);
-        telegram.begin_send(14, cx).unwrap()(cx);
         cx.global_mut::<EditCapture>().fail = Some(EditFailure::Gone(
             "Slack chat.update failed: message_not_found".into(),
         ));
@@ -191,10 +185,9 @@ fn failed_edits_keep_the_first_decision_and_retire_live_card_entries(
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued_with_telegram(cx);
         let (id, answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         complete(begin(&mut remote, cx), cx);
-        telegram.begin_send(13, cx).unwrap()(cx);
         cx.global_mut::<EditCapture>().fail = Some(transient());
         assert!(approval::resolve(
             id,
@@ -297,7 +290,7 @@ fn a_fresh_remote_receipt_extends_the_deadline_but_a_duplicate_does_not(
     cx: &mut gpui::TestAppContext,
 ) {
     let (sending, answer) = cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (_, answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         (begin(&mut remote, cx), answer)
     });
@@ -342,7 +335,7 @@ fn a_fresh_remote_receipt_extends_the_deadline_but_a_duplicate_does_not(
 #[gpui::test]
 fn an_old_remote_owner_cannot_extend_a_replacement_attempt(cx: &mut gpui::TestAppContext) {
     let (old, prepared, replacement, answer) = cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, answer) = approval::request(
             "Create worktree".into(),
             Delivery::Presence { away: false },
@@ -391,7 +384,7 @@ fn an_old_remote_owner_cannot_extend_a_replacement_attempt(cx: &mut gpui::TestAp
 
 fn relay_keeps_channel_claimed(delivered: bool, cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, mut telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, _) = approval::request(
             "Create worktree".into(),
             Delivery::Presence { away: false },
@@ -418,7 +411,6 @@ fn relay_keeps_channel_claimed(delivered: bool, cx: &mut gpui::TestAppContext) {
         let next = remote.try_recv().unwrap();
         assert_eq!(next.id, "work");
         assert!(remote.try_recv().is_err());
-        assert!(telegram.try_recv().is_ok());
         assert!(!crate::remote_channel::send_approval_card(
             id,
             "Create worktree".into(),
@@ -447,7 +439,7 @@ fn a_same_bot_recovery_keeps_its_cards_and_settles_them(cx: &mut gpui::TestAppCo
     use crate::remote_channel::global::tests::ready_bot;
     use crate::remote_channel::runtime::Status;
     cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         complete(begin(&mut remote, cx), cx);
 
@@ -503,7 +495,7 @@ fn a_same_bot_recovery_keeps_its_cards_and_settles_them(cx: &mut gpui::TestAppCo
 #[gpui::test]
 fn a_different_bot_forgets_old_cards_and_is_offered_once(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, _answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         complete(begin(&mut remote, cx), cx);
         cx.global_mut::<RemoteChannels>()
@@ -531,7 +523,7 @@ fn settlement_during_recovery_waits_for_the_same_bot_and_failed_edits_retry(
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, answer) = approval::request("Recover".into(), Delivery::Explicit, cx);
         complete(begin(&mut remote, cx), cx);
         let (generation, bot) = {
@@ -575,7 +567,7 @@ fn an_inflight_receipt_keeps_its_settlement_across_a_same_bot_recovery(
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, answer) = approval::request("Recover in flight".into(), Delivery::Explicit, cx);
         let sending = begin(&mut remote, cx);
         let connection = &cx.global::<RemoteChannels>().connections["work"];
@@ -614,7 +606,7 @@ fn an_inflight_receipt_keeps_its_settlement_across_a_same_bot_recovery(
 fn a_split_card_rewrites_only_its_buttoned_part_with_its_own_text(cx: &mut gpui::TestAppContext) {
     use crate::remote_channel::transport::SentPart;
     cx.update(|cx| {
-        let (mut remote, _telegram) = queued(cx);
+        let mut remote = queued(cx);
         let (id, _answer) = approval::request("Create worktree".into(), Delivery::Explicit, cx);
         for (pending, prepared) in begin(&mut remote, cx) {
             let part = |n: &str, text: &str, buttons| SentPart {
@@ -637,7 +629,6 @@ fn a_split_card_rewrites_only_its_buttoned_part_with_its_own_text(cx: &mut gpui:
             .global::<EditCapture>()
             .edits
             .iter()
-            .filter(|edit| edit.channel != "telegram")
             .map(|edit| (edit.ids.clone(), edit.original.clone()))
             .collect();
         assert_eq!(edits.len(), 2, "one rewrite per channel");

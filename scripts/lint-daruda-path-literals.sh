@@ -15,7 +15,7 @@
 # and `workspace::sync::limits::activity_paths`'s cache path. The last
 # one (Telegram's Keychain-stored bot token) additionally caused two
 # profiles to 409-conflict polling Telegram with the same token — see
-# `packages/app/src/telegram/keychain.rs`'s `service_name` doc comment.
+# `packages/app/src/remote_channel/keychain.rs`'s `service` function.
 #
 # This script does not (and cannot) catch the Keychain case — a service
 # *name*, not a directory path — that risk is mitigated by routing

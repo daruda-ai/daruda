@@ -1,6 +1,5 @@
 use super::*;
 use crate::test_support::{workspace_for_control, workspace_with_agent_chat};
-use gpui::BorrowAppContext as _;
 
 #[gpui::test]
 async fn listing_spans_every_window(cx: &mut gpui::TestAppContext) {
@@ -107,19 +106,11 @@ async fn a_window_with_no_chat_pane_contributes_no_rows(cx: &mut gpui::TestAppCo
 fn paired_bridge_run_gated(
     lane: LaneHandle,
     cx: &mut gpui::App,
-) -> (Dispatch, crate::telegram::global::TestOutbox) {
-    crate::settings_store::SettingsStore::init(cx);
-    let outbound = crate::telegram::global::install_for_test(true, Some(42), cx);
-    cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
-        store.set_user_for_testing(daruda_config::Config {
-            telegram: daruda_config::TelegramConfig {
-                enabled: true,
-                authorized_chat_id: Some(42),
-                only_when_away: false,
-            },
-            ..daruda_config::Config::default()
-        });
-    });
+) -> (
+    Dispatch,
+    crate::remote_channel::global::test_support::TestOutbox,
+) {
+    let outbound = crate::remote_channel::global::test_support::install_reachable_telegram(cx);
     let dispatch = run_gated(
         GatedCommand::ChatNew { lane, agent: None },
         crate::control::exec::CommandOrigin::Orchestrator,
@@ -138,8 +129,7 @@ async fn an_unusable_branch_name_refuses_before_the_card(cx: &mut gpui::TestAppC
         .workspace
         .read_with(cx, |ws, _| (ws.uuid(), ws.control_active_lane().project));
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        crate::telegram::global::install_for_test(false, None, cx);
+        crate::remote_channel::global::test_support::install_telegram(false, None, cx);
         // `..` is a name git refuses outright, unlike one that is merely
         // already taken (which needs a `git` call to notice).
         let dispatch = run_gated(
@@ -177,8 +167,7 @@ async fn a_spent_budget_refuses_before_the_card(cx: &mut gpui::TestAppContext) {
         .workspace
         .read_with(cx, |ws, _| (ws.uuid(), ws.control_active_lane().project));
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        crate::telegram::global::install_for_test(false, None, cx);
+        crate::remote_channel::global::test_support::install_telegram(false, None, cx);
         for _ in 0..crate::control::guards::AGENT_LANE_BUDGET {
             crate::control::guards::note_agent_created_lane(cx);
         }
@@ -213,8 +202,7 @@ async fn a_spent_budget_refuses_before_the_card(cx: &mut gpui::TestAppContext) {
 async fn an_unknown_lane_refuses_before_the_card(cx: &mut gpui::TestAppContext) {
     let _fixture = workspace_with_agent_chat(cx);
     cx.update(|cx| {
-        crate::settings_store::SettingsStore::init(cx);
-        crate::telegram::global::install_for_test(false, None, cx);
+        crate::remote_channel::global::test_support::install_telegram(false, None, cx);
         let dispatch = run_gated(
             GatedCommand::ChatNew {
                 lane: LaneHandle {

@@ -70,13 +70,6 @@ pub enum InboundAction {
     /// text (no reply-to match and no last-pinged pane), or an unknown/
     /// already-consumed callback token.
     Ignore,
-    /// A pairing code matched; the caller should persist this chat_id
-    /// as `TelegramConfig::authorized_chat_id`. `BridgeCore` already
-    /// updated its own in-memory copy, so the caller's persistence is
-    /// only for surviving a restart.
-    Paired {
-        chat_id: i64,
-    },
     InjectPrompt {
         pane: PaneRef,
         text: String,
@@ -173,11 +166,6 @@ pub enum InboundAction {
     /// [`Unaimed::Text`], which is the same message before that last question
     /// was asked.
     NoTarget,
-    /// An update shape this bridge does not act on. Distinct from
-    /// [`Self::Ignore`], which means "we could have acted but chose not to" —
-    /// this one is not about the sender at all, so it must not be answered
-    /// and must not be logged as an unauthorized inbound.
-    Unsupported,
 }
 
 /// A routed update that still needs a target before anything can be done
@@ -234,15 +222,6 @@ impl Routed {
             }
         }
     }
-}
-
-/// A route's full result: the action, plus whether the tapped button must
-/// be acknowledged (only for a callback update, so the phone's button stops
-/// spinning — regardless of the action, including `Ignore`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RouteResult {
-    pub action: Routed,
-    pub answer_callback_id: Option<String>,
 }
 
 /// One row of inline buttons for a permission-wait ping: every option
@@ -367,7 +346,7 @@ impl Outbound {
 }
 
 /// A ping to relay to the phone. `header` and `tail` are pre-formatted,
-/// already-localized text whose content `BridgeCore` treats as opaque —
+/// already-localized text whose content `RoutingCore` treats as opaque —
 /// it only cares which `MessageTail` variant `tail` is. `prompt` is `Some`
 /// only for a ping that asks for a decision (a permission or a question),
 /// `None` for a plain completion ping.

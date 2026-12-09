@@ -85,7 +85,7 @@ fn act(
         let queue = &cx.global::<RemoteChannels>().home.queue;
         Some((queue.resolve(&scope, tap)?, tap.act))
     });
-    let target = dispatch::Target::Remote(id.into());
+    let target = dispatch::Target(id.into());
     let acted = match tapped {
         // The page is built anew, so the person sees what is there now.
         None => Acted::Said(Some(s::remote_channel::home_stale())),

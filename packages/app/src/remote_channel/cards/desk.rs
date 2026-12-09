@@ -63,6 +63,7 @@ where
         self.cards.owner()
     }
 
+    #[cfg(test)]
     pub(crate) fn contains(&self, card: &CardId) -> bool {
         self.cards.ledger().contains(card)
     }
@@ -80,18 +81,6 @@ where
             self.tokens.clear_settled();
         }
         for card in self.cards.bind(owner) {
-            self.tokens.forget(&card);
-        }
-        changed
-    }
-
-    /// End the identity: nobody serves these cards any more. Whether one was
-    /// serving, the same signal [`Self::bind`] gives.
-    #[must_use]
-    pub(crate) fn retire(&mut self) -> bool {
-        let changed = self.cards.owner().is_some();
-        self.tokens.clear_settled();
-        for card in self.cards.retire() {
             self.tokens.forget(&card);
         }
         changed
@@ -227,11 +216,6 @@ where
 
     pub(crate) fn edits_mut(&mut self) -> &mut EditQueue<Receipt> {
         &mut self.cards.edits
-    }
-
-    #[cfg(test)]
-    pub(crate) fn owns(&self, claim: &SendClaim) -> bool {
-        self.cards.ledger().owns(claim)
     }
 
     #[cfg(test)]

@@ -8,22 +8,10 @@ use gpui::{BorrowAppContext as _, TestAppContext};
 
 use crate::control::result::{AskDisposition, ControlError, ControlResult};
 use crate::control::spec::{ControlCommand, ResolvedCommand};
+use crate::remote_channel::bridge::RoutingCore;
 use crate::remote_channel::bridge::{InboundAction, PaneRef};
-use crate::remote_channel::transport::telegram::client::{Update, UpdateKind};
-use crate::telegram::bridge::BridgeCore;
 use crate::test_support::workspace_with_agent_chat;
 use crate::window_registry::WindowRegistry;
-
-fn message(update_id: i64, chat_id: i64, text: &str) -> Update {
-    Update {
-        update_id,
-        kind: UpdateKind::Message {
-            chat_id,
-            text: text.to_string(),
-            reply_to_message_id: None,
-        },
-    }
-}
 
 fn enable_orchestrator(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -59,10 +47,8 @@ fn listed_targets(cx: &mut TestAppContext) -> Vec<PaneRef> {
 /// `/daruda …` line to whichever agent happened to speak last.
 #[test]
 fn daruda_routes_as_a_command_with_its_text_verbatim() {
-    let mut core = BridgeCore::new(true, Some(42), 0);
-    let action = core
-        .route(message(1, 42, "/daruda make me a pane"))
-        .action
+    let action = RoutingCore::<String>::default()
+        .route_text("/daruda make me a pane".into(), None, None)
         .ready();
     assert_eq!(
         action,
@@ -147,15 +133,15 @@ async fn asking_the_orchestrator_makes_it_the_conversation(cx: &mut TestAppConte
     let orchestrator = crate::test_support::register_test_orchestrator(cx);
     cx.update(crate::orchestrator::seed_control_surface_for_test);
     enable_orchestrator(cx);
-    let _outbound = cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
+    let _outbound = cx.update(|cx| {
+        crate::remote_channel::global::test_support::install_telegram(true, Some(42), cx)
+    });
     let worker = PaneRef {
         workspace: worker.workspace.read_with(cx, |ws, _| ws.uuid()),
         pane: worker.pane(),
     };
     cx.update(|cx| {
-        cx.global_mut::<crate::telegram::global::TelegramBridge>()
-            .command_state_mut()
-            .note_ping(worker)
+        crate::remote_channel::global::test_support::command_state(cx).note_ping(worker)
     });
 
     let mut async_cx = cx.to_async();
@@ -168,14 +154,14 @@ async fn asking_the_orchestrator_makes_it_the_conversation(cx: &mut TestAppConte
             },
             adopted: None,
         },
-        &crate::remote_channel::dispatch::Target::Telegram,
+        &crate::remote_channel::dispatch::Target(
+            crate::remote_channel::global::test_support::TELEGRAM.into(),
+        ),
         &mut async_cx,
     );
 
     cx.update(|cx| {
-        let state = cx
-            .global_mut::<crate::telegram::global::TelegramBridge>()
-            .command_state_mut();
+        let state = crate::remote_channel::global::test_support::command_state(cx);
         assert_eq!(state.plain_text_target(None, None), Some(orchestrator));
         assert_eq!(
             state.selected(),

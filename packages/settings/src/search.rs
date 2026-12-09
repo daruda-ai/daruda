@@ -80,16 +80,6 @@ const HANDWRITTEN: &[Handwritten] = &[
         &["discord", "token", "pair", "phone", "away"],
     ),
     hand(
-        Anchor::Row(R::TelegramBody),
-        s::settings::telegram_token_label,
-        &["telegram", "bot", "token"],
-    ),
-    hand(
-        Anchor::Row(R::TelegramBody),
-        s::settings::telegram_generate_code,
-        &["telegram", "pair", "phone"],
-    ),
-    hand(
         Anchor::Page(Section::SessionHosts),
         s::settings::session_host_add,
         &["ssh", "docker", "host", "remote"],

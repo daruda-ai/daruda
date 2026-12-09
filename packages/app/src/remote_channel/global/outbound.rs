@@ -58,6 +58,10 @@ pub(super) struct Prepared {
 
 #[cfg(test)]
 impl Prepared {
+    pub(super) fn pane(&self) -> Option<PaneRef> {
+        self.pane
+    }
+
     /// What sending this message as parts `ids` would report: buttons ride
     /// on the last part, as every transport sends them.
     pub(super) fn parts(&self, ids: Vec<String>) -> Vec<SentPart> {

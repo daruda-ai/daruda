@@ -34,16 +34,34 @@ fn a_row_is_found_by_its_config_path() {
 
 #[test]
 fn a_matched_child_brings_its_parent_switch_first() {
-    let found = targets("only while away");
+    let found = targets("long_running_threshold");
     let child = found
         .iter()
-        .position(|t| *t == Hit::Setting(Target::Bool(BoolSetting::TelegramOnlyWhenAway)))
+        .position(|t| *t == Hit::Setting(Target::Text(TextSetting::NotifyLongRunningThresholdSecs)))
         .expect("child row");
+    let parent = layout::parent_of(Target::Text(TextSetting::NotifyLongRunningThresholdSecs))
+        .expect("an indented row");
     let parent = found
         .iter()
-        .position(|t| *t == Hit::Setting(Target::Bool(BoolSetting::TelegramEnabled)))
+        .position(|t| *t == Hit::Setting(Target::Bool(parent)))
         .expect("parent row shown with it");
     assert!(parent < child);
+}
+
+/// The standalone Telegram card is not drawn, so nothing finds it; Telegram
+/// is found in the integrations card.
+#[test]
+fn a_hidden_card_is_not_searchable() {
+    let found = targets("telegram");
+    for hidden in [
+        BoolSetting::TelegramEnabled,
+        BoolSetting::TelegramOnlyWhenAway,
+    ] {
+        assert!(
+            !found.contains(&Hit::Setting(Target::Bool(hidden))),
+            "{found:?}"
+        );
+    }
 }
 
 #[test]
@@ -80,20 +98,21 @@ fn status_bar_items_are_searchable_switches() {
     );
 }
 
-/// Results keep their page's order: on Remote Control the Telegram card
-/// comes before the Advanced card, as it does on the page.
+/// Results keep their page's order, hand-drawn blocks included: on Remote
+/// Control the integrations card's Slack link comes before the Advanced card,
+/// as it does on the page.
 #[test]
 fn results_follow_the_page_order() {
-    let found = targets("away");
-    let telegram = found
+    let found = query("away");
+    let slack = found
         .iter()
-        .position(|t| *t == Hit::Setting(Target::Bool(BoolSetting::TelegramOnlyWhenAway)))
-        .expect("telegram row");
+        .position(|d| d.label == s::remote_channel::slack())
+        .expect("slack link");
     let advanced = found
         .iter()
-        .position(|t| *t == Hit::Setting(Target::Text(TextSetting::PresenceGraceSecs)))
+        .position(|d| d.target == Hit::Setting(Target::Text(TextSetting::PresenceGraceSecs)))
         .expect("presence row");
-    assert!(telegram < advanced, "{found:?}");
+    assert!(slack < advanced);
 }
 
 /// Every hand-drawn block is indexed exactly once — an anchor the layout
@@ -131,22 +150,6 @@ fn a_parent_switch_is_found_from_the_layout() {
         layout::parent_of(Target::Bool(BoolSetting::TelegramEnabled)),
         None
     );
-}
-
-/// A hand-drawn block lists where its page shows it: Slack and Discord sit
-/// in the integrations card, above the Telegram card.
-#[test]
-fn hand_drawn_blocks_keep_their_page_position() {
-    let found = query("away");
-    let slack = found
-        .iter()
-        .position(|d| d.label == s::remote_channel::slack())
-        .expect("slack link");
-    let telegram = found
-        .iter()
-        .position(|d| d.target == Hit::Setting(Target::Bool(BoolSetting::TelegramEnabled)))
-        .expect("telegram row");
-    assert!(slack < telegram);
 }
 
 /// A hand-drawn card's results group under that card's own heading, not

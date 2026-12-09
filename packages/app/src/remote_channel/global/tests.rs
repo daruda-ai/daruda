@@ -28,7 +28,6 @@ pub(crate) fn ready_bot_as(token: &str) -> Arc<BotSession> {
 }
 
 pub(crate) fn setup(cx: &mut App) -> futures::channel::mpsc::UnboundedReceiver<Pending> {
-    SettingsStore::init(cx);
     let mut config = daruda_config::Config::default();
     for (id, kind, only_when_away) in [
         ("work", ChannelKind::Slack, true),
@@ -45,24 +44,7 @@ pub(crate) fn setup(cx: &mut App) -> futures::channel::mpsc::UnboundedReceiver<P
         });
         config.remote.channels.push(channel);
     }
-    cx.global_mut::<SettingsStore>()
-        .set_user_for_testing(config);
-    let (events, _) = unbounded();
-    let (outbound, receiver) = unbounded();
-    cx.set_global(RemoteChannels {
-        connections: HashMap::new(),
-        events,
-        outbound,
-        applied: None,
-        handoffs: HashMap::new(),
-        threads: crate::remote_channel::threads::state::Threads::load(),
-        home: Default::default(),
-    });
-    reconcile(cx);
-    for connection in cx.global_mut::<RemoteChannels>().connections.values_mut() {
-        connection.publish_bot(ready_bot());
-    }
-    receiver
+    super::test_support::install(config, cx)
 }
 
 /// How connection `id` stops serving the identity it had.
@@ -196,21 +178,25 @@ fn credential_suspension_survives_removal_invalid_config_and_absent_rows(
     });
 }
 
-/// The legacy bridge still serves Telegram, so a migrated channel must not
-/// start a second poller on the same bot.
+/// Telegram is served like any other channel: its connection joins the
+/// others, and its paired chat can be reached.
 #[gpui::test]
-fn a_telegram_channel_gets_no_connection(cx: &mut gpui::TestAppContext) {
+fn a_telegram_channel_is_served_beside_the_others(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        let _outgoing = setup(cx);
-        let mut user = SettingsStore::global(cx).user().clone();
-        let mut telegram = ChannelConfig::new("telegram-main".into(), ChannelKind::Telegram);
-        telegram.enabled = true;
-        user.remote.channels.push(telegram);
-        cx.global_mut::<SettingsStore>().set_user_for_testing(user);
-        reconcile(cx);
-        let connections = &cx.global::<RemoteChannels>().connections;
-        assert!(!connections.contains_key("telegram-main"));
-        assert!(connections.contains_key("work") && connections.contains_key("personal"));
+        let mut config = daruda_config::Config::default();
+        config
+            .remote
+            .channels
+            .push(super::test_support::telegram_channel(true, Some(42)));
+        let mut queued = super::test_support::install(config, cx);
+        let connection = &cx.global::<RemoteChannels>().connections["telegram"];
+        assert_eq!(connection.config.kind, ChannelKind::Telegram);
+        assert!(connection.can_send());
+        assert!(RemoteChannels::send_ping(ping(), Delivery::Explicit, cx));
+        assert_eq!(
+            queued.next().now_or_never().flatten().unwrap().id,
+            "telegram"
+        );
     });
 }
 

@@ -294,8 +294,8 @@ impl Workspace {
     }
 }
 
-/// What Settings asks of the app: window-wide counts and the Telegram
-/// credential and bridge, none of which a view can reach on its own.
+/// What Settings asks of the app: window-wide counts, which a view cannot
+/// reach on its own.
 struct HostServices;
 
 impl SettingsServices for HostServices {
@@ -307,24 +307,27 @@ impl SettingsServices for HostServices {
         referencing
     }
 
+    // The legacy Telegram card these serve is not shown: Telegram is a remote
+    // channel, with its token and pairing on its own row. The legacy
+    // credential is read only by the channel's fallback, never written here.
     fn telegram_token_stored(&self) -> bool {
-        crate::telegram::keychain::read_token().is_some()
+        false
     }
 
-    fn store_telegram_token(&self, token: &str) -> std::io::Result<()> {
-        crate::telegram::keychain::write_token(token)
+    fn store_telegram_token(&self, _token: &str) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
     }
 
     fn forget_telegram_token(&self) -> std::io::Result<()> {
-        crate::telegram::keychain::delete_token()
+        Err(std::io::ErrorKind::Unsupported.into())
     }
 
-    fn telegram_bot_held_elsewhere(&self, cx: &App) -> bool {
-        crate::telegram::global::TelegramBridge::bot_held_elsewhere(cx)
+    fn telegram_bot_held_elsewhere(&self, _cx: &App) -> bool {
+        false
     }
 
-    fn new_telegram_pair_code(&self, cx: &mut App) -> String {
-        crate::telegram::global::TelegramBridge::generate_pair_code(cx)
+    fn new_telegram_pair_code(&self, _cx: &mut App) -> String {
+        String::new()
     }
 }
 

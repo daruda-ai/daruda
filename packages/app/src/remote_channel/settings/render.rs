@@ -152,9 +152,6 @@ impl Render for ChannelSettings {
             };
             let telegram = row.config.kind == ChannelKind::Telegram;
             let ready = row.bot.configured && row.app.as_ref().is_none_or(|app| app.configured);
-            // WORKAROUND: no Telegram worker runs until the legacy bridge is switched off - step 5 of the Telegram merge
-            // Its row edits config and the token only; a pairing code would reach no one.
-            let pairable = !telegram;
             let mut section = div()
                 .id(("remote-channel", index))
                 .w_full()
@@ -246,7 +243,7 @@ impl Render for ChannelSettings {
                 section = section.child(
                     ui::button(("remote-pair", index), s::remote_channel::pair())
                         .child(ui::icons::icon(ui::icons::ADD))
-                        .disabled(!row.config.enabled || !ready || !pairable)
+                        .disabled(!row.config.enabled || !ready)
                         .tab_stop(true)
                         .on_click(cx.listener(move |this, _, _, cx| this.pair(&pair_id, cx))),
                 );

@@ -380,6 +380,18 @@ impl Card {
             Card::Custom(_) => &[],
         }
     }
+
+    /// Whether the page leaves the card out, unsearched. The standalone
+    /// Telegram card has no runtime behind it: Telegram is served as a remote
+    /// channel under Integrations, and its token removal would delete the
+    /// credential that channel still falls back to.
+    // WORKAROUND: the legacy Telegram card outlived its bridge - deleting it
+    // takes its settings, patches and host services along, a separate change.
+    pub(super) fn hidden(&self) -> bool {
+        self.rows()
+            .iter()
+            .any(|row| matches!(row, Row::Custom(CustomRow::TelegramBody)))
+    }
 }
 
 /// What a page places at one spot of its layout.
@@ -404,13 +416,14 @@ pub(super) fn parent_of(target: Target) -> Option<B> {
 }
 
 /// Everything the pages place, with its page and card title, in page order.
+/// A [hidden](Card::hidden) card places nothing.
 pub(super) fn placed() -> Vec<(Section, String, Placed)> {
     let mut out = Vec::new();
     for section in Section::ALL {
         let Some(cards) = page(*section) else {
             continue;
         };
-        for card in cards {
+        for card in cards.iter().filter(|card| !card.hidden()) {
             if let Card::Custom(kind) = card {
                 out.push((*section, kind.title(), Placed::Card(*kind)));
                 continue;
