@@ -135,21 +135,10 @@ pub(super) fn render(view: &AgentChatView, cx: &mut Context<AgentChatView>) -> i
     let dim = content.dim_amount;
     let t = theme::current(cx).dimmed(dim);
     #[cfg(feature = "screenshot")]
-    let (filter_popover_open, fold_popover_open, options_popover_open) = (
-        content.screenshot_filter_open,
-        content.screenshot_fold_open,
-        content.screenshot_options_open,
-    );
+    let options_popover_open = content.screenshot_options_pinned;
     #[cfg(not(feature = "screenshot"))]
-    let (filter_popover_open, fold_popover_open, options_popover_open) = (false, false, false);
+    let options_popover_open = false;
     let compact_options = content.activity_bar_is_compact(cx);
-    let active_tab = if filter_popover_open {
-        super::view::ActivityOptionsTab::Filter
-    } else if fold_popover_open {
-        super::view::ActivityOptionsTab::Fold
-    } else {
-        content.activity_options_tab
-    };
 
     let status_banner = status_banner(&content.status, pane_id, content.cwd.is_some(), &t, cx);
     let overage_banner = overage_banner(content.overage_notice(), &t, cx);
@@ -175,9 +164,9 @@ pub(super) fn render(view: &AgentChatView, cx: &mut Context<AgentChatView>) -> i
             fold_mode: content.fold.mode_choice(),
             fold_editor: content.fold_editor,
             filter_editor: content.filter_editor,
-            activity_options_tab: active_tab,
+            activity_options_tab: content.activity_options_tab,
             compact_options,
-            options_popover_open: options_popover_open || fold_popover_open || filter_popover_open,
+            options_popover_open,
             dim,
         },
         cx,

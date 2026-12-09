@@ -76,11 +76,7 @@ impl AgentChatView {
             filter_editor: FilterEditorState::default(),
             activity_options_tab: ActivityOptionsTab::Fold,
             #[cfg(feature = "screenshot")]
-            screenshot_filter_open: false,
-            #[cfg(feature = "screenshot")]
-            screenshot_fold_open: false,
-            #[cfg(feature = "screenshot")]
-            screenshot_options_open: false,
+            screenshot_options_pinned: false,
             content_width: defaults.content_width,
             content_width_chosen: false,
             tail_steps: PaneChoice::Seeded(defaults.tail.steps),

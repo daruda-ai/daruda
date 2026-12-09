@@ -37,12 +37,11 @@ impl AgentChatView {
     /// Pin the compact bar's combined options popover open on `tab`.
     pub fn pin_options_for_shot(&mut self, tab: ActivityOptionsTab, cx: &mut Context<Self>) {
         self.set_activity_options_tab(tab, cx);
-        self.screenshot_options_open = true;
+        self.screenshot_options_pinned = true;
     }
 
     pub fn pin_fold_editor_for_shot(&mut self, cx: &mut Context<Self>) {
-        self.set_activity_options_tab(ActivityOptionsTab::Fold, cx);
-        self.screenshot_fold_open = true;
+        self.pin_options_for_shot(ActivityOptionsTab::Fold, cx);
     }
 
     /// Raise the banner an overage stop leaves, as if the 5-hour window had
@@ -111,7 +110,6 @@ impl AgentChatView {
     /// the response bar is what shows.
     pub fn select_filter_tab_for_shot(&mut self, cx: &mut Context<Self>) {
         self.set_activity_options_tab(ActivityOptionsTab::Filter, cx);
-        self.screenshot_filter_open = false;
     }
 }
 
@@ -128,7 +126,8 @@ mod tests {
             assert_eq!(v.last_windowed_group_for_shot(), None);
             assert_eq!(v.last_response_for_shot(), None);
             v.pin_fold_editor_for_shot(cx);
-            assert!(v.screenshot_fold_open);
+            assert!(v.screenshot_options_pinned);
+            assert_eq!(v.activity_options_tab, super::ActivityOptionsTab::Fold);
         })
         .unwrap();
     }

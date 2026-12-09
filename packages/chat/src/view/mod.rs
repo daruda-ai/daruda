@@ -484,12 +484,9 @@ pub struct AgentChatView {
     pub(super) filter_editor: FilterEditorState,
     /// Active section in the compact Activity Bar's combined options popover.
     pub(super) activity_options_tab: ActivityOptionsTab,
+    /// A capture holds the options popover open on `activity_options_tab`.
     #[cfg(feature = "screenshot")]
-    pub(super) screenshot_filter_open: bool,
-    #[cfg(feature = "screenshot")]
-    pub(super) screenshot_fold_open: bool,
-    #[cfg(feature = "screenshot")]
-    pub(super) screenshot_options_open: bool,
+    pub(super) screenshot_options_pinned: bool,
     /// Per-pane content-column width mode, seeded from
     /// `agent.use_reading_width` and persisted only once the pane's own toggle
     /// has moved it (see `SerializedAgentChatContent::content_width`).
