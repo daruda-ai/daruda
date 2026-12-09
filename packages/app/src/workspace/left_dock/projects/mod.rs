@@ -6,7 +6,7 @@
 
 pub(super) mod agent_badges;
 pub(super) mod context_menu;
-pub(super) mod create_modal;
+pub(in crate::workspace) mod create_modal;
 
 #[cfg(feature = "screenshot")]
 pub(in crate::workspace) fn open_create_for_shot(
@@ -34,7 +34,7 @@ pub(in crate::workspace) fn open_create_for_shot(
 pub(super) mod drag;
 pub(super) mod group_menu;
 pub(super) mod list;
-pub(super) mod merge_modal;
+pub(in crate::workspace) mod merge_modal;
 mod modal_shared;
 pub(super) mod project_menu;
 pub(in crate::workspace) mod remove_modal;

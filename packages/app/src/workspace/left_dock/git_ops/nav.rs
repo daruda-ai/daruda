@@ -179,11 +179,7 @@ impl Workspace {
             return;
         };
         let is_staged = s.staged.iter().any(|e| e.path == cursor);
-        if is_staged {
-            self.unstage_file(active_ref, cursor, cx);
-        } else {
-            self.stage_file(active_ref, cursor, cx);
-        }
+        self.toggle_file_stage(active_ref, cursor, is_staged, cx);
     }
 
     /// Open the diff viewer for the file under the keyboard cursor (Enter).

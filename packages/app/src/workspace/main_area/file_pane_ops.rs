@@ -372,6 +372,37 @@ impl Workspace {
         }
     }
 
+    /// Markdown block pointer move on the focused file view; see
+    /// [`PaneFileView::markdown_block_drag_move`].
+    pub(in crate::workspace) fn markdown_block_drag_move(
+        &mut self,
+        pending: Option<(usize, bool)>,
+        block_idx: usize,
+        left_pressed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(fv) = self.focused_file_view_mut()
+            && fv.markdown_block_drag_move(pending, block_idx, left_pressed)
+        {
+            cx.notify();
+        }
+    }
+
+    /// Markdown block pointer release on the focused file view; see
+    /// [`PaneFileView::markdown_block_drag_release`].
+    pub(in crate::workspace) fn markdown_block_drag_release(
+        &mut self,
+        pending: Option<(usize, bool)>,
+        block_idx: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(fv) = self.focused_file_view_mut()
+            && fv.markdown_block_drag_release(pending, block_idx)
+        {
+            cx.notify();
+        }
+    }
+
     /// Settle a live file-view selection drag (char or markdown block).
     /// Shared by the workspace mouse-up and the missed-release branch of
     /// the root `on_mouse_move`: a button released outside the window

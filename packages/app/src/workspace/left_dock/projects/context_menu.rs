@@ -4,7 +4,6 @@
 //! `PopupMenuItem` closures are `'static` and free of borrows on the
 //! row or snapshot they were built from.
 
-use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::project::{LaneId, LaneRef, ProjectId};
 
 use crate::lane::availability::LaneAvailability;
@@ -282,63 +281,18 @@ pub(super) fn build_context_menu_items(args: CtxMenuArgs) -> Vec<PopupMenuItem> 
                 surface_strings::ctx::merge_into(),
                 false,
                 move |ws, window, cx| {
-                    let branch = branch.clone();
-                    let base_ref = base_ref.clone();
-                    let workspace_weak = cx.entity().downgrade();
-                    let src_path = source_path.clone();
-                    let src_repo_root = source_repo_root.clone().unwrap_or_default();
-
-                    // Build target list: other git worktrees with a
-                    // branch — from the *menu's own* project, not the
-                    // active one (lane ids collide across projects).
-                    let target_options: Vec<super::merge_modal::TargetOption> = ws
-                        .project_for(project_id)
-                        .map(|p| p.lanes.as_slice())
-                        .unwrap_or(&[])
-                        .iter()
-                        .filter(|w| w.id != wt_id)
-                        .filter_map(|w| match &w.kind {
-                            daruda_store::project::LaneKind::Git {
-                                branch: Some(b), ..
-                            } => Some(super::merge_modal::TargetOption {
-                                wt_id: w.id,
-                                branch: b.clone(),
-                                wt_path: w.path.clone(),
-                            }),
-                            _ => None,
-                        })
-                        .collect();
-
-                    if target_options.is_empty() {
-                        let report = ErrorReport::new(surface_strings::modal::merge_no_targets())
-                            .severity(ErrorSeverity::Info)
-                            .at(file!(), line!())
-                            .dedup("lane.merge.no_targets")
-                            .build();
-                        ws.report_error(report, cx);
-                        return;
-                    }
-
-                    crate::workspace::dialog_helpers::open_form_modal(
-                        surface_strings::modal::merge_title(&branch),
-                        None,
-                        move |window, cx| {
-                            super::merge_modal::MergeModal::new(
-                                project_id,
-                                wt_id,
-                                branch.clone(),
-                                src_path,
-                                src_repo_root,
-                                target_options,
-                                base_ref.clone(),
-                                workspace_weak.clone(),
-                                window,
-                                cx,
-                            )
+                    ws.open_merge_lane_modal(
+                        LaneRef {
+                            project: project_id,
+                            lane: wt_id,
                         },
+                        branch.clone(),
+                        base_ref.clone(),
+                        source_path.clone(),
+                        source_repo_root.clone().unwrap_or_default(),
                         window,
                         cx,
-                    );
+                    )
                 },
             )
         };

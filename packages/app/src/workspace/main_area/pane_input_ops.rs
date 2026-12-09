@@ -75,6 +75,21 @@ impl Workspace {
         daruda_core::shell::quote::format_paths_for_drop(paths, self.quoting_shell())
     }
 
+    /// Type `paths`, quoted for the configured shell, into a terminal they
+    /// were dropped on. Nothing is sent for an empty drop.
+    pub(in crate::workspace) fn drop_paths_on_terminal(
+        &mut self,
+        view: &gpui::Entity<daruda_terminal::view::TerminalView>,
+        paths: &[PathBuf],
+        cx: &mut Context<Self>,
+    ) {
+        if paths.is_empty() {
+            return;
+        }
+        let quoted = self.shell_quoted_paths(paths);
+        view.update(cx, |view, _| view.send_input(quoted.as_bytes()));
+    }
+
     /// Deliver `input` to the pane identified by `pane_id`, branching on
     /// the pane's content kind. Returns `true` when the text was accepted,
     /// `false` when the pane is gone or its kind cannot receive text.

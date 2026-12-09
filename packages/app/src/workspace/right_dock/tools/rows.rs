@@ -205,6 +205,52 @@ impl Rows {
         self.source.set_value(self.serialized.clone(), window, cx);
         cx.notify();
     }
+    /// Reveal or re-mask row `id`'s value.
+    fn toggle_row_masked(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.rows.iter_mut().find(|row| row.id == id) else {
+            return;
+        };
+        row.masked = !row.masked;
+        if let Some(FieldState::Line(value)) = &row.value {
+            value.update(cx, |input, cx| input.set_masked(row.masked, window, cx));
+        }
+        cx.notify();
+    }
+
+    /// Delete row `id`, write the draft, and keep the keyboard on the row
+    /// that took its place. No-op while the source field is disabled.
+    fn remove_row(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.source.is_disabled(cx) {
+            return;
+        }
+        let position = self.rows.iter().position(|r| r.id == id).unwrap_or(0);
+        self.rows.retain(|r| r.id != id);
+        self.sync(window, cx);
+        if let Some(row) = self.rows.get(position).or_else(|| self.rows.last()) {
+            window.focus(&row.key.focus_handle(cx), cx);
+        } else {
+            window.focus_next(cx);
+        }
+    }
+
+    /// Append an empty row, write the draft, and focus its key. No-op while
+    /// the source field is disabled.
+    fn add_row(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.source.is_disabled(cx) {
+            return;
+        }
+        self.push(
+            "",
+            matches!(self.kind, Kind::Pairs).then_some(""),
+            window,
+            cx,
+        );
+        self.sync(window, cx);
+        if let Some(row) = self.rows.last() {
+            window.focus(&row.key.focus_handle(cx), cx);
+        }
+    }
+
     pub fn seed_pairs(
         &mut self,
         pairs: &std::collections::BTreeMap<String, String>,
@@ -303,15 +349,7 @@ impl Render for Rows {
                         .tab_stop(true)
                         .tab_index(8)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            if let Some(row) = this.rows.iter_mut().find(|row| row.id == id) {
-                                row.masked = !row.masked;
-                                if let Some(FieldState::Line(value)) = &row.value {
-                                    value.update(cx, |input, cx| {
-                                        input.set_masked(row.masked, window, cx)
-                                    });
-                                }
-                                cx.notify();
-                            }
+                            this.toggle_row_masked(id, window, cx)
                         })),
                 );
             }
@@ -321,19 +359,9 @@ impl Render for Rows {
                     .tooltip(strings::common::btn_delete())
                     .tab_stop(true)
                     .tab_index(8)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if this.source.is_disabled(cx) {
-                            return;
-                        }
-                        let position = this.rows.iter().position(|r| r.id == id).unwrap_or(0);
-                        this.rows.retain(|r| r.id != id);
-                        this.sync(window, cx);
-                        if let Some(row) = this.rows.get(position).or_else(|| this.rows.last()) {
-                            window.focus(&row.key.focus_handle(cx), cx);
-                        } else {
-                            window.focus_next(cx);
-                        }
-                    })),
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.remove_row(id, window, cx)),
+                    ),
             );
             body = body.child(line);
         }
@@ -348,21 +376,7 @@ impl Render for Rows {
             .border_color(theme::current(cx).border)
             .tab_stop(true)
             .tab_index(8)
-            .on_click(cx.listener(|this, _, window, cx| {
-                if this.source.is_disabled(cx) {
-                    return;
-                }
-                this.push(
-                    "",
-                    matches!(this.kind, Kind::Pairs).then_some(""),
-                    window,
-                    cx,
-                );
-                this.sync(window, cx);
-                if let Some(row) = this.rows.last() {
-                    window.focus(&row.key.focus_handle(cx), cx);
-                }
-            })),
+            .on_click(cx.listener(|this, _, window, cx| this.add_row(window, cx))),
         );
         body
     }

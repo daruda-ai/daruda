@@ -95,34 +95,16 @@ pub(super) fn block_with_selection(
             cancel_pending_block_selection(cx);
             None
         };
-        if let Some(fv) = this.focused_file_view_mut() {
-            let mut changed = false;
-            if let Some(pending) = pending {
-                fv.handle_block_mouse_down(pending.block_idx, pending.shift);
-                changed = true;
-            }
-            changed |= fv.handle_block_mouse_move(block_idx, left_pressed);
-            if changed {
-                cx.notify();
-            }
-        }
+        this.markdown_block_drag_move(
+            pending.map(|p| (p.block_idx, p.shift)),
+            block_idx,
+            left_pressed,
+            cx,
+        );
     });
     let up_handler = cx.listener(move |this, _ev, _window, cx| {
         let pending = take_pending_block_selection(cx);
-        if let Some(fv) = this.focused_file_view_mut() {
-            let mut changed = false;
-            if let Some(pending) = pending {
-                fv.handle_block_mouse_down(pending.block_idx, pending.shift);
-                if !pending.shift && pending.block_idx != block_idx {
-                    fv.handle_block_mouse_move(block_idx, true);
-                }
-                changed = true;
-            }
-            changed |= fv.end_selection_drag();
-            if changed {
-                cx.notify();
-            }
-        }
+        this.markdown_block_drag_release(pending.map(|p| (p.block_idx, p.shift)), block_idx, cx);
     });
     block_div
         .cursor_default()

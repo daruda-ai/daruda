@@ -58,6 +58,22 @@ impl Workspace {
         );
     }
 
+    /// Flip one file's staging: unstage it when `is_staged`, stage it
+    /// otherwise. Shared by the row checkbox and the keyboard toggle.
+    pub(in crate::workspace) fn toggle_file_stage(
+        &mut self,
+        target: LaneRef,
+        path: PathBuf,
+        is_staged: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if is_staged {
+            self.unstage_file(target, path, cx);
+        } else {
+            self.stage_file(target, path, cx);
+        }
+    }
+
     /// Remove a file from the index (unstage), keeping working-tree changes.
     ///
     /// Runs from the lane's git toplevel — see [`Self::stage_file`] for

@@ -163,6 +163,24 @@ impl Workspace {
         Some(config)
     }
 
+    /// Pin the Library to `provider` for the focused pane, overriding the
+    /// provider that pane's agent would otherwise select.
+    pub(in crate::workspace) fn choose_library_provider(
+        &mut self,
+        provider: Provider,
+        cx: &mut Context<Self>,
+    ) {
+        self.right_views.library.manual = Some(provider);
+        self.right_views.library.manual_pane = Some(self.active_runtime().focused_pane_id);
+        self.refresh_library(cx);
+    }
+
+    /// Drop the pane pin so the Library follows the focused pane again.
+    pub(in crate::workspace) fn follow_library_pane(&mut self, cx: &mut Context<Self>) {
+        self.right_views.library.manual_pane = None;
+        self.refresh_library(cx);
+    }
+
     pub(in crate::workspace) fn refresh_library(&mut self, cx: &mut Context<Self>) {
         self.right_views.library.revision = self.right_views.library.revision.wrapping_add(1);
         cx.notify();

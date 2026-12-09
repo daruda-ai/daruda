@@ -14,7 +14,7 @@ use crate::workspace::github_ops::tone::PrBadge;
 use crate::workspace::layout::LeftDockSnapshot;
 
 // Sibling modules the child row files reach as `super::<module>`.
-use super::{agent_badges, context_menu, create_modal, drag, group_menu, project_menu, tree};
+use super::{agent_badges, context_menu, drag, group_menu, project_menu, tree};
 
 mod headers;
 mod worktree;

@@ -29,7 +29,7 @@ mod render;
 // Data types
 // ----------------------------------------------------------------
 
-pub(super) struct TargetOption {
+pub(in crate::workspace) struct TargetOption {
     pub wt_id: LaneId,
     pub branch: String,
     pub wt_path: PathBuf,
@@ -48,7 +48,7 @@ enum MergeState {
 // Modal entity
 // ----------------------------------------------------------------
 
-pub(super) struct MergeModal {
+pub(in crate::workspace) struct MergeModal {
     /// The project both lanes belong to — captured from the lane row the
     /// menu was opened for, NOT the workspace's active project. Lane ids
     /// restart per project, so resolving source/target against the active
@@ -76,7 +76,7 @@ impl MergeModal {
     /// surface a transient error instead of opening this modal when
     /// the list would be empty.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn new(
+    pub(in crate::workspace) fn new(
         project: ProjectId,
         source_wt_id: LaneId,
         source_branch: String,

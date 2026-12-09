@@ -353,6 +353,10 @@ pub(in crate::workspace::left_dock::projects) fn project_header_row(
         // project root, so hide it alongside the state chip.
         .when(is_git && !is_unavailable, |row| {
             let ws_for_add = snap.workspace.clone();
+            let add_target = daruda_store::project::LaneRef {
+                project: project_id,
+                lane: last_active_lane_id,
+            };
             let row_group_for_btn = row_group.clone();
             row.child(
                 crate::ui::button_icon_sized(
@@ -369,37 +373,8 @@ pub(in crate::workspace::left_dock::projects) fn project_header_row(
                     // click.
                     cx.stop_propagation();
                     if let Some(ws) = ws_for_add.upgrade() {
-                        let workspace_for_modal = ws_for_add.clone();
                         ws.update(cx, |ws, cx| {
-                            // Activate this project first so
-                            // `git_repo_root()` returns the right
-                            // repo when the modal reads it at open
-                            // time.
-                            let target = daruda_store::project::LaneRef {
-                                project: project_id,
-                                lane: last_active_lane_id,
-                            };
-                            ws.activate_lane(target, window, cx);
-                            let Some(repo_root) = ws.git_repo_root() else {
-                                return;
-                            };
-                            let catalog = ws.mirrors.session_hosts.clone();
-                            crate::workspace::dialog_helpers::open_form_modal(
-                                surface_strings::create_lane::button_title(),
-                                None,
-                                move |window, cx| {
-                                    super::create_modal::CreateWorktreeModal::new(
-                                        workspace_for_modal.clone(),
-                                        repo_root,
-                                        project_id,
-                                        catalog,
-                                        window,
-                                        cx,
-                                    )
-                                },
-                                window,
-                                cx,
-                            );
+                            ws.open_create_lane_modal(add_target, window, cx)
                         });
                     }
                 })),

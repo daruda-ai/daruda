@@ -156,30 +156,14 @@ impl CreatePrModal {
                 window,
                 |this, input, event: &InputEvent, window, cx| match event {
                     InputEvent::PressEnter { .. } => this.submit(window, cx),
-                    InputEvent::Change => {
-                        this.clear_failure(cx);
-                        this.settle_draft(cx);
-                        if *input == this.base {
-                            this.touched.base = true;
-                            // Stacking was chosen for the pull request
-                            // that base heads; another base, another choice.
-                            this.stack_on = None;
-                            this.read_against(Some(SUMMARY_AFTER), window, cx);
-                        } else {
-                            this.touched.title = true;
-                        }
-                        this.keep_creation(cx);
-                    }
+                    InputEvent::Change => this.line_field_changed(input, window, cx),
                     InputEvent::Focus | InputEvent::Blur => {}
                 },
             )
         };
         let on_body = cx.subscribe_in(&body, window, |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
-                this.touched.body = true;
-                this.settle_draft(cx);
-                this.clear_failure(cx);
-                this.keep_creation(cx);
+                this.body_changed(cx);
             }
         });
         let _subscriptions = [
@@ -433,6 +417,33 @@ impl CreatePrModal {
     /// the form does not send or rewrite its fields again.
     fn is_sent(&self) -> bool {
         self.state == CreateState::Creating || self.is_created()
+    }
+
+    /// The title or base field was edited. A new base also drops the
+    /// stacking choice made for the pull request the old base headed.
+    fn line_field_changed(
+        &mut self,
+        input: &Entity<InputState>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.clear_failure(cx);
+        self.settle_draft(cx);
+        if *input == self.base {
+            self.touched.base = true;
+            self.stack_on = None;
+            self.read_against(Some(SUMMARY_AFTER), window, cx);
+        } else {
+            self.touched.title = true;
+        }
+        self.keep_creation(cx);
+    }
+
+    fn body_changed(&mut self, cx: &mut Context<Self>) {
+        self.touched.body = true;
+        self.settle_draft(cx);
+        self.clear_failure(cx);
+        self.keep_creation(cx);
     }
 
     fn clear_failure(&mut self, cx: &mut Context<Self>) {

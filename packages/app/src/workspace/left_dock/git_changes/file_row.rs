@@ -141,11 +141,7 @@ pub(super) fn unified_file_row(
                         return;
                     };
                     ws.update(cx, |ws, cx| {
-                        if is_staged {
-                            ws.unstage_file(target, path_for_checkbox.clone(), cx);
-                        } else {
-                            ws.stage_file(target, path_for_checkbox.clone(), cx);
-                        }
+                        ws.toggle_file_stage(target, path_for_checkbox.clone(), is_staged, cx)
                     });
                 }),
             )

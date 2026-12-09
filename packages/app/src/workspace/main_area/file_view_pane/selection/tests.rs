@@ -292,3 +292,49 @@ fn block_mouse_move_noop_when_not_in_progress() {
     assert!(!fv.handle_block_mouse_move(2, true));
     assert_eq!(fv.selection_drag, SelectionDrag::None);
 }
+
+#[test]
+fn markdown_block_release_commits_the_queued_press() {
+    // (pending press, released over, resulting drag, label)
+    let rows = [
+        (
+            Some((1, false)),
+            4,
+            SelectionDrag::Complete(CharSelection {
+                anchor: CharPos { row: 1, byte: 0 },
+                active: CharPos { row: 4, byte: 0 },
+            }),
+            "press released over another block selects the span",
+        ),
+        (
+            Some((2, false)),
+            2,
+            SelectionDrag::None,
+            "press released on its own block is a plain click",
+        ),
+        (
+            None,
+            3,
+            SelectionDrag::None,
+            "nothing queued, nothing selected",
+        ),
+    ];
+    for (pending, released_over, expected, label) in rows {
+        let mut fv = raw_viewer(&["x"]);
+        fv.markdown_block_drag_release(pending, released_over);
+        assert_eq!(fv.selection_drag, expected, "{label}");
+    }
+}
+
+#[test]
+fn markdown_block_move_commits_a_press_left_behind() {
+    let mut fv = raw_viewer(&["x"]);
+    assert!(fv.markdown_block_drag_move(Some((0, false)), 3, true));
+    assert_eq!(
+        fv.selection_drag,
+        SelectionDrag::InProgress(CharSelection {
+            anchor: CharPos { row: 0, byte: 0 },
+            active: CharPos { row: 3, byte: 0 },
+        })
+    );
+}

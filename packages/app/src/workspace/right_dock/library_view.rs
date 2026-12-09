@@ -38,10 +38,7 @@ pub(super) fn header(snap: &RightDockSnapshot, cx: &mut Context<Dock>) -> AnyEle
             crate::ui::button("follow-pane", strings::library::follow_pane()).on_click(
                 move |_, _, cx| {
                     if let Some(ws) = workspace.upgrade() {
-                        ws.update(cx, |ws, cx| {
-                            ws.right_views.library.manual_pane = None;
-                            ws.refresh_library(cx);
-                        });
+                        ws.update(cx, |ws, cx| ws.follow_library_pane(cx));
                     }
                 },
             ),
@@ -58,12 +55,7 @@ pub(super) fn header(snap: &RightDockSnapshot, cx: &mut Context<Dock>) -> AnyEle
             choices = choices.child(crate::ui::button(label.clone(), label).on_click(
                 move |_, _, cx| {
                     if let Some(ws) = workspace.upgrade() {
-                        ws.update(cx, |ws, cx| {
-                            ws.right_views.library.manual = Some(provider);
-                            ws.right_views.library.manual_pane =
-                                Some(ws.active_runtime().focused_pane_id);
-                            ws.refresh_library(cx);
-                        });
+                        ws.update(cx, |ws, cx| ws.choose_library_provider(provider, cx));
                     }
                 },
             ));

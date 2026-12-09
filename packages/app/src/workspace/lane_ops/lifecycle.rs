@@ -1,5 +1,5 @@
 //! Lane create / remove: validation, the post-git finalize steps, lane-id
-//! allocation, and the remove-lane modal openers.
+//! allocation, and the create / merge / remove modal openers.
 
 use crate::runs::RunsHost;
 use daruda_store::project::{LaneId, LaneRef, ProjectId};
@@ -415,6 +415,109 @@ impl Workspace {
                     cx,
                 )
                 .with_branch(branch)
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Open the create-worktree form for `target`'s project from the
+    /// project row's `[+]`. The project is activated first so
+    /// `git_repo_root()` resolves the repository the form opens on.
+    pub(in crate::workspace) fn open_create_lane_modal(
+        &mut self,
+        target: LaneRef,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.activate_lane(target, window, cx);
+        let Some(repo_root) = self.git_repo_root() else {
+            return;
+        };
+        let project_id = target.project;
+        let catalog = self.mirrors.session_hosts.clone();
+        let workspace_for_modal = cx.weak_entity();
+        crate::workspace::dialog_helpers::open_form_modal(
+            crate::surface::strings::create_lane::button_title(),
+            None,
+            move |window, cx| {
+                crate::workspace::left_dock::projects::create_modal::CreateWorktreeModal::new(
+                    workspace_for_modal,
+                    repo_root,
+                    project_id,
+                    catalog,
+                    window,
+                    cx,
+                )
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Open "Merge into…" for `source` on `branch`. Targets are the other
+    /// git worktrees with a branch in the *source's* project, not the
+    /// active one (lane ids collide across projects). With no target the
+    /// user gets an info toast instead of an empty modal.
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::workspace) fn open_merge_lane_modal(
+        &mut self,
+        source: LaneRef,
+        branch: String,
+        base_ref: Option<String>,
+        source_path: std::path::PathBuf,
+        source_repo_root: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::workspace::left_dock::projects::merge_modal::{MergeModal, TargetOption};
+        let target_options: Vec<TargetOption> = self
+            .project_for(source.project)
+            .map(|p| p.lanes.as_slice())
+            .unwrap_or(&[])
+            .iter()
+            .filter(|w| w.id != source.lane)
+            .filter_map(|w| match &w.kind {
+                daruda_store::project::LaneKind::Git {
+                    branch: Some(b), ..
+                } => Some(TargetOption {
+                    wt_id: w.id,
+                    branch: b.clone(),
+                    wt_path: w.path.clone(),
+                }),
+                _ => None,
+            })
+            .collect();
+
+        if target_options.is_empty() {
+            let report = daruda_store::observability::error_report::ErrorReport::new(
+                crate::surface::strings::modal::merge_no_targets(),
+            )
+            .severity(daruda_store::observability::error_report::ErrorSeverity::Info)
+            .at(file!(), line!())
+            .dedup("lane.merge.no_targets")
+            .build();
+            self.report_error(report, cx);
+            return;
+        }
+
+        let workspace_weak = cx.weak_entity();
+        crate::workspace::dialog_helpers::open_form_modal(
+            crate::surface::strings::modal::merge_title(&branch),
+            None,
+            move |window, cx| {
+                MergeModal::new(
+                    source.project,
+                    source.lane,
+                    branch,
+                    source_path,
+                    source_repo_root,
+                    target_options,
+                    base_ref,
+                    workspace_weak,
+                    window,
+                    cx,
+                )
             },
             window,
             cx,

@@ -391,22 +391,16 @@ pub(in crate::workspace) fn render_layout(
                         ))
                         .on_drop::<PathDrag>(cx.listener(
                             move |this, drag: &PathDrag, _window, cx| {
-                                let quoted =
-                                    this.shell_quoted_paths(std::slice::from_ref(&drag.path));
-                                view_for_path_drag.update(cx, |view, _| {
-                                    view.send_input(quoted.as_bytes());
-                                });
+                                this.drop_paths_on_terminal(
+                                    &view_for_path_drag,
+                                    std::slice::from_ref(&drag.path),
+                                    cx,
+                                )
                             },
                         ))
                         .on_drop::<ExternalPaths>(cx.listener(
                             move |this, paths: &ExternalPaths, _window, cx| {
-                                if paths.paths().is_empty() {
-                                    return;
-                                }
-                                let formatted = this.shell_quoted_paths(paths.paths());
-                                view_for_external.update(cx, |view, _| {
-                                    view.send_input(formatted.as_bytes());
-                                });
+                                this.drop_paths_on_terminal(&view_for_external, paths.paths(), cx)
                             },
                         ))
                         // Cache the terminal view as an element: a sibling-only
