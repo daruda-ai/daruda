@@ -13,6 +13,9 @@ use super::Workspace;
 use crate::workspace::lane_scoped::RefreshSlot;
 
 mod close;
+mod ids;
+
+pub(in crate::workspace) use ids::ProjectIds;
 
 /// Scan the on-disk `projects/` pool for a `ProjectState` whose `root`
 /// matches `root`. If found, return its UUID so a new workspace can
@@ -87,7 +90,7 @@ impl Workspace {
     /// Add a freshly-opened project to this workspace and activate its
     /// first lane.
     ///
-    /// Mints a new [`ProjectId`] from the monotonic `next_project_id`
+    /// Mints a new [`ProjectId`] from the monotonic `project_ids`
     /// counter, walks the filesystem at `root` to discover git
     /// lanes (or falls back to one default), and pushes the result
     /// onto `self.projects`. Then routes through `activate_lane`
@@ -108,8 +111,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<LaneRef> {
-        let new_id: ProjectId = self.next_project_id;
-        self.next_project_id = self.next_project_id.checked_add(1)?;
+        let new_id: ProjectId = self.project_ids.mint()?;
         let tab_order = self.projects.len() as u32;
         // Policy B: when this root already has a `ProjectState` on disk
         // (from another workspace), reuse its UUID so the new runtime

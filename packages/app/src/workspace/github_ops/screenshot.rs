@@ -234,10 +234,9 @@ impl Workspace {
             }
         }
         let mut notes = crate::project::Project::bootstrap_placeholder(
-            self.next_project_id,
+            self.project_ids.mint().expect("a free project id"),
             self.data_dir.clone(),
         );
-        self.next_project_id += 1;
         notes.name = "obsidian-sync".into();
         notes.tab_order = self.projects.len() as u32;
         let notes_lane = LaneRef {
@@ -246,10 +245,9 @@ impl Workspace {
         };
         self.projects.push(notes);
         let mut corp = crate::project::Project::bootstrap_placeholder(
-            self.next_project_id,
+            self.project_ids.mint().expect("a free project id"),
             self.data_dir.clone(),
         );
-        self.next_project_id += 1;
         corp.name = "internal-tool".into();
         corp.tab_order = self.projects.len() as u32;
         let corp_lane = LaneRef {

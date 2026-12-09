@@ -97,8 +97,7 @@ impl Workspace {
         match page {
             Page::Tasks => {}
             Page::Flows => {
-                self.pages.flows.history_request = None;
-                self.cancel_flow_start_navigation();
+                self.pages.flows.abandon_navigation();
                 self.respawn_flow_watcher(cx);
             }
             Page::PullRequests => {

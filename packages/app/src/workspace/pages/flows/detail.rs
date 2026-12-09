@@ -54,8 +54,41 @@ pub(in crate::workspace) struct FlowDetail {
 #[derive(Default)]
 pub(in crate::workspace) struct FlowsPage {
     pub detail: Option<FlowDetail>,
-    pub history_request: Option<u64>,
-    pub pending_start: Option<super::start_navigation::PendingFlowStart>,
+    /// The epoch of the run-history lookup in flight; a result whose epoch
+    /// no longer matches lands on nothing.
+    history_request: Option<u64>,
+    /// Owned by `start_navigation`.
+    pub(super) pending_start: Option<super::start_navigation::PendingFlowStart>,
+}
+
+impl FlowsPage {
+    /// A run-history lookup tagged `epoch` is starting; it replaces any
+    /// earlier one.
+    pub(in crate::workspace) fn begin_history_request(&mut self, epoch: u64) {
+        self.history_request = Some(epoch);
+    }
+
+    /// The lookup `epoch` has landed. `true` when it is still the one in
+    /// flight, which it then stops being.
+    pub(in crate::workspace) fn settle_history_request(&mut self, epoch: u64) -> bool {
+        if self.history_request != Some(epoch) {
+            return false;
+        }
+        self.history_request = None;
+        true
+    }
+
+    /// Abandon the history lookup in flight, if any.
+    pub(in crate::workspace) fn drop_history_request(&mut self) {
+        self.history_request = None;
+    }
+
+    /// The view changed under both pending navigations: the history lookup
+    /// and the start a successful run would follow are abandoned together.
+    pub(in crate::workspace) fn abandon_navigation(&mut self) {
+        self.history_request = None;
+        self.pending_start = None;
+    }
 }
 
 impl Workspace {

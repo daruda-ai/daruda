@@ -89,7 +89,7 @@ impl Workspace {
         dir: PathBuf,
         cx: &mut Context<Self>,
     ) {
-        self.pages.flows.history_request = None;
+        self.pages.flows.drop_history_request();
         let id = FlowDetailId(self.alloc_id());
         let started = crate::workspace::flow::history::run_started_label(&dir);
         let execution_dir = dir.clone();

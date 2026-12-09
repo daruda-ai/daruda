@@ -63,7 +63,7 @@ impl Workspace {
                 return;
             }
         };
-        if !self.flow_resume_reads.insert(run_dir.to_path_buf()) {
+        if !self.flows.begin_resume_read(run_dir) {
             return;
         }
         let run_dir = run_dir.to_path_buf();
@@ -72,7 +72,7 @@ impl Workspace {
             cx,
             move || site.read(&read_dir),
             move |ws, read, cx| {
-                ws.flow_resume_reads.remove(&run_dir);
+                ws.flows.end_resume_read(&run_dir);
                 let submitted = read
                     .map_err(FlowSubmitError::Resume)
                     .and_then(|read| ws.still_resumes(lane_ref, &read).map(|()| read))

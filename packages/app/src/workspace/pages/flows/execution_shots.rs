@@ -17,10 +17,11 @@ impl Workspace {
             .expect("screenshot directory")
             .keep();
         let dir = seed(&root, shot);
-        let mut project =
-            crate::project::Project::bootstrap_placeholder(self.next_project_id, root);
+        let mut project = crate::project::Project::bootstrap_placeholder(
+            self.project_ids.mint().expect("a free project id"),
+            root,
+        );
         project.name = "Flow history preview".into();
-        self.next_project_id += 1;
         let lane = project.first_lane_ref().expect("fixture worktree");
         self.projects.push(project);
         self.set_active(lane);

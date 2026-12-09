@@ -95,13 +95,6 @@ impl Workspace {
         }
         lanes.sort_by_key(|lane| (lane.project, lane.lane));
         lanes.dedup();
-        let previous = std::mem::take(&mut self.flows.watched_lanes);
-        for lane in lanes.iter().filter(|lane| !previous.contains(lane)) {
-            if let Some(state) = self.lane_scoped.get_mut(lane) {
-                state.flows.list.invalidate();
-                state.flows.history.invalidate();
-            }
-        }
         // The origin is what a *listing* needs; anchoring only needs the paths.
         let mut dirs: Vec<_> = lanes
             .iter()
@@ -110,7 +103,12 @@ impl Workspace {
             .collect();
         dirs.sort();
         dirs.dedup();
-        self.flows.watched_lanes = lanes;
+        for lane in self.flows.watch_lanes(lanes) {
+            if let Some(state) = self.lane_scoped.get_mut(&lane) {
+                state.flows.list.invalidate();
+                state.flows.history.invalidate();
+            }
+        }
         if dirs.is_empty() {
             return;
         }

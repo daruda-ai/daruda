@@ -59,7 +59,7 @@ impl Workspace {
         self.reveal_page_project(lane.project, cx);
         self.show_page(crate::workspace::pages::Page::Flows, cx);
         let epoch = self.alloc_id();
-        self.pages.flows.history_request = Some(epoch);
+        self.pages.flows.begin_history_request(epoch);
         crate::workspace::spawn_helpers::spawn_bg_work_and_mutate(
             cx,
             move || {
@@ -77,13 +77,12 @@ impl Workspace {
                     .map(|entry| entry.dir.clone())
             },
             move |ws, dir, cx| {
-                if ws.pages.flows.history_request != Some(epoch)
-                    || ws.flow_detail_id() != shown
+                if ws.flow_detail_id() != shown
                     || ws.active_page() != Some(crate::workspace::pages::Page::Flows)
+                    || !ws.pages.flows.settle_history_request(epoch)
                 {
                     return;
                 }
-                ws.pages.flows.history_request = None;
                 if let Some(dir) = dir {
                     ws.show_flow_execution(lane, dir, Some(parent), cx);
                 } else {

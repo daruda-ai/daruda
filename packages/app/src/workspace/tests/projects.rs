@@ -285,7 +285,7 @@ fn add_project_mints_next_id_and_activates_first_lane(cx: &mut TestAppContext) {
     ws.read_with(cx, |ws, _| {
         assert_eq!(ws.projects.len(), 1);
         assert_eq!(ws.projects[0].id, 0);
-        assert_eq!(ws.next_project_id, 1);
+        assert_eq!(ws.project_ids.peek(), 1);
         assert_eq!(ws.active.project, 0);
         assert_eq!(
             ws.window_open_policy(),
@@ -301,10 +301,10 @@ fn add_project_mints_next_id_and_activates_first_lane(cx: &mut TestAppContext) {
         workspace_state.window_open_policy,
         daruda_store::project::WindowOpenPolicy::NewWindow
     );
-    // `next_project_id` is a runtime-only (per-session) counter, not persisted;
+    // `project_ids` is a runtime-only (per-session) counter, not persisted;
     // the workspace state references exactly one project before the add path.
     ws.read_with(cx, |ws, _| {
-        assert_eq!(ws.next_project_id, 1);
+        assert_eq!(ws.project_ids.peek(), 1);
     });
     assert_eq!(workspace_state.project_ids.len(), 1);
     assert_eq!(project_states.len(), 1);
@@ -331,7 +331,7 @@ fn add_project_mints_next_id_and_activates_first_lane(cx: &mut TestAppContext) {
     ws.read_with(cx, |ws, _| {
         assert_eq!(ws.projects.len(), 2);
         assert_eq!(ws.projects[1].id, 1);
-        assert_eq!(ws.next_project_id, 2);
+        assert_eq!(ws.project_ids.peek(), 2);
         assert_eq!(ws.active, target);
         assert_eq!(ws.active.project, 1);
     });

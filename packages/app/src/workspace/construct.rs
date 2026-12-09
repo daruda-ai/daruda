@@ -1,15 +1,15 @@
 //! `Workspace` construction: the public constructors, the test-only
 //! lightweight variants, and the shared `new_with_project_impl` body.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use gpui::{AppContext, Context, Window};
 
 use super::{
     ConfigMirrors, Workspace, account_login_ops, accounts_global, agent_usage,
     agent_vocabulary_global, claude_session_ops, command, config_ops, flow, layout, left_dock,
-    lifetimes, main_area, orchestrator_ops, pages, right_dock, sync, toast_layer, unseen_outcomes,
-    window_runtime,
+    lifetimes, main_area, orchestrator_ops, pages, project_ops, right_dock, sync, toast_layer,
+    unseen_outcomes, window_runtime,
 };
 
 impl Workspace {
@@ -190,7 +190,7 @@ impl Workspace {
                 .unwrap_or_default(),
             active: daruda_store::project::LaneRef::default(),
             groups: Vec::new(),
-            next_project_id: if project.is_some() { 1 } else { 0 },
+            project_ids: project_ops::ProjectIds::after(usize::from(project.is_some())),
             next_group_id: 0,
             window_open_policy: daruda_store::project::WindowOpenPolicy::default(),
             settings: None,
@@ -234,7 +234,6 @@ impl Workspace {
             input_dock: main_area::bottom_dock::input_dock::InputDock::new(config, window, cx),
             persistence_suspended: false,
             pending_lane_creates: Default::default(),
-            flow_resume_reads: HashSet::new(),
             // The shared root in production; under the test's own data
             // directory otherwise, so a suite takes no lock the developer's
             // app could see and leaves nothing in their config directory.

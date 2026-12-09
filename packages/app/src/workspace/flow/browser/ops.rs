@@ -150,9 +150,8 @@ impl Workspace {
                 );
             }
         }
-        self.cancel_flow_start_navigation();
+        self.pages.flows.abandon_navigation();
         self.flows.browser.state.scope = scope;
-        self.pages.flows.history_request = None;
         self.respawn_flow_watcher(cx);
         self.reset_flow_scroll();
         cx.notify();
@@ -173,8 +172,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn set_flow_tab(&mut self, tab: FlowTab, cx: &mut Context<Self>) {
         if self.flows.browser.state.tab != tab {
-            self.cancel_flow_start_navigation();
-            self.pages.flows.history_request = None;
+            self.pages.flows.abandon_navigation();
         }
         self.flows.browser.state.tab = tab;
         self.workspace_page

@@ -31,10 +31,9 @@ impl Workspace {
             return;
         }
         let project = crate::project::Project::bootstrap_placeholder(
-            self.next_project_id,
+            self.project_ids.mint().expect("a free project id"),
             self.data_dir.clone(),
         );
-        self.next_project_id += 1;
         self.set_active(daruda_store::project::LaneRef {
             project: project.id,
             lane: project.lanes[0].id,
@@ -169,8 +168,7 @@ impl Workspace {
             shot,
             FlowBrowserShot::Projects | FlowBrowserShot::ProjectsCompact
         ) {
-            let project_id = self.next_project_id;
-            self.next_project_id += 1;
+            let project_id = self.project_ids.mint().expect("a free project id");
             let mut project = crate::project::Project::bootstrap_placeholder(
                 project_id,
                 self.data_dir.join("website-preview"),

@@ -101,7 +101,7 @@ pub(in crate::workspace) use main_area::lane_runtime::LaneRuntime;
 pub(in crate::workspace) use modal_view::ModalView;
 pub(crate) use pages::pull_requests::render::KEY_CONTEXT as PR_LIST_KEY_CONTEXT;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use gpui::{Context, actions};
 // Test modules reach `Window` through `use super::*`.
@@ -378,9 +378,9 @@ pub struct Workspace {
     /// User-defined groups in the left dock. Each project's `group_id`
     /// links into this list.
     pub(in crate::workspace) groups: Vec<daruda_store::project::SerializedGroup>,
-    /// Monotonic counter for the next `ProjectId` minted by
-    /// [`Workspace::add_project`]. Deleted ids are never reused.
-    pub(in crate::workspace) next_project_id: daruda_store::project::ProjectId,
+    /// Runtime `ProjectId`s, minted monotonically — see
+    /// [`project_ops::ProjectIds`].
+    pub(in crate::workspace) project_ids: project_ops::ProjectIds,
     /// Monotonic counter for the next `GroupId` minted by Group CRUD.
     pub(in crate::workspace) next_group_id: daruda_store::project::GroupId,
     /// User policy for the "Open Project…" affordance. Read by the
@@ -508,10 +508,6 @@ pub struct Workspace {
     /// Repositories with a worktree being made; only
     /// `lane_ops::create` reads or writes it.
     pub(in crate::workspace) pending_lane_creates: lane_ops::RepoLocks,
-    /// Run directories the Flows panel's Continue is still reading in the
-    /// background. A second Continue for one of them is the same click, not
-    /// a second resume to refuse as already running.
-    pub(in crate::workspace) flow_resume_reads: HashSet<std::path::PathBuf>,
     /// Background watches and their pumps — see [`lifetimes::Pumps`].
     pub(in crate::workspace) pumps: lifetimes::Pumps,
     /// Last version surfaced via the "update available" toast. Guards

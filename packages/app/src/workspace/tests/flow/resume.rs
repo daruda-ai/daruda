@@ -476,12 +476,12 @@ async fn a_continue_while_the_run_is_being_read_is_the_same_click(cx: &mut TestA
     run.ws.update(cx, |ws, cx| {
         ws.resume_flow_run(here, &run.run_dir, cx);
         assert!(
-            ws.flow_resume_reads.contains(&run.run_dir),
+            ws.flows.resume_reads().contains(&run.run_dir),
             "the first click is still reading"
         );
         ws.resume_flow_run(here, &run.run_dir, cx);
         assert_eq!(
-            ws.flow_resume_reads.len(),
+            ws.flows.resume_reads().len(),
             1,
             "the second click read nothing"
         );
@@ -495,7 +495,7 @@ async fn a_continue_while_the_run_is_being_read_is_the_same_click(cx: &mut TestA
             ),
             "the second click was refused as a second resume"
         );
-        assert!(ws.flow_resume_reads.is_empty());
+        assert!(ws.flows.resume_reads().is_empty());
     });
     assert!(
         wait_for_run(cx, |cx| {

@@ -173,8 +173,7 @@ impl Workspace {
         let project_changed = self.pages.scope.project(current) != scope.project(current)
             || (self.pages.scope == ProjectScope::All) != (scope == ProjectScope::All);
         self.pages.scope = scope;
-        self.pages.flows.history_request = None;
-        self.cancel_flow_start_navigation();
+        self.pages.flows.abandon_navigation();
         if project_changed {
             self.flows.browser.state.scope = crate::workspace::flow::browser::FlowScope::All;
         }

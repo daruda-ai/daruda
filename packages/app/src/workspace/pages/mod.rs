@@ -212,7 +212,7 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn close_page(&mut self, cx: &mut Context<Self>) {
-        self.pages.flows.history_request = None;
+        self.pages.flows.drop_history_request();
         self.set_workspace_page(None, cx);
     }
 

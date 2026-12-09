@@ -236,7 +236,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> FlowDetailId {
-        self.pages.flows.history_request = None;
+        self.pages.flows.drop_history_request();
         let id = FlowDetailId(self.alloc_id());
         let owned = path.to_path_buf();
         let sources = self.flow_sources_for(lane);

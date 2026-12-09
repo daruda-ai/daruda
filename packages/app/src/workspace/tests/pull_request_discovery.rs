@@ -122,8 +122,7 @@ fn pull_request_scope_discovers_unvisited_projects(cx: &mut TestAppContext) {
         let root = fake_repo_with(&f.fake, dir.path(), |git| pushing_to(git, name));
         let uuid = ProjectUuid::new();
         f.ws.update(cx, |ws, _| {
-            let id = ws.next_project_id;
-            ws.next_project_id += 1;
+            let id = ws.project_ids.mint().expect("a free project id");
             ws.projects.push(crate::project::Project::new_with_uuid(
                 id, uuid, root, &f.fake,
             ));
@@ -288,8 +287,7 @@ fn late_pull_request_projects_do_not_reread_existing_repositories(cx: &mut TestA
             .map(|root| f.fake.reads(GitOp::PushTarget, root))
             .collect();
         f.ws.update(cx, |ws, cx| {
-            let id = ws.next_project_id;
-            ws.next_project_id += 1;
+            let id = ws.project_ids.mint().expect("a free project id");
             ws.projects
                 .push(crate::project::Project::bootstrap_placeholder(id, root));
             ws.reconcile_bootstrapped_lanes(cx);
@@ -331,8 +329,7 @@ fn an_unvisited_worktree_outside_the_scope_is_found_for_its_pull_request(cx: &mu
         })
     });
     let other = f.ws.update(cx, |ws, _| {
-        let id = ws.next_project_id;
-        ws.next_project_id += 1;
+        let id = ws.project_ids.mint().expect("a free project id");
         ws.projects.push(crate::project::Project::new_with_uuid(
             id,
             ProjectUuid::new(),

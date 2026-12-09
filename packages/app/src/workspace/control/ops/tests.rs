@@ -546,8 +546,7 @@ async fn the_arrangement_follows_the_sidebar(cx: &mut gpui::TestAppContext) {
                 let mut others = Vec::new();
                 for name in ["other", "empty"] {
                     std::fs::create_dir_all(root.join(name)).expect("project root");
-                    let id = ws.next_project_id;
-                    ws.next_project_id += 1;
+                    let id = ws.project_ids.mint().expect("a free project id");
                     let mut project = crate::project::Project::bootstrap(
                         id,
                         root.join(name),

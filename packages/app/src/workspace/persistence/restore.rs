@@ -128,7 +128,7 @@ impl Workspace {
                 p
             })
             .collect();
-        self.next_project_id = self.projects.len() as daruda_store::project::ProjectId;
+        self.project_ids = crate::workspace::project_ops::ProjectIds::after(self.projects.len());
 
         // Classify every project / lane root against the filesystem before
         // the pane-rebuild loop. The persisted set may reference gone

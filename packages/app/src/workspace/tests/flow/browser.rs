@@ -25,8 +25,7 @@ fn other_project(
     let path = flows.join("other.yaml");
     std::fs::write(&path, flow).unwrap();
     let target = ws.update(cx, |ws, _| {
-        let id = ws.next_project_id;
-        ws.next_project_id += 1;
+        let id = ws.project_ids.mint().expect("a free project id");
         let project = crate::project::Project::bootstrap_placeholder(id, dir.path().to_path_buf());
         let target = LaneRef {
             project: id,

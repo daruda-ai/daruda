@@ -437,8 +437,7 @@ fn a_worktree_in_a_project_outside_the_scope_still_works_on_its_pull_request(
     // A second copy of o/r, browsed alone: its lanes work on nothing.
     let second = f.ws.update(cx, |ws, _| {
         let push = ws.lane_scoped.get(&linked).unwrap().git.push_target.clone();
-        let project = ws.next_project_id;
-        ws.next_project_id += 1;
+        let project = ws.project_ids.mint().expect("a free project id");
         let other = crate::project::Project::bootstrap_placeholder(
             project,
             std::env::temp_dir().join("daruda-pr-outside-scope"),
