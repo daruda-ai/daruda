@@ -1,19 +1,19 @@
 //! Flow *files* — making one, renaming it, throwing it away, and listing what
 //! a lane can run.
 //!
-//! Split from `flow_ops.rs`: these touch the filesystem and never the engine.
+//! Split from `ops`: these touch the filesystem and never the engine.
 //! The contents of a flow are S4's business (`daruda_flow_edit`); this module only
 //! ever writes a whole file or removes one.
 //!
 //! Every operation here takes a path and nothing else — deliberately. A flow's
-//! [`FlowOrigin`](super::flow_paths::FlowOrigin) says which directory it came
+//! [`FlowOrigin`](super::paths::FlowOrigin) says which directory it came
 //! from, and none of the three is read-only: the repository's copy is committed
 //! *in order to* be authored, so gating edits on origin would lock the one place
 //! a shared flow can live. The working-tree change that a repo flow's edit makes
 //! is the point of it, and the git-changes view is where it shows.
 //!
 //! Origin does reach one decision: the sentence the delete dialog says
-//! ([`flow_paths::delete_confirm_body`](super::flow_paths::delete_confirm_body)),
+//! ([`flow::paths::delete_confirm_body`](super::paths::delete_confirm_body)),
 //! because three directories can hold one file name. The dialog itself is
 //! [`ask_before_deleting`] here, beside the [`Workspace::delete_flow`] its yes
 //! calls — a panel row is one of the two places it opens from, not its owner.
@@ -24,8 +24,8 @@ use daruda_core::path::canonicalize_or_self;
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::{App, Context, WeakEntity, Window};
 
-use super::Workspace;
 use crate::surface::strings as s;
+use crate::workspace::Workspace;
 
 /// Why an edit did not reach the file.
 ///
@@ -116,11 +116,11 @@ impl Workspace {
                 return;
             }
         };
-        let dir = super::flow_paths::project_flows_dir(&self.data_dir, &root);
+        let dir = super::paths::project_flows_dir(&self.data_dir, &root);
         // Leave the detail on screen first: a Cancel there must not leave a
         // new file behind.
         self.leave_page_detail_then(
-            super::pages::Page::Flows,
+            crate::workspace::pages::Page::Flows,
             window,
             cx,
             move |ws, window, cx| {
@@ -179,13 +179,12 @@ impl Workspace {
         };
         // Confirming the name the dialog opened with renames nothing; it is not
         // a clash with the file itself.
-        if super::flow_paths::flow_file_name(typed_name)
+        if super::paths::flow_file_name(typed_name)
             .is_ok_and(|named| from.file_name() == Some(std::ffi::OsStr::new(&named)))
         {
             return Ok(());
         }
-        let to =
-            super::flow_paths::flow_file_name_in(&dir, typed_name).map_err(flow_name_refusal)?;
+        let to = super::paths::flow_file_name_in(&dir, typed_name).map_err(flow_name_refusal)?;
         // WORKAROUND: the name check above is not sealed by this write, unlike
         // `create_flow_in`'s — `rename(2)` replaces its destination by definition,
         // so a file arriving at the new name in between is overwritten. Closing
@@ -270,7 +269,7 @@ impl Workspace {
     /// Change a flow file through its typed shape, or refuse and say why.
     ///
     /// `base` is the text the change was made against — the graph holds it
-    /// ([`super::pages::flows::graph::FlowGraphView::text`]). Two gates
+    /// ([`crate::workspace::pages::flows::graph::FlowGraphView::text`]). Two gates
     /// stand between a change and the file, and the file is untouched unless
     /// both pass:
     ///
@@ -316,7 +315,7 @@ impl Workspace {
         // the worktree the edit was made for, which the page may have moved
         // away from browsing.
         let sources = self.flow_sources_for(lane);
-        if let Err(e) = super::flow_include::load_flow(&candidate, None, sources.as_ref()) {
+        if let Err(e) = super::include::load_flow(&candidate, None, sources.as_ref()) {
             return Err(EditRefusal::WouldNotLoad {
                 detail: load_failure_detail(&e),
                 issues: match e {
@@ -399,7 +398,7 @@ impl Workspace {
     /// Where the active lane's flows come from. Resolved in one place so the
     /// picker, the panel and the shot scenarios cannot disagree about what
     /// this lane can run.
-    pub(in crate::workspace) fn flow_sources(&self) -> Option<super::flow_paths::FlowSources> {
+    pub(in crate::workspace) fn flow_sources(&self) -> Option<super::paths::FlowSources> {
         self.flow_sources_for(self.active)
     }
 
@@ -412,13 +411,13 @@ impl Workspace {
     pub(in crate::workspace) fn flow_sources_for(
         &self,
         target: daruda_store::project::LaneRef,
-    ) -> Option<super::flow_paths::FlowSources> {
-        Some(super::flow_paths::FlowSources {
+    ) -> Option<super::paths::FlowSources> {
+        Some(super::paths::FlowSources {
             lane: self.lane_for(target)?.path.clone(),
             project: self
                 .project_for(target.project)
-                .map(|p| super::flow_paths::project_flows_dir(&self.data_dir, &p.root)),
-            global: super::flow_paths::global_flows_dir(&self.data_dir),
+                .map(|p| super::paths::project_flows_dir(&self.data_dir, &p.root)),
+            global: super::paths::global_flows_dir(&self.data_dir),
         })
     }
 
@@ -438,7 +437,7 @@ impl Workspace {
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_executor()
-                .spawn(async move { super::flow_browser::listing::FlowListing::read(&sources) })
+                .spawn(async move { super::browser::listing::FlowListing::read(&sources) })
                 .await;
             // SILENT-OK: the window may close while the files are listed
             let _ = this.update(cx, |ws, cx| {
@@ -460,14 +459,14 @@ impl Workspace {
 pub(in crate::workspace) fn ask_before_deleting(
     path: PathBuf,
     name: &str,
-    origin: super::flow_paths::FlowOrigin,
+    origin: super::paths::FlowOrigin,
     ws: WeakEntity<Workspace>,
     window: &mut Window,
     cx: &mut App,
 ) {
     crate::ui::dialog::open_confirm_dialog(
         s::flow::delete_confirm_title(),
-        super::flow_paths::delete_confirm_body(name, origin),
+        super::paths::delete_confirm_body(name, origin),
         s::flow::delete_confirm_ok(),
         crate::ui::dialog::ButtonVariant::Danger,
         move |_, _window, app| {
@@ -552,8 +551,8 @@ fn starter_flow(agent: &str, name: &str, prompt: &str) -> Result<String, yaml_se
 }
 
 /// Why a typed flow file name was refused, in the user's words.
-fn flow_name_refusal(reason: super::flow_paths::FlowNameError) -> String {
-    use super::flow_paths::FlowNameError;
+fn flow_name_refusal(reason: super::paths::FlowNameError) -> String {
+    use super::paths::FlowNameError;
     match reason {
         FlowNameError::Empty => s::flow::name_empty(),
         FlowNameError::HasSeparator => s::flow::name_has_separator(),

@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, time::SystemTime};
 
-use crate::workspace::flow_paths::{FlowSources, FoundFlow};
+use crate::workspace::flow::paths::{FlowSources, FoundFlow};
 
 #[derive(Default, PartialEq)]
 pub(in crate::workspace) struct FlowListing {
@@ -27,7 +27,7 @@ impl FlowListing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workspace::flow_paths::{FlowOrigin, flows_dir};
+    use crate::workspace::flow::paths::{FlowOrigin, flows_dir};
 
     #[test]
     fn metadata_obeys_the_same_source_precedence_as_the_listing() {

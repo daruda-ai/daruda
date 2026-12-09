@@ -3,7 +3,7 @@
 use daruda_flow::marker::RunStatus;
 use daruda_store::project::LaneRef;
 
-use crate::workspace::flow_paths::FlowOrigin;
+use crate::workspace::flow::paths::FlowOrigin;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::workspace) enum FlowScope {

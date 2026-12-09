@@ -4,9 +4,9 @@ use super::{FlowGrouping, FlowScope, FlowTab, listing::FlowListing};
 use crate::runs::{ParkedAsk, RunView, RunsHost};
 use crate::workspace::{
     Workspace,
-    flow_history::{FlowHistory, FlowRunEntry},
-    flow_paths::{FlowOrigin, FoundFlow},
-    flow_request::FlowSource,
+    flow::history::{FlowHistory, FlowRunEntry},
+    flow::paths::{FlowOrigin, FoundFlow},
+    flow::request::FlowSource,
     pages::Page,
 };
 use daruda_flow::event::FlowEvent;
@@ -97,7 +97,7 @@ impl Workspace {
             });
         }
         let millis = chrono::Utc::now().timestamp_millis() as u128;
-        let live_dir = root.join(crate::workspace::flow_request::run_id(millis, 42, 7));
+        let live_dir = root.join(crate::workspace::flow::request::run_id(millis, 42, 7));
         // Two nodes running together, as a parallel wave does; asking, each
         // holds a question of its own and both stay up at once. Folded into
         // the view before it is seeded, so no dialog covers the page.
@@ -122,7 +122,7 @@ impl Workspace {
                 let (reply, waiting) = smol::channel::bounded(1);
                 std::mem::forget(waiting);
                 view.park(ParkedAsk::new(
-                    crate::workspace::flow_ops::seeds::shot_question(ask_id, node, detail, reply),
+                    crate::workspace::flow::ops::seeds::shot_question(ask_id, node, detail, reply),
                 ));
             }
         }
@@ -144,7 +144,7 @@ impl Workspace {
             let dir = if index == 0 {
                 live_dir.clone()
             } else {
-                root.join(crate::workspace::flow_request::run_id(
+                root.join(crate::workspace::flow::request::run_id(
                     millis - index as u128 * 3600000,
                     42,
                     index as u32,

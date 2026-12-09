@@ -10,7 +10,7 @@ use super::*;
 use futures::{FutureExt as _, StreamExt as _};
 
 use crate::control::result::{ControlError, FlowOriginKind};
-use crate::workspace::flow_paths;
+use crate::workspace::flow;
 
 /// The next thing the phone is told, once the run that produces it finishes.
 ///
@@ -95,7 +95,7 @@ fn telegram_workspace_with_a_flow(
     gpui::WindowHandle<gpui_component::Root>,
 ) {
     let lane = tempfile::tempdir().expect("tempdir");
-    let flows = flow_paths::flows_dir(lane.path());
+    let flows = flow::paths::flows_dir(lane.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     let flow_path = flows.join("ship.yaml");
     std::fs::write(&flow_path, flow).expect("write flow");
@@ -131,7 +131,7 @@ nodes:
 ";
 
 fn write_global_flow(ws: &Workspace, name: &str, body: &str) {
-    let dir = flow_paths::global_flows_dir(&ws.data_dir);
+    let dir = flow::paths::global_flows_dir(&ws.data_dir);
     std::fs::create_dir_all(&dir).expect("create global flows dir");
     std::fs::write(dir.join(name), body).expect("write global flow");
 }
@@ -310,7 +310,7 @@ async fn ask_flow_starts_with_a_question(
         panic!("flow handle");
     };
     let key = RunKey::Flow(run_id.clone());
-    let run_dir = flow_paths::runs_dir(lane.path()).join(run_id);
+    let run_dir = flow::paths::runs_dir(lane.path()).join(run_id);
     let (reply, answer) = smol::channel::bounded(1);
     let mut pending = question(1, "design", reply);
     pending.owner = owner;
@@ -497,7 +497,7 @@ async fn validating_text_reports_every_issue_without_saving(cx: &mut TestAppCont
             let names: Vec<_> = sources
                 .list_flows()
                 .into_iter()
-                .map(|f| flow_paths::flow_label(&f.path))
+                .map(|f| flow::paths::flow_label(&f.path))
                 .collect();
             assert_eq!(names, vec!["ship.yaml".to_string()], "nothing was saved");
         });
@@ -927,7 +927,7 @@ async fn the_profile_question_dispatches_to_the_worktree_it_was_opened_for(
 ) {
     let (_lane, ws, _path, wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
     let (other_dir, other) = add_lane_with_a_flow(&ws, wh, cx, "deploy.yaml", WITH_PROFILES);
-    let deploy = flow_paths::flows_dir(other_dir.path()).join("deploy.yaml");
+    let deploy = flow::paths::flows_dir(other_dir.path()).join("deploy.yaml");
 
     cx.update_window(wh.into(), |_, window, cx| {
         ws.update(cx, |ws, cx| {
@@ -939,7 +939,7 @@ async fn the_profile_question_dispatches_to_the_worktree_it_was_opened_for(
                 other,
                 &deploy,
                 crate::workspace::command::flow_picker::FlowPurpose::Run,
-                crate::workspace::flow_request::FlowSelection::default(),
+                crate::workspace::flow::request::FlowSelection::default(),
                 window,
                 cx,
             ));
@@ -967,7 +967,7 @@ async fn the_profile_question_dispatches_to_the_worktree_it_was_opened_for(
 async fn the_stop_prompt_stops_the_run_it_was_raised_for(cx: &mut TestAppContext) {
     let (lane, ws, _path, wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
     let (_other_dir, other) = add_lane_with_a_flow(&ws, wh, cx, "deploy.yaml", COMMAND_ONLY);
-    let runs = flow_paths::runs_dir(lane.path());
+    let runs = flow::paths::runs_dir(lane.path());
     std::fs::create_dir_all(&runs).expect("runs dir");
 
     cx.update_window(wh.into(), |_, window, cx| {
@@ -1094,7 +1094,7 @@ async fn started_run_reports_its_outcome(
     let mut outbound =
         cx.update(|cx| crate::telegram::global::install_for_test(true, Some(42), cx));
     let lane = tempfile::tempdir().expect("tempdir");
-    let flows = crate::workspace::flow_paths::flows_dir(lane.path());
+    let flows = crate::workspace::flow::paths::flows_dir(lane.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     std::fs::write(flows.join("ship.yaml"), COMMAND_ONLY).expect("write flow");
 
@@ -1127,7 +1127,7 @@ async fn started_run_reports_its_outcome(
     // The *real* engine and the *real* event pump produce the outcome — the
     // flow is `run: "true"`, so it finishes on its own.
     let sent = outcome_reaches_the_phone(&mut outbound, cx);
-    let run_dir = crate::workspace::flow_paths::runs_dir(lane.path()).join(run_id);
+    let run_dir = crate::workspace::flow::paths::runs_dir(lane.path()).join(run_id);
     assert_eq!(
         daruda_flow::run_log::reader::read(&run_dir).started_by,
         Some(submitter.started_by())
@@ -1338,7 +1338,7 @@ async fn closing_the_window_that_started_a_run_keeps_it_stoppable(cx: &mut TestA
                 ws.active,
                 &flow_path,
                 crate::workspace::command::flow_picker::FlowPurpose::Run,
-                crate::workspace::flow_request::FlowSelection::default(),
+                crate::workspace::flow::request::FlowSelection::default(),
                 window,
                 cx,
             ));
@@ -1388,7 +1388,7 @@ nodes:
                 ws.active,
                 &flow_path,
                 crate::workspace::command::flow_picker::FlowPurpose::Run,
-                crate::workspace::flow_request::FlowSelection::default(),
+                crate::workspace::flow::request::FlowSelection::default(),
                 window,
                 cx,
             ));
@@ -1478,7 +1478,7 @@ async fn a_stale_flow_handle_does_not_stop_a_new_run_in_the_same_worktree(cx: &m
 async fn a_worktree_held_by_another_process_names_its_run(cx: &mut TestAppContext) {
     let (lane, ws, _path, _wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
     let lock_dir = ws.read_with(cx, |ws, _| {
-        flow_paths::lane_lock_dir(&ws.lock_root, lane.path()).expect("the lane resolves")
+        flow::paths::lane_lock_dir(&ws.lock_root, lane.path()).expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("create the lock dir");
     let holder_process = test_process::sleeping();
@@ -1528,7 +1528,7 @@ nodes:
     run: \"while [ ! -e release-b ]; do sleep 0.05; done\"
 ";
     std::fs::write(
-        flow_paths::flows_dir(lane.path()).join("hold.yaml"),
+        flow::paths::flows_dir(lane.path()).join("hold.yaml"),
         held_open,
     )
     .expect("write the second flow");
@@ -1647,14 +1647,14 @@ async fn a_start_that_finds_a_run_held_is_refused_typed_without_a_dialog(cx: &mu
             lane_ref,
             &flow_path,
             None,
-            &crate::workspace::flow_request::FlowSelection::default(),
+            &crate::workspace::flow::request::FlowSelection::default(),
             crate::runs::FlowSubmitter::Phone,
             cx,
         );
         assert!(
             matches!(
                 started,
-                Err(crate::workspace::flow_ops::FlowStartRefused::AlreadyRunning)
+                Err(crate::workspace::flow::ops::FlowStartRefused::AlreadyRunning)
             ),
             "{started:?}"
         );
@@ -1743,7 +1743,7 @@ async fn a_desktop_resume_of_a_phone_started_run_stays_off_the_phone(cx: &mut Te
     );
 
     // Make it a run cut off right after it started, by a crash a minute ago.
-    let run_dir = flow_paths::runs_dir(lane.path()).join(&run_id);
+    let run_dir = flow::paths::runs_dir(lane.path()).join(&run_id);
     let log = daruda_flow::run_log::log_file(&run_dir);
     let text = std::fs::read_to_string(&log).expect("the run log");
     let cut = text
@@ -1763,7 +1763,7 @@ async fn a_desktop_resume_of_a_phone_started_run_stays_off_the_phone(cx: &mut Te
     std::fs::write(&log, kept).expect("cut the log");
     std::fs::remove_file(run_dir.join("DONE")).expect("the end's marker");
     let lock_dir = ws.read_with(cx, |ws, _| {
-        flow_paths::lane_lock_dir(&ws.lock_root, lane.path()).expect("the lane resolves")
+        flow::paths::lane_lock_dir(&ws.lock_root, lane.path()).expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");
     std::fs::write(

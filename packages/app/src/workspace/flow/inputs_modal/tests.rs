@@ -2,7 +2,7 @@ use daruda_flow::input::{InputValue, InputValues};
 use gpui::TestAppContext;
 
 use super::{FlowInputsModal, PendingFlowRun};
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::request::FlowSelection;
 
 const FLOW: &str = "\
 version: 1

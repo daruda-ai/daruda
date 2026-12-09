@@ -124,7 +124,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let dir = crate::workspace::flow_paths::global_flows_dir(&self.data_dir);
+        let dir = crate::workspace::flow::paths::global_flows_dir(&self.data_dir);
         let written = std::fs::create_dir_all(&dir).and_then(|()| {
             std::fs::write(
                 dir.join("pr-review.yaml"),

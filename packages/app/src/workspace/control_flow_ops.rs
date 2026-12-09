@@ -20,10 +20,10 @@ use crate::control::result::{
     FlowIssue, FlowNotStartedReason, FlowOriginKind, LaneHandle, StopDisposition,
 };
 use crate::workspace::Workspace;
-use crate::workspace::flow_declared::{declared_inputs, declared_profiles};
-use crate::workspace::flow_ops::{FlowStartRefused, LaneBusy};
-use crate::workspace::flow_paths::{FlowOrigin, FoundFlow, flow_label, project_flows_dir};
-use crate::workspace::flow_request::{FlowSelection, FlowSubmitError};
+use crate::workspace::flow::declared::{declared_inputs, declared_profiles};
+use crate::workspace::flow::ops::{FlowStartRefused, LaneBusy};
+use crate::workspace::flow::paths::{FlowOrigin, FoundFlow, flow_label, project_flows_dir};
+use crate::workspace::flow::request::{FlowSelection, FlowSubmitError};
 use daruda_control_types::runs::RunHandle;
 use daruda_store::project::LaneRef;
 
@@ -96,11 +96,11 @@ impl Workspace {
                 })?;
         let label = flow_label(&found.path);
         let profiles = declared_profiles(&found.path);
-        match crate::workspace::flow_declared::profile_refusal(&profiles, profile) {
-            Some(crate::workspace::flow_declared::ProfileRefusal::Needed) => {
+        match crate::workspace::flow::declared::profile_refusal(&profiles, profile) {
+            Some(crate::workspace::flow::declared::ProfileRefusal::Needed) => {
                 return Err(ControlError::FlowNeedsInteraction { name: label });
             }
-            Some(crate::workspace::flow_declared::ProfileRefusal::Unknown) => {
+            Some(crate::workspace::flow::declared::ProfileRefusal::Unknown) => {
                 return Err(ControlError::FlowUnknownProfile {
                     name: label,
                     profile: profile.unwrap_or_default().to_string(),
@@ -310,7 +310,7 @@ impl Workspace {
         sources
             .list_flows()
             .into_iter()
-            .find(|found| crate::workspace::flow_paths::names_flow(&found.path, name))
+            .find(|found| crate::workspace::flow::paths::names_flow(&found.path, name))
     }
 }
 

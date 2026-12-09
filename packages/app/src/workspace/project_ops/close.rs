@@ -128,7 +128,10 @@ impl Workspace {
                     Some((
                         git.open(repo_root),
                         worktree_root.clone(),
-                        crate::workspace::flow_paths::lane_lock_dir(&self.lock_root, worktree_root),
+                        crate::workspace::flow::paths::lane_lock_dir(
+                            &self.lock_root,
+                            worktree_root,
+                        ),
                     ))
                 } else {
                     None
@@ -145,7 +148,7 @@ impl Workspace {
                 let result = executor
                     .spawn(async move {
                         repo.remove_lane(&wt_clone, false).inspect(
-                            |()| crate::workspace::flow_paths::forget_lane_lock(lock_dir),
+                            |()| crate::workspace::flow::paths::forget_lane_lock(lock_dir),
                         )
                     })
                     .await;

@@ -99,7 +99,7 @@ fn scrolling_flow_actions_clear_the_scrollbar_hit_strip(cx: &mut gpui::TestAppCo
 fn row(doing: &str) -> FlowRunRow {
     FlowRunRow {
         run_dir: std::path::PathBuf::from("run"),
-        source: crate::workspace::flow_request::FlowSource::File("flow.yaml".into()),
+        source: crate::workspace::flow::request::FlowSource::File("flow.yaml".into()),
         lane: LaneRef {
             project: 1,
             lane: 0,
@@ -110,8 +110,8 @@ fn row(doing: &str) -> FlowRunRow {
     }
 }
 
-fn question(ask_id: u64) -> crate::workspace::flow_rows::AskRowData {
-    crate::workspace::flow_rows::AskRowData {
+fn question(ask_id: u64) -> crate::workspace::flow::rows::AskRowData {
+    crate::workspace::flow::rows::AskRowData {
         ask_id,
         asked: "implement is waiting".into(),
         tool: "Bash".into(),

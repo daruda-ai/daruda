@@ -97,13 +97,13 @@ impl Workspace {
                 let status = daruda_flow::marker::run_status(
                     &read_dir,
                     lock.as_deref(),
-                    &crate::workspace::flow_request::process_is_alive,
+                    &crate::workspace::flow::request::process_is_alive,
                 );
                 let rail = (scope == Scope::History).then(|| {
                     read_dir
                         .parent()
                         .map(|parent| {
-                            crate::workspace::flow_history::FlowHistory::read(
+                            crate::workspace::flow::history::FlowHistory::read(
                                 parent,
                                 lock.as_deref(),
                             )
@@ -148,7 +148,7 @@ impl Workspace {
 }
 
 fn history_entry(
-    entry: &crate::workspace::flow_history::FlowRunEntry,
+    entry: &crate::workspace::flow::history::FlowRunEntry,
     cached: Option<&HistoryEntry>,
 ) -> HistoryEntry {
     use daruda_flow::marker::RunStatus;
@@ -201,7 +201,7 @@ mod tests {
         use daruda_flow::marker::RunStatus;
         let root = tempfile::tempdir().unwrap();
         let dir = seed(root.path(), ExecutionShot::Completed);
-        let entry = crate::workspace::flow_history::FlowRunEntry {
+        let entry = crate::workspace::flow::history::FlowRunEntry {
             dir,
             started: "".into(),
             report: None,
@@ -212,7 +212,7 @@ mod tests {
         stalled.entry.status = RunStatus::Stalled;
         stalled.elapsed = Some(std::time::Duration::from_secs(999));
         for status in [RunStatus::Stalled, RunStatus::Running, RunStatus::Done] {
-            let current = crate::workspace::flow_history::FlowRunEntry {
+            let current = crate::workspace::flow::history::FlowRunEntry {
                 status,
                 ..entry.clone()
             };

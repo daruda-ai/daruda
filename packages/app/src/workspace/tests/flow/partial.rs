@@ -1,7 +1,7 @@
 //! Running part of a flow: how far, and what not to pay for twice.
 //!
 //! `pages/flows/graph/pins.rs` decides when a pin stops holding and
-//! `workspace/flow_pins.rs` decides where a reused output comes from, both
+//! `workspace/flow/pins.rs` decides where a reused output comes from, both
 //! without a window. These check that the two reach the screen — a badge that
 //! says which cards are pinned, and a glyph that is only live when there is one
 //! node to stop at.
@@ -163,7 +163,7 @@ nodes:
 /// there. Written as the lines the engine writes, because reading those back is
 /// how a pin finds its source.
 fn finished_run_in(lane: &std::path::Path, spec: &str) -> std::path::PathBuf {
-    let dir = crate::workspace::flow_paths::runs_dir(lane).join("0000000000000009-00000001-0001");
+    let dir = crate::workspace::flow::paths::runs_dir(lane).join("0000000000000009-00000001-0001");
     std::fs::create_dir_all(&dir).expect("mkdir");
     // The spec is what says which flow the run was, and a pin resolves only
     // against a run whose node matches. The engine writes the *resolved* form;
@@ -208,7 +208,7 @@ async fn a_pinned_node_reaches_the_run_as_a_file_to_copy(cx: &mut TestAppContext
     );
     // The selection carries the id; which run holds the file is only knowable
     // once the profile is settled, so the request is where that shows up.
-    let expected = crate::workspace::flow_request::FlowSelection {
+    let expected = crate::workspace::flow::request::FlowSelection {
         until: None,
         pinned: vec!["design".into()],
         inputs: None,
@@ -234,7 +234,7 @@ async fn a_pinned_node_reaches_the_run_as_a_file_to_copy(cx: &mut TestAppContext
                 ws.active,
                 &flow_path,
                 None,
-                &crate::workspace::flow_request::FlowSelection {
+                &crate::workspace::flow::request::FlowSelection {
                     until: Some("design".into()),
                     ..expected
                 },
@@ -288,7 +288,7 @@ async fn a_pin_with_no_finished_output_is_reported_and_not_sent(cx: &mut TestApp
                 ws.active,
                 &flow_path,
                 None,
-                &crate::workspace::flow_request::FlowSelection {
+                &crate::workspace::flow::request::FlowSelection {
                     until: None,
                     pinned: vec!["build".into()],
                     inputs: None,
@@ -353,7 +353,7 @@ async fn running_as_far_as_a_node_needs_exactly_one_selected(cx: &mut TestAppCon
             lane: ws.read_with(&vcx, |ws, _| ws.active),
             purpose: crate::workspace::command::flow_picker::FlowPurpose::Run,
             path: flow_path.clone(),
-            selection: crate::workspace::flow_request::FlowSelection {
+            selection: crate::workspace::flow::request::FlowSelection {
                 until: Some("design".into()),
                 pinned: Vec::new(),
                 inputs: None,
@@ -465,7 +465,7 @@ async fn a_previous_runs_colours_do_not_erase_why_a_pin_went(cx: &mut TestAppCon
         ws.seed_flow_run_of_for_test(
             here,
             lane.path().join("run"),
-            crate::workspace::flow_request::FlowSource::File(flow_path.clone()),
+            crate::workspace::flow::request::FlowSource::File(flow_path.clone()),
             cx,
         )
     });

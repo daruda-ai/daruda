@@ -7,9 +7,9 @@ use crate::ui::{
     button_with_icon, icons, list_page, menu_builder, tab, tab_bar, theme,
 };
 use crate::workspace::{
-    flow_browser::FlowPageSnapshot,
-    flow_browser::{FlowScope, FlowTab, RunFilter},
-    flow_paths::FlowOrigin,
+    flow::browser::FlowPageSnapshot,
+    flow::browser::{FlowScope, FlowTab, RunFilter},
+    flow::paths::FlowOrigin,
 };
 use gpui::{AnyElement, App, IntoElement, div, prelude::*, px};
 

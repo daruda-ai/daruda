@@ -1,6 +1,6 @@
 //! Window-local flow browsing state and its display snapshot.
 
-pub(super) mod listing;
+pub(in crate::workspace) mod listing;
 mod ops;
 #[cfg(feature = "screenshot")]
 pub(in crate::workspace) mod screenshot;
@@ -65,9 +65,9 @@ pub(in crate::workspace) struct FlowPageSnapshot {
 pub(in crate::workspace) struct FlowLaneSnapshot {
     pub lane: daruda_store::project::LaneRef,
     pub label: String,
-    pub flows: Vec<crate::workspace::flow_rows::FlowRunRow>,
-    pub history: Option<crate::workspace::flow_history::FlowHistory>,
-    pub files: Vec<crate::workspace::flow_paths::FoundFlow>,
+    pub flows: Vec<crate::workspace::flow::rows::FlowRunRow>,
+    pub history: Option<crate::workspace::flow::history::FlowHistory>,
+    pub files: Vec<crate::workspace::flow::paths::FoundFlow>,
     pub modified: Vec<(std::path::PathBuf, std::time::SystemTime)>,
 }
 

@@ -17,7 +17,7 @@ use gpui::{Context, Task, Window};
 
 use crate::hooks::flow_watcher::{self, FlowsEvent};
 use crate::workspace::lifetimes::Watch;
-use crate::workspace::{Workspace, flow_paths};
+use crate::workspace::{Workspace, flow};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
@@ -114,7 +114,7 @@ impl Workspace {
         if dirs.is_empty() {
             return;
         }
-        let (events, handle) = flow_watcher::spawn(dirs, flow_paths::FLOW_EXTENSIONS.to_vec());
+        let (events, handle) = flow_watcher::spawn(dirs, flow::paths::FLOW_EXTENSIONS.to_vec());
         self.pumps.flow = Some(Watch::new(handle, spawn(events, cx)));
     }
 }

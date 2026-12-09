@@ -1,14 +1,14 @@
 //! Display-only projections of a live run: the row handed to every
 //! surface that draws one.
 //!
-//! Kept out of [`super::flow_ops`] because a row changes when a surface
+//! Kept out of [`super::ops`] because a row changes when a surface
 //! does — a column, an order, a word — while starting and stopping a run
 //! changes for reasons of its own.
 
 use gpui::App;
 
-use super::Workspace;
 use crate::runs::{ParkedAsk, RunsHost};
+use crate::workspace::Workspace;
 
 /// One running flow, flattened for the render pass.
 ///
@@ -23,11 +23,11 @@ use crate::runs::{ParkedAsk, RunsHost};
 pub(in crate::workspace) struct FlowRunRow {
     pub lane: daruda_store::project::LaneRef,
     pub run_dir: std::path::PathBuf,
-    pub source: super::flow_request::FlowSource,
-    /// [`super::lane_ops::lane_label`] — a run in another lane is the case
+    pub source: super::request::FlowSource,
+    /// [`crate::workspace::lane_ops::lane_label`] — a run in another lane is the case
     /// the chip exists for, so the row has to say which lane it is.
     pub lane_label: gpui::SharedString,
-    /// What that run is doing, already worded (see [`super::flow_runs::describe`]).
+    /// What that run is doing, already worded (see [`super::runs::describe`]).
     pub doing: gpui::SharedString,
     /// Every question the run is waiting on, oldest first, projected for
     /// display. Each node asks on its own, so each is answered on its own.
@@ -52,7 +52,7 @@ impl AskRowData {
     pub(in crate::workspace) fn of(question: &ParkedAsk) -> Self {
         Self {
             ask_id: question.ask_id(),
-            asked: super::flow_runs::describe_question(question).into(),
+            asked: super::runs::describe_question(question).into(),
             tool: question.tool().to_string().into(),
             detail: question.detail().map(|detail| detail.to_string().into()),
             options: question.options().to_vec(),
@@ -104,7 +104,7 @@ impl Workspace {
                     run_dir: view.run_dir().to_path_buf(),
                     source: view.source().clone(),
                     lane_label: self.lane_label_for(lane).into(),
-                    doing: super::flow_runs::describe(view).into(),
+                    doing: super::runs::describe(view).into(),
                     asking: view
                         .questions()
                         .filter(|ask| !ask.is_closed())

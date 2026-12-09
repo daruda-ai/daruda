@@ -584,7 +584,7 @@ async fn workspace_flow_and_two_tasks_return_one_pointer_group(cx: &mut TestAppC
         };
         task_chats.push(chat);
     }
-    let flows = crate::workspace::flow_paths::flows_dir(fixture.root());
+    let flows = crate::workspace::flow::paths::flows_dir(fixture.root());
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(
         flows.join("notice.yaml"),

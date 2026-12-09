@@ -15,8 +15,8 @@ use super::TaskEditorId;
 use super::state::{RunInChoice, TaskEditContent};
 use crate::ui::select::{SelectOption, SelectState, state_with_options};
 use crate::workspace::Workspace;
-use crate::workspace::flow_declared::declared_flow;
-use crate::workspace::flow_paths::{FoundFlow, flow_label, names_flow};
+use crate::workspace::flow::declared::declared_flow;
+use crate::workspace::flow::paths::{FoundFlow, flow_label, names_flow};
 
 /// What drives the task, as the "Run on" radios pick it: one agent in a
 /// chat, or a flow.

@@ -184,7 +184,7 @@ impl RemoveWorktreeModal {
                     .spawn(async move {
                         let result = operation::run(repo.as_ref(), &path, action);
                         if matches!(&result, Ok(operation::Outcome::Removed { .. })) {
-                            crate::workspace::flow_paths::forget_lane_lock(lock_dir);
+                            crate::workspace::flow::paths::forget_lane_lock(lock_dir);
                         }
                         result
                     })

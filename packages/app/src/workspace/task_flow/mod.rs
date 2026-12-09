@@ -12,8 +12,8 @@ use daruda_store::project::ProjectUuid;
 use daruda_store::tasks::{TaskFlow, TaskRunIn};
 
 use crate::workspace::Workspace;
-use crate::workspace::flow_declared::{ProfileRefusal, declared_flow, profile_refusal};
-use crate::workspace::flow_paths::{FlowSources, flow_label};
+use crate::workspace::flow::declared::{ProfileRefusal, declared_flow, profile_refusal};
+use crate::workspace::flow::paths::{FlowSources, flow_label};
 
 mod approval;
 
@@ -157,7 +157,7 @@ impl Workspace {
         project: Option<ProjectUuid>,
         run_in: &TaskRunIn,
         base: Option<&Path>,
-    ) -> Vec<super::flow_paths::FoundFlow> {
+    ) -> Vec<super::flow::paths::FoundFlow> {
         let Some(project) = project else {
             return Vec::new();
         };
@@ -192,8 +192,8 @@ impl Workspace {
             lane,
             project: self
                 .project_for(project_id)
-                .map(|p| super::flow_paths::project_flows_dir(&self.data_dir, &p.root)),
-            global: super::flow_paths::global_flows_dir(&self.data_dir),
+                .map(|p| super::flow::paths::project_flows_dir(&self.data_dir, &p.root)),
+            global: super::flow::paths::global_flows_dir(&self.data_dir),
         })
     }
 }

@@ -7,9 +7,9 @@ use gpui::{AppContext, Context, Window};
 
 use super::{
     ConfigMirrors, Workspace, account_login_ops, accounts_global, agent_usage,
-    agent_vocabulary_global, claude_session_ops, command, config_ops, flow_context, flow_paths,
-    layout, left_dock, lifetimes, main_area, orchestrator_ops, pages, right_dock, sync,
-    toast_layer, unseen_outcomes, window_runtime,
+    agent_vocabulary_global, claude_session_ops, command, config_ops, flow, layout, left_dock,
+    lifetimes, main_area, orchestrator_ops, pages, right_dock, sync, toast_layer, unseen_outcomes,
+    window_runtime,
 };
 
 impl Workspace {
@@ -195,7 +195,7 @@ impl Workspace {
             window_open_policy: daruda_store::project::WindowOpenPolicy::default(),
             settings: None,
             overlays: command::overlays::CommandOverlays::default(),
-            flows: flow_context::FlowContext::new(window, cx),
+            flows: flow::context::FlowContext::new(window, cx),
             lane_scoped: HashMap::new(),
             file_tree: left_dock::file_tree_context::FileTreeContext {
                 files_watcher_poll: None,
@@ -239,7 +239,7 @@ impl Workspace {
             // directory otherwise, so a suite takes no lock the developer's
             // app could see and leaves nothing in their config directory.
             lock_root: if for_test {
-                data_dir.join(flow_paths::LOCKS_DIR)
+                data_dir.join(flow::paths::LOCKS_DIR)
             } else {
                 daruda_store::persistence::flow_lock_root()
             },

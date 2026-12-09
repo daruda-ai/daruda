@@ -17,7 +17,7 @@ use crate::surface::strings as s;
 use crate::ui::select::{self, SelectOption, SelectState};
 use crate::ui::{InputState, TextareaState, WindowExt as _};
 use crate::workspace::Workspace;
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::request::FlowSelection;
 use daruda_store::project::LaneRef;
 
 /// A start that has every answer but its input values.
@@ -63,7 +63,7 @@ impl FlowInputsModal {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<FlowInputsModal> {
-        let title = s::flow::inputs_title(crate::workspace::flow_paths::flow_label(&pending.path));
+        let title = s::flow::inputs_title(crate::workspace::flow::paths::flow_label(&pending.path));
         crate::workspace::dialog_helpers::open_form_modal::<FlowInputsModal, _>(
             title,
             None,

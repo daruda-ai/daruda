@@ -87,7 +87,7 @@ pub(crate) enum ScreenshotScenario {
     StatusBar(super::status_bar::screenshot::StatusBarShot),
     QuickEntry(super::right_dock::quick_entry_shot::QuickEntryShot),
     LibraryLayout(super::right_dock::library_shot::LibraryShot),
-    FlowBrowser(super::flow_browser::screenshot::FlowBrowserShot),
+    FlowBrowser(super::flow::browser::screenshot::FlowBrowserShot),
     Tasks,
     TasksAll,
     TasksNoResults,
@@ -528,9 +528,9 @@ pub(crate) fn drive(
             let decls = daruda_flow::parse::parse_flow_file(FLOW_INPUTS_SAMPLE)
                 .map(|file| file.inputs)
                 .unwrap_or_default();
-            let _form = crate::workspace::flow_inputs_modal::FlowInputsModal::open(
+            let _form = crate::workspace::flow::inputs_modal::FlowInputsModal::open(
                 workspace.downgrade(),
-                crate::workspace::flow_inputs_modal::PendingFlowRun {
+                crate::workspace::flow::inputs_modal::PendingFlowRun {
                     lane,
                     path: std::path::PathBuf::from("pr-review.yaml"),
                     profile: None,
@@ -558,10 +558,10 @@ pub(crate) fn drive(
             // which flow is about to go; the dialog itself is an overlay
             // above it either way.
             workspace.update(cx, |ws, cx| ws.reveal_flows_panel(cx));
-            crate::workspace::flow_file_ops::ask_before_deleting(
+            crate::workspace::flow::file_ops::ask_before_deleting(
                 std::path::PathBuf::from(FLOW_DELETE_SAMPLE_NAME),
                 FLOW_DELETE_SAMPLE_NAME,
-                crate::workspace::flow_paths::FlowOrigin::Repo,
+                crate::workspace::flow::paths::FlowOrigin::Repo,
                 workspace.downgrade(),
                 window,
                 cx,
@@ -570,12 +570,12 @@ pub(crate) fn drive(
         ScreenshotScenario::FlowMoveConfirm => {
             workspace.update(cx, |ws, cx| ws.reveal_flows_panel(cx));
             let lane = workspace.read(cx).active_ref();
-            let plan = crate::workspace::flow_move_ops::FlowMovePlan {
+            let plan = crate::workspace::flow::move_ops::FlowMovePlan {
                 to: std::path::PathBuf::from(FLOW_DELETE_SAMPLE_NAME),
-                origin: crate::workspace::flow_paths::FlowOrigin::Global,
-                shadows: vec![crate::workspace::flow_paths::FlowOrigin::Project],
+                origin: crate::workspace::flow::paths::FlowOrigin::Global,
+                shadows: vec![crate::workspace::flow::paths::FlowOrigin::Project],
             };
-            crate::workspace::flow_move_ops::open_move_dialog(
+            crate::workspace::flow::move_ops::open_move_dialog(
                 lane,
                 std::path::PathBuf::from(FLOW_DELETE_SAMPLE_NAME),
                 &plan,

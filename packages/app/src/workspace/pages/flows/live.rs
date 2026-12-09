@@ -2,8 +2,8 @@
 
 use crate::surface::strings;
 use crate::ui::theme;
-use crate::workspace::flow_browser::FlowPageSnapshot;
-use crate::workspace::flow_rows::FlowRunRow;
+use crate::workspace::flow::browser::FlowPageSnapshot;
+use crate::workspace::flow::rows::FlowRunRow;
 use gpui::{IntoElement, SharedString, div, prelude::*, px};
 
 /// One open question with its own answers. A run can hold several — nodes
@@ -11,7 +11,7 @@ use gpui::{IntoElement, SharedString, div, prelude::*, px};
 pub(super) fn ask_block(
     lane: daruda_store::project::LaneRef,
     run_dir: &std::path::Path,
-    ask: &crate::workspace::flow_rows::AskRowData,
+    ask: &crate::workspace::flow::rows::AskRowData,
     snap: &FlowPageSnapshot,
     cx: &gpui::App,
 ) -> impl IntoElement {

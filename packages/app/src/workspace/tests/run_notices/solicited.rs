@@ -52,7 +52,7 @@ async fn a_flow_captures_solicitation_before_reentering_its_workspace(cx: &mut T
     view.update(cx, |view, _| {
         view.start_phone_turn_for_test(std::time::Instant::now())
     });
-    let flows = crate::workspace::flow_paths::flows_dir(fixture.root());
+    let flows = crate::workspace::flow::paths::flows_dir(fixture.root());
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(
         flows.join("solicited.yaml"),

@@ -5,7 +5,7 @@ use crate::surface::strings as s;
 use crate::window_registry::WindowRegistry;
 use gpui::App;
 
-pub(super) fn deliver(change: &FlowChange, cx: &mut App) {
+pub(in crate::workspace) fn deliver(change: &FlowChange, cx: &mut App) {
     match &change.what {
         FlowChanged::Asked {
             run_dir,
@@ -21,8 +21,8 @@ pub(super) fn deliver(change: &FlowChange, cx: &mut App) {
                 return;
             };
             let summary = match ask.detail() {
-                Some(detail) => format!("{}\n{detail}", super::flow_runs::describe_question(ask)),
-                None => super::flow_runs::describe_question(ask),
+                Some(detail) => format!("{}\n{detail}", super::runs::describe_question(ask)),
+                None => super::runs::describe_question(ask),
             };
             let prompt = FlowAskPrompt {
                 worktree: change.worktree.as_path().to_path_buf(),
@@ -95,7 +95,7 @@ fn notify_waiting(change: &FlowChange, cx: &mut App) {
                 question_in_view(ws.shows_flows_of(lane), lane == ws.active, raises_modal)
             });
     });
-    if !super::main_area::agent_chat_host::agent_chat_ops::should_notify_agent_event(
+    if !crate::workspace::main_area::agent_chat_host::agent_chat_ops::should_notify_agent_event(
         true,
         skip_in_view,
         crate::platform::attention::is_app_active(),

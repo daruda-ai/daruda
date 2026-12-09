@@ -20,7 +20,7 @@ fn modes_of(nodes: &str) -> Vec<Option<String>> {
 #[test]
 fn an_included_flows_modes_are_on_the_card_and_in_what_it_saw() {
     let root = tempfile::tempdir().unwrap();
-    let sources = crate::workspace::flow_paths::FlowSources {
+    let sources = crate::workspace::flow::paths::FlowSources {
         lane: root.path().join("lane"),
         project: None,
         global: root.path().join("global"),

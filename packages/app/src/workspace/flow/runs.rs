@@ -9,9 +9,9 @@ use daruda_flow::lock::CanonicalTree;
 use daruda_store::project::LaneRef;
 use gpui::App;
 
-use super::Workspace;
 use crate::runs::{FlowRun, Lull, NodeRunState, ParkedAsk, RunView, RunsHost};
 use crate::surface::strings as s;
+use crate::workspace::Workspace;
 
 impl Workspace {
     /// This window's lane at `worktree`, if it holds one — under whatever

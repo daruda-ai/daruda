@@ -13,7 +13,7 @@ use crate::workspace::Workspace;
 #[cfg(feature = "screenshot")]
 use crate::workspace::command::flow_picker::FlowPurpose;
 #[cfg(feature = "screenshot")]
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::request::FlowSelection;
 
 impl Workspace {
     /// Show the active lane's Flows page without changing the utility dock.
@@ -21,7 +21,7 @@ impl Workspace {
     /// use `open_page` to transfer keyboard focus as well.
     #[cfg(feature = "screenshot")]
     pub(in crate::workspace) fn reveal_flows_panel(&mut self, cx: &mut Context<Self>) {
-        self.set_flow_tab(crate::workspace::flow_browser::FlowTab::Runs, cx);
+        self.set_flow_tab(crate::workspace::flow::browser::FlowTab::Runs, cx);
         self.show_page(crate::workspace::pages::Page::Flows, cx);
     }
 
@@ -35,8 +35,8 @@ impl Workspace {
         // shows nothing at all.
         self.reveal_flows_panel(cx);
         let dir =
-            crate::workspace::flow_paths::runs_dir(&self.active_lane_root().unwrap_or_default());
-        let shot = crate::workspace::flow_history::FlowHistory::for_shot(dir);
+            crate::workspace::flow::paths::runs_dir(&self.active_lane_root().unwrap_or_default());
+        let shot = crate::workspace::flow::history::FlowHistory::for_shot(dir);
         let lane = self.active;
         self.lane_scoped_mut(lane).flows.history.put(lane, shot);
         cx.notify();
@@ -53,7 +53,7 @@ impl Workspace {
             return;
         };
         let Some((path, profiles)) = sources.list_flows().into_iter().find_map(|found| {
-            let names = crate::workspace::flow_declared::declared_profiles(&found.path);
+            let names = crate::workspace::flow::declared::declared_profiles(&found.path);
             (!names.is_empty()).then_some((found.path, names))
         }) else {
             return;
@@ -120,7 +120,7 @@ impl Workspace {
         run_dir: PathBuf,
         cx: &mut Context<Self>,
     ) {
-        let source = crate::workspace::flow_request::FlowSource::Resumed {
+        let source = crate::workspace::flow::request::FlowSource::Resumed {
             run_dir: run_dir.clone(),
         };
         self.seed_flow_run_of_for_test(lane, run_dir, source, cx);
@@ -134,7 +134,7 @@ impl Workspace {
         &mut self,
         lane: daruda_store::project::LaneRef,
         run_dir: PathBuf,
-        source: crate::workspace::flow_request::FlowSource,
+        source: crate::workspace::flow::request::FlowSource,
         cx: &mut Context<Self>,
     ) {
         let Some(worktree) = self.lane_for(lane).map(|lane| lane.path.clone()) else {
@@ -149,14 +149,14 @@ impl Workspace {
 /// is only coloured when the run and the file still agree about which nodes
 /// exist.
 #[cfg(any(test, feature = "screenshot"))]
-fn seeded_view(run_dir: PathBuf, source: crate::workspace::flow_request::FlowSource) -> RunView {
+fn seeded_view(run_dir: PathBuf, source: crate::workspace::flow::request::FlowSource) -> RunView {
     let nodes_at_start = match &source {
-        crate::workspace::flow_request::FlowSource::File(path) => std::fs::read_to_string(path)
+        crate::workspace::flow::request::FlowSource::File(path) => std::fs::read_to_string(path)
             .ok()
             .and_then(|text| daruda_flow::parse::parse_flow_file(&text).ok())
             .map(|file| file.nodes.iter().map(|n| n.id.clone()).collect())
             .unwrap_or_default(),
-        crate::workspace::flow_request::FlowSource::Resumed { .. } => Vec::new(),
+        crate::workspace::flow::request::FlowSource::Resumed { .. } => Vec::new(),
     };
     RunView::new(run_dir, source, nodes_at_start)
 }

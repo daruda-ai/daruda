@@ -8,7 +8,7 @@ use gpui::{App, Context, Window};
 use super::{FlowBrowserSnapshot, FlowGrouping, FlowScope, FlowTab, FlowTarget, RunFilter};
 use crate::surface::strings as s;
 use crate::workspace::{
-    Workspace, flow_paths::FlowOrigin, layout::diff_policy::Handle, pages::Page,
+    Workspace, flow::paths::FlowOrigin, layout::diff_policy::Handle, pages::Page,
 };
 
 impl Workspace {
@@ -73,7 +73,7 @@ impl Workspace {
     pub(in crate::workspace) fn flow_list_for_panel(
         &mut self,
         cx: &Context<Self>,
-    ) -> Vec<crate::workspace::flow_paths::FoundFlow> {
+    ) -> Vec<crate::workspace::flow::paths::FoundFlow> {
         self.browsed_flow_group(cx)
             .map(|group| group.files)
             .unwrap_or_default()
@@ -83,7 +83,7 @@ impl Workspace {
     pub(in crate::workspace) fn flow_history_for_panel(
         &mut self,
         cx: &Context<Self>,
-    ) -> Option<crate::workspace::flow_history::FlowHistory> {
+    ) -> Option<crate::workspace::flow::history::FlowHistory> {
         self.browsed_flow_group(cx)?.history
     }
 
@@ -318,7 +318,7 @@ impl Workspace {
                 lane,
                 &path,
                 crate::workspace::command::flow_picker::FlowPurpose::Run,
-                crate::workspace::flow_request::FlowSelection::default(),
+                crate::workspace::flow::request::FlowSelection::default(),
                 window,
                 cx,
             );

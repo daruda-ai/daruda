@@ -1,5 +1,5 @@
 use super::*;
-use crate::workspace::flow_paths::FlowOrigin;
+use crate::workspace::flow::paths::FlowOrigin;
 
 fn write(dir: &std::path::Path, name: &str, text: &str) {
     std::fs::create_dir_all(dir).unwrap();
@@ -16,7 +16,7 @@ fn an_include_is_found_where_the_picker_would_find_it() {
         project: Some(root.path().join("project")),
         global: root.path().join("global"),
     };
-    let repo = crate::workspace::flow_paths::flows_dir(&sources.lane);
+    let repo = crate::workspace::flow::paths::flows_dir(&sources.lane);
     write(&sources.global, "review.yaml", "global");
     write(sources.project.as_ref().unwrap(), "review.yaml", "project");
     write(
@@ -49,7 +49,7 @@ fn an_include_is_found_where_the_picker_would_find_it() {
     let listed = sources
         .list_flows()
         .into_iter()
-        .find(|found| crate::workspace::flow_paths::names_flow(&found.path, "audit"))
+        .find(|found| crate::workspace::flow::paths::names_flow(&found.path, "audit"))
         .map(|found| found.path);
     assert_eq!(sources.locate("audit").map(|(path, _)| path), listed);
 

@@ -36,7 +36,7 @@ fn workspace_with_a_flow(
     gpui::WindowHandle<gpui_component::Root>,
 ) {
     let lane = tempfile::tempdir().expect("tempdir");
-    let flows = crate::workspace::flow_paths::flows_dir(lane.path());
+    let flows = crate::workspace::flow::paths::flows_dir(lane.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     let flow_path = flows.join("ship.yaml");
     std::fs::write(&flow_path, flow).expect("write flow");
@@ -61,7 +61,7 @@ fn workspace_with_a_flow_and_agents(
     gpui::WindowHandle<gpui_component::Root>,
 ) {
     let lane = tempfile::tempdir().expect("tempdir");
-    let flows = crate::workspace::flow_paths::flows_dir(lane.path());
+    let flows = crate::workspace::flow::paths::flows_dir(lane.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     let flow_path = flows.join("ship.yaml");
     std::fs::write(&flow_path, flow).expect("write flow");
@@ -102,10 +102,10 @@ async fn a_flow_on_a_lane_with_an_unusable_host_is_refused_not_run_locally(
             ws.active,
             &flow_path,
             None,
-            &crate::workspace::flow_request::FlowSelection::default(),
+            &crate::workspace::flow::request::FlowSelection::default(),
             cx,
         ) {
-            Err(crate::workspace::flow_request::FlowSubmitError::UnusableSessionHost {
+            Err(crate::workspace::flow::request::FlowSubmitError::UnusableSessionHost {
                 agent,
                 reason,
             }) => {
@@ -149,10 +149,10 @@ async fn a_flow_naming_an_unlaunchable_agent_is_refused_with_the_reason(cx: &mut
             ws.active,
             &flow_path,
             None,
-            &crate::workspace::flow_request::FlowSelection::default(),
+            &crate::workspace::flow::request::FlowSelection::default(),
             cx,
         ) {
-            Err(crate::workspace::flow_request::FlowSubmitError::AgentLaunchRefused {
+            Err(crate::workspace::flow::request::FlowSubmitError::AgentLaunchRefused {
                 agent,
                 reason,
             }) => {
@@ -268,7 +268,7 @@ fn picker_rows(ws: &crate::workspace::Workspace) -> Vec<String> {
 /// tree, the only place anything reads — so a test reaching `Resumable`
 /// through this helper reaches it the way a real crash would.
 fn killed_run_in(lane: &std::path::Path, lock_root: &std::path::Path) -> std::path::PathBuf {
-    let runs = crate::workspace::flow_paths::runs_dir(lane);
+    let runs = crate::workspace::flow::paths::runs_dir(lane);
     let run_dir = runs.join("0000000000000001-00000001-0001");
     std::fs::create_dir_all(&run_dir).expect("mkdir");
     std::fs::write(
@@ -284,7 +284,7 @@ fn killed_run_in(lane: &std::path::Path, lock_root: &std::path::Path) -> std::pa
     // pid 0 is never a live process, which is what makes this a crash
     // rather than a run still going.
     let lock_dir =
-        crate::workspace::flow_paths::lane_lock_dir(lock_root, lane).expect("the lane resolves");
+        crate::workspace::flow::paths::lane_lock_dir(lock_root, lane).expect("the lane resolves");
     std::fs::create_dir_all(&lock_dir).expect("mkdir");
     std::fs::write(
         lock_dir.join(".lock"),
@@ -371,7 +371,7 @@ fn row_of(
     ws: &gpui::Entity<Workspace>,
     cx: &mut gpui::VisualTestContext,
     lane: daruda_store::project::LaneRef,
-) -> Option<crate::workspace::flow_rows::FlowRunRow> {
+) -> Option<crate::workspace::flow::rows::FlowRunRow> {
     ws.read_with(cx, |ws, cx| {
         ws.flow_status_rows(cx)
             .into_iter()
@@ -474,7 +474,7 @@ fn add_lane_with_a_flow(
     flow: &str,
 ) -> (tempfile::TempDir, daruda_store::project::LaneRef) {
     let dir = tempfile::tempdir().expect("tempdir");
-    let flows = flow_paths::flows_dir(dir.path());
+    let flows = crate::workspace::flow::paths::flows_dir(dir.path());
     std::fs::create_dir_all(&flows).expect("create flows dir");
     std::fs::write(flows.join(file), flow).expect("write flow");
     let target = ws.update(cx, |ws, _cx| {

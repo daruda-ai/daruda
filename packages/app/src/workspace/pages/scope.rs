@@ -176,7 +176,7 @@ impl Workspace {
         self.pages.flows.history_request = None;
         self.cancel_flow_start_navigation();
         if project_changed {
-            self.flows.browser.state.scope = crate::workspace::flow_browser::FlowScope::All;
+            self.flows.browser.state.scope = crate::workspace::flow::browser::FlowScope::All;
         }
         if self.active_page() == Some(Page::Flows) {
             self.respawn_flow_watcher(cx);

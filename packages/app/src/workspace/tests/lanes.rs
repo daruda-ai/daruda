@@ -1322,7 +1322,7 @@ async fn a_flow_another_process_runs_here_blocks_removing_the_lane(cx: &mut Test
 
     // pid 1 is alive on every unix and is emphatically not this process.
     let lock_dir = ws.read_with(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, &checkout)
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, &checkout)
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");

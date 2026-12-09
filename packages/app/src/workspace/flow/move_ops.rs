@@ -7,9 +7,9 @@ use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::project::LaneRef;
 use gpui::{App, Context, WeakEntity, Window};
 
-use super::Workspace;
-use super::flow_paths::{FlowOrigin, flow_label, flows_dir, origin_label};
+use super::paths::{FlowOrigin, flow_label, flows_dir, origin_label};
 use crate::surface::strings as s;
+use crate::workspace::Workspace;
 
 /// Where a move would put a flow, and what the moved copy would hide.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,7 +77,7 @@ impl Workspace {
         {
             return self.report_flow_move_error(dir, &e, cx);
         }
-        if let Err(e) = super::flow_file_ops::write_new_file(&plan.to, &text) {
+        if let Err(e) = super::file_ops::write_new_file(&plan.to, &text) {
             if e.kind() == std::io::ErrorKind::AlreadyExists {
                 self.report_error(
                     ErrorReport::new(s::flow::move_failed_title())
@@ -120,7 +120,7 @@ impl Workspace {
     /// the repository's.
     pub(in crate::workspace) fn on_move_flow_to_repository(
         &mut self,
-        _: &super::MoveFlowToRepository,
+        _: &crate::workspace::MoveFlowToRepository,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

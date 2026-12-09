@@ -1584,7 +1584,7 @@ fn workspace_with_a_review_flow(
     gpui::Entity<crate::workspace::Workspace>,
 ) {
     let (root, window, ws) = build_workspace_with_project(cx);
-    let flows = crate::workspace::flow_paths::flows_dir(root.path());
+    let flows = crate::workspace::flow::paths::flows_dir(root.path());
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(
         flows.join("review.yaml"),
@@ -1684,7 +1684,7 @@ fn task_editor_offers_the_flows_of_where_the_task_runs(cx: &mut TestAppContext) 
     use super::flow_choice::RunAs;
     let (_root, window, ws) = workspace_with_a_review_flow(cx, "  pr: { required: true }\n");
     let other = tempfile::tempdir().unwrap();
-    let flows = crate::workspace::flow_paths::flows_dir(other.path());
+    let flows = crate::workspace::flow::paths::flows_dir(other.path());
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(
         flows.join("branch-only.yaml"),

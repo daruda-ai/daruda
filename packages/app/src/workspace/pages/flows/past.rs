@@ -8,7 +8,7 @@ use gpui::{IntoElement, SharedString, div, prelude::*, px};
 
 use crate::surface::strings;
 use crate::ui::theme;
-use crate::workspace::flow_browser::FlowPageSnapshot;
+use crate::workspace::flow::browser::FlowPageSnapshot;
 
 /// Says the list is capped so a run leaving it reads as retention rather
 /// than as something lost. The number comes from the engine's own default
@@ -46,7 +46,7 @@ pub(super) fn status_color(status: daruda_flow::marker::RunStatus) -> gpui::Hsla
 /// rather than restated, so the button and the refusal cannot disagree
 /// about what may be continued.
 pub(super) fn resume_button(
-    run: &crate::workspace::flow_history::FlowRunEntry,
+    run: &crate::workspace::flow::history::FlowRunEntry,
     snap: &FlowPageSnapshot,
     lane: daruda_store::project::LaneRef,
 ) -> Option<impl IntoElement + use<>> {

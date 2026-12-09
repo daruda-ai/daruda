@@ -29,7 +29,7 @@ pub(in crate::workspace) struct FlowReturn {
     pub id: FlowDetailId,
     pub lane: LaneRef,
     pub view: Entity<FlowGraphView>,
-    pub browser: crate::workspace::flow_browser::FlowBrowserState,
+    pub browser: crate::workspace::flow::browser::FlowBrowserState,
 }
 
 pub(in crate::workspace) struct RunDetail {

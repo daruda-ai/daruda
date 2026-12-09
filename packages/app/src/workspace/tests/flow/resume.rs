@@ -12,7 +12,7 @@ use crate::control::result::{
 use crate::control::spec::{GatedCommand, ResolvedCommand, ResolvedFlowCommand};
 use crate::runs::RunsHost;
 use crate::runs::result::{EndedAs, RunKey, RunState};
-use crate::workspace::flow_paths;
+use crate::workspace::flow;
 use daruda_control_types::runs::RunHandle;
 use daruda_flow::request::StartedBy;
 
@@ -116,7 +116,7 @@ async fn interrupted_run(
         "the first run did not finish"
     );
 
-    let run_dir = flow_paths::runs_dir(lane.path()).join(&run_id);
+    let run_dir = flow::paths::runs_dir(lane.path()).join(&run_id);
     let log = daruda_flow::run_log::log_file(&run_dir);
     let text = std::fs::read_to_string(&log).expect("the run log");
     let cut = text
@@ -157,7 +157,7 @@ fn write_lock(
     cx: &mut TestAppContext,
 ) {
     let lock_dir = ws.read_with(cx, |ws, _| {
-        flow_paths::lane_lock_dir(&ws.lock_root, lane).expect("the lane resolves")
+        flow::paths::lane_lock_dir(&ws.lock_root, lane).expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");
     std::fs::write(
@@ -169,7 +169,7 @@ fn write_lock(
 
 fn status(run: &Interrupted, cx: &mut TestAppContext) -> daruda_flow::marker::RunStatus {
     let lock_dir = run.ws.read_with(cx, |ws, _| {
-        flow_paths::lane_lock_dir(&ws.lock_root, run.lane.path()).expect("the lane resolves")
+        flow::paths::lane_lock_dir(&ws.lock_root, run.lane.path()).expect("the lane resolves")
     });
     daruda_flow::marker::run_status(
         &run.run_dir,
@@ -352,7 +352,7 @@ async fn a_run_that_ended_is_refused_before_the_card(cx: &mut TestAppContext) {
 async fn a_run_that_never_started_a_step_is_refused_before_the_card(cx: &mut TestAppContext) {
     let (lane, ws, _flow, _wh) = workspace_with_a_flow(cx, TWO_STEPS);
     crate::test_support::register_test_orchestrator(cx);
-    let run_dir = flow_paths::runs_dir(lane.path()).join("empty-run");
+    let run_dir = flow::paths::runs_dir(lane.path()).join("empty-run");
     std::fs::create_dir_all(&run_dir).expect("run dir");
     write_lock(&ws, lane.path(), 0, "empty-run", cx);
     let error = refused_before_the_card(
@@ -378,7 +378,7 @@ async fn a_run_that_never_started_a_step_is_refused_before_the_card(cx: &mut Tes
 #[gpui::test]
 async fn a_worktree_that_no_longer_resolves_is_refused_as_a_start_is(cx: &mut TestAppContext) {
     let (lane, ws, _flow, _wh) = workspace_with_a_flow(cx, TWO_STEPS);
-    let run_dir = flow_paths::runs_dir(lane.path()).join("01J");
+    let run_dir = flow::paths::runs_dir(lane.path()).join("01J");
     std::fs::remove_dir_all(lane.path()).expect("delete the lane out from under the workspace");
     let expected = ControlError::FlowNotStarted {
         name: crate::runs::flow_run_name(&run_dir),
@@ -602,7 +602,7 @@ async fn a_run_owned_before_a_restart_is_resumed_through_the_ledger(cx: &mut Tes
             solicited: true,
             location: Some(RunLocation {
                 run_dir: run.run_dir.clone(),
-                lock_dir: flow_paths::lane_lock_dir(&lock_root, run.lane.path()),
+                lock_dir: flow::paths::lane_lock_dir(&lock_root, run.lane.path()),
             }),
             at_ms: None,
         });

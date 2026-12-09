@@ -13,7 +13,7 @@ impl Workspace {
             let path = graph.read(cx).path().to_path_buf();
             self.open_graph_execution_history(lane, &path, window, cx);
         } else {
-            self.set_flow_tab(crate::workspace::flow_browser::FlowTab::Runs, cx);
+            self.set_flow_tab(crate::workspace::flow::browser::FlowTab::Runs, cx);
             self.open_page(crate::workspace::pages::Page::Flows, window, cx);
         }
     }
@@ -48,7 +48,7 @@ impl Workspace {
             return;
         };
         let source = daruda_core::path::strip_root(path, &cwd);
-        let runs = crate::workspace::flow_paths::runs_dir(&cwd);
+        let runs = crate::workspace::flow::paths::runs_dir(&cwd);
         let Some(parent) = self.flow_definition_return() else {
             return;
         };
@@ -63,7 +63,7 @@ impl Workspace {
         crate::workspace::spawn_helpers::spawn_bg_work_and_mutate(
             cx,
             move || {
-                let history = crate::workspace::flow_history::FlowHistory::read(&runs, None);
+                let history = crate::workspace::flow::history::FlowHistory::read(&runs, None);
                 history
                     .runs()
                     .iter()

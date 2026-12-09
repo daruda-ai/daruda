@@ -5,9 +5,9 @@
 //! The engine's `execute` blocks, so a run owns a thread — and the process,
 //! not this window, owns the run ([`crate::runs::RunsHost`]): its thread, its
 //! stop switch and the one pump that drains its stream and questions. What a
-//! window does when the run changes is [`super::flow_events`]'s; a live run's
-//! display shape is [`super::flow_rows`]'s, and a finished one's is
-//! [`super::flow_history`]'s.
+//! window does when the run changes is [`super::events`]'s; a live run's
+//! display shape is [`super::rows`]'s, and a finished one's is
+//! [`super::history`]'s.
 //!
 //! The `--screenshot` and test seeds reach run state directly rather than
 //! by starting a flow: a capture or a test that submitted a real one would
@@ -17,19 +17,19 @@ use std::path::{Path, PathBuf};
 
 use gpui::{Context, Window};
 
-use super::Workspace;
-use super::command::flow_picker::{FlowPick, FlowPicker, FlowPurpose};
-use super::command::picker::PickerKey;
-use super::command::picker_key::picker_keystroke;
-use super::flow_inputs_modal::{FlowInputsModal, PendingFlowRun};
-use super::flow_request::{FlowSelection, FlowSubmitError};
+use super::inputs_modal::{FlowInputsModal, PendingFlowRun};
+use super::request::{FlowSelection, FlowSubmitError};
+use crate::workspace::Workspace;
+use crate::workspace::command::flow_picker::{FlowPick, FlowPicker, FlowPurpose};
+use crate::workspace::command::picker::PickerKey;
+use crate::workspace::command::picker_key::picker_keystroke;
 
 mod reporting;
 mod runtime;
 pub(in crate::workspace) mod seeds;
 
 pub(in crate::workspace) use reporting::flow_refusal_text;
-pub(super) use reporting::issue_report;
+pub(in crate::workspace) use reporting::issue_report;
 
 /// Everything a dispatch has been told, once every question the picker asks
 /// has an answer. One value because the five always travel together, and
@@ -68,7 +68,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn on_run_flow(
         &mut self,
-        _: &super::RunFlow,
+        _: &crate::workspace::RunFlow,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -77,7 +77,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn on_validate_flow(
         &mut self,
-        _: &super::ValidateFlow,
+        _: &crate::workspace::ValidateFlow,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -138,7 +138,7 @@ impl Workspace {
             // Offering "stop it" for a run we cannot reach would be a
             // button that does nothing.
             Some(LaneBusy::Held(holder)) => {
-                let lock_dir = super::flow_paths::lane_lock_dir(&self.lock_root, &cwd);
+                let lock_dir = super::paths::lane_lock_dir(&self.lock_root, &cwd);
                 self.report_flow_refusal(
                     FlowSubmitError::LockHeld {
                         pid: holder.pid,
@@ -189,16 +189,16 @@ impl Workspace {
     /// a crashed run names a pid that is gone, and does not stop a new run
     /// — the engine reclaims it.
     ///
-    /// The lock lives outside the tree (`flow_paths::lane_lock_dir`), so it
+    /// The lock lives outside the tree (`flow::paths::lane_lock_dir`), so it
     /// still answers after an agent has cleaned the worktree out from under
     /// a run this build started.
     pub(in crate::workspace) fn lane_holder(
         &self,
         cwd: &Path,
     ) -> Option<daruda_flow::lock::LockHolder> {
-        super::flow_paths::lane_lock_dir(&self.lock_root, cwd)
+        super::paths::lane_lock_dir(&self.lock_root, cwd)
             .and_then(|dir| daruda_flow::lock::read_holder(&dir))
-            .filter(|holder| super::flow_request::process_is_alive(holder.pid))
+            .filter(|holder| super::request::process_is_alive(holder.pid))
     }
 
     pub(in crate::workspace) fn close_flow_picker(&mut self, cx: &mut Context<Self>) {
@@ -342,7 +342,7 @@ impl Workspace {
         // picker comes up for it — even when nothing opened the picker to begin
         // with. Everything else is decided.
         if purpose.asks_about_profiles() {
-            let profiles = super::flow_declared::declared_profiles(&path);
+            let profiles = super::declared::declared_profiles(&path);
             if !profiles.is_empty() {
                 // The selection rides into the picker rather than being asked
                 // for again on the way out: the profile stage already carries
@@ -391,7 +391,7 @@ impl Workspace {
                 // The last question a start asks, once the profile is known:
                 // the values its declared inputs take this time.
                 if selection.inputs.is_none() {
-                    let decls = super::flow_declared::declared_inputs(path);
+                    let decls = super::declared::declared_inputs(path);
                     if !decls.is_empty() {
                         let pending = PendingFlowRun {
                             lane,

@@ -91,7 +91,7 @@ impl Workspace {
     ) {
         self.pages.flows.history_request = None;
         let id = FlowDetailId(self.alloc_id());
-        let started = crate::workspace::flow_history::run_started_label(&dir);
+        let started = crate::workspace::flow::history::run_started_label(&dir);
         let execution_dir = dir.clone();
         self.pages.flows.detail = Some(FlowDetail {
             id,

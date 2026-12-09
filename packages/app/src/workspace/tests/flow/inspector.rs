@@ -11,7 +11,7 @@ use super::*;
 /// that a flow on disk is never left in a state nobody wrote.
 #[gpui::test]
 async fn an_edit_passes_both_gates_or_the_file_is_untouched(cx: &mut TestAppContext) {
-    use crate::workspace::flow_file_ops::EditRefusal;
+    use crate::workspace::flow::file_ops::EditRefusal;
 
     let (_lane, ws, flow_path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let mut vcx = gpui::VisualTestContext::from_window(wh.into(), cx);
@@ -419,7 +419,7 @@ async fn renaming_a_node_takes_the_mentions_of_it_along(cx: &mut TestAppContext)
 /// refused by the second gate, and the file does not change.
 #[gpui::test]
 async fn a_rename_that_forgets_a_mention_is_refused(cx: &mut TestAppContext) {
-    use crate::workspace::flow_file_ops::EditRefusal;
+    use crate::workspace::flow::file_ops::EditRefusal;
 
     let (_lane, ws, flow_path, wh) = workspace_with_a_flow(cx, TWO_NODE_CHAIN);
     let mut vcx = gpui::VisualTestContext::from_window(wh.into(), cx);

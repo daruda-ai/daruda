@@ -1,4 +1,4 @@
-//! Flow state owned by [`super::Workspace`]: what the Flows tab browses,
+//! Flow state owned by [`crate::workspace::Workspace`]: what the Flows tab browses,
 //! and the question modal this window has up.
 //! Running flows are not here — the process owns them
 //! ([`crate::runs::RunsHost`]), so closing this window leaves them going.
@@ -7,9 +7,9 @@
 
 use gpui::{Context, WeakEntity, Window};
 
-use super::Workspace;
-use super::flow_ask_modal::FlowAskModal;
-use super::flow_browser::FlowBrowser;
+use super::ask_modal::FlowAskModal;
+use super::browser::FlowBrowser;
+use crate::workspace::Workspace;
 
 pub(in crate::workspace) struct FlowContext {
     pub(in crate::workspace) browser: FlowBrowser,

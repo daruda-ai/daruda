@@ -8,7 +8,7 @@ use gpui::{Context, Window};
 use crate::agent::launch_resolve::ConnectCommandError;
 use crate::surface::strings as s;
 use crate::workspace::Workspace;
-use crate::workspace::flow_request::FlowSubmitError;
+use crate::workspace::flow::request::FlowSubmitError;
 
 impl Workspace {
     /// Report what can be known without running the flow. Opens no session,
@@ -21,7 +21,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let name = crate::workspace::flow_paths::read_flow_name(path);
+        let name = crate::workspace::flow::paths::read_flow_name(path);
         let (title, body) = match self.check_flow(lane, path, profile, cx) {
             Ok(issues) if issues.is_empty() => (s::flow::valid_title(), s::flow::valid_body(&name)),
             Ok(issues) => (
@@ -69,11 +69,11 @@ impl Workspace {
             self.activate_lane(lane, window, cx);
         }
         self.set_flow_scope(
-            crate::workspace::flow_browser::FlowScope::Worktree(lane),
+            crate::workspace::flow::browser::FlowScope::Worktree(lane),
             cx,
         );
-        self.set_flow_tab(crate::workspace::flow_browser::FlowTab::Runs, cx);
-        self.flows.browser.state.run_filter = crate::workspace::flow_browser::RunFilter::All;
+        self.set_flow_tab(crate::workspace::flow::browser::FlowTab::Runs, cx);
+        self.flows.browser.state.run_filter = crate::workspace::flow::browser::RunFilter::All;
         self.clear_flow_search(window, cx);
         self.open_page(crate::workspace::pages::Page::Flows, window, cx);
     }

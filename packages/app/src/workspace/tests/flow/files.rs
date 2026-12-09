@@ -140,7 +140,7 @@ async fn external_name_change_preserves_pending_node_edits(cx: &mut TestAppConte
 }
 
 /// The picker offers both places at once. Stated at this level and not
-/// only against `flow_paths` because what the window looks in is a field
+/// only against `flow::paths` because what the window looks in is a field
 /// it holds — the two can drift, and the way that showed up first was a
 /// test reading the developer's own flows.
 #[gpui::test]
@@ -150,7 +150,7 @@ async fn the_picker_offers_the_person_s_own_flows_beside_the_lane_s(cx: &mut Tes
     // points at a temp dir — the same one production resolves the global
     // flows under.
     let global = ws.update(cx, |ws, _| {
-        crate::workspace::flow_paths::global_flows_dir(&ws.data_dir)
+        crate::workspace::flow::paths::global_flows_dir(&ws.data_dir)
     });
     std::fs::create_dir_all(&global).expect("mkdir");
     std::fs::write(global.join("tidy.yaml"), "version: 1\n").expect("write");
@@ -177,7 +177,7 @@ async fn the_picker_offers_the_person_s_own_flows_beside_the_lane_s(cx: &mut Tes
 async fn the_panel_lists_the_lane_s_flow_files_only_while_showing(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
     std::fs::write(
-        crate::workspace::flow_paths::flows_dir(lane.path()).join("notes.md"),
+        crate::workspace::flow::paths::flows_dir(lane.path()).join("notes.md"),
         "not a flow",
     )
     .expect("write");
@@ -226,7 +226,7 @@ async fn the_panel_lists_the_lane_s_flow_files_only_while_showing(cx: &mut TestA
     );
     assert_eq!(
         listed[0].origin,
-        crate::workspace::flow_paths::FlowOrigin::Repo,
+        crate::workspace::flow::paths::FlowOrigin::Repo,
         "a flow in the lane's own .daruda/flows is the repository's"
     );
 }
@@ -277,7 +277,7 @@ async fn a_created_flow_is_listed_and_loads(cx: &mut TestAppContext) {
         .expect("the created flow is listed");
     assert_eq!(
         made.origin,
-        crate::workspace::flow_paths::FlowOrigin::Project,
+        crate::workspace::flow::paths::FlowOrigin::Project,
         "a created flow belongs to the project, not the working tree"
     );
     assert!(
@@ -309,7 +309,7 @@ async fn a_cancelled_new_flow_leaves_no_file(cx: &mut TestAppContext) {
     });
     let dir = ws.read_with(&vcx, |ws, _| {
         let root = ws.active_project().unwrap().root.clone();
-        crate::workspace::flow_paths::project_flows_dir(&ws.data_dir, &root)
+        crate::workspace::flow::paths::project_flows_dir(&ws.data_dir, &root)
     });
     let files = || std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
     let before = files();
@@ -537,7 +537,7 @@ async fn moving_a_flow_into_the_repository_keeps_its_graph(cx: &mut TestAppConte
         .expect("a project flow can move");
     assert_eq!(
         plan.origin,
-        crate::workspace::flow_paths::FlowOrigin::Project
+        crate::workspace::flow::paths::FlowOrigin::Project
     );
     assert!(plan.shadows.is_empty());
 
@@ -546,7 +546,7 @@ async fn moving_a_flow_into_the_repository_keeps_its_graph(cx: &mut TestAppConte
     });
     vcx.run_until_parked();
 
-    let to = crate::workspace::flow_paths::flows_dir(lane.path()).join(from.file_name().unwrap());
+    let to = crate::workspace::flow::paths::flows_dir(lane.path()).join(from.file_name().unwrap());
     assert!(!from.exists(), "the original is gone");
     assert!(to.exists(), "the copy is in the repository");
     let open = ws.read_with(&vcx, |ws, cx| {
@@ -562,7 +562,10 @@ async fn moving_a_flow_into_the_repository_keeps_its_graph(cx: &mut TestAppConte
             .find(|f| f.path == to)
             .map(|f| f.origin)
     });
-    assert_eq!(listed, Some(crate::workspace::flow_paths::FlowOrigin::Repo));
+    assert_eq!(
+        listed,
+        Some(crate::workspace::flow::paths::FlowOrigin::Repo)
+    );
     assert_eq!(
         ws.read_with(&vcx, |ws, _| ws.flow_move_plan(ws.active, &to)),
         None,
@@ -595,7 +598,7 @@ async fn a_move_refuses_a_taken_name_and_names_what_it_would_hide(cx: &mut TestA
         .expect("a personal flow can move");
     assert_eq!(
         plan.shadows,
-        vec![crate::workspace::flow_paths::FlowOrigin::Project]
+        vec![crate::workspace::flow::paths::FlowOrigin::Project]
     );
 
     ws.update_in(&mut vcx, |ws, window, cx| {
@@ -670,7 +673,7 @@ async fn a_move_from_another_lane_leaves_the_open_graph_reporting_its_file_gone(
     vcx.run_until_parked();
     assert!(!global.exists());
     assert!(
-        crate::workspace::flow_paths::flows_dir(other.path())
+        crate::workspace::flow::paths::flows_dir(other.path())
             .join("shared.yaml")
             .exists()
     );

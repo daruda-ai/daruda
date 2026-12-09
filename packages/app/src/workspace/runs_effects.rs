@@ -104,12 +104,12 @@ impl RunsEffects for WorkspaceEffects {
             return None;
         }
         let found = lanes.into_iter().find_map(|(path, lock_root)| {
-            let run_dir = super::flow_paths::runs_dir(&path).join(run_id);
+            let run_dir = super::flow::paths::runs_dir(&path).join(run_id);
             run_dir
                 .exists()
                 .then(|| crate::runs::result::FlowRunLocation {
                     run_dir,
-                    lock_dir: super::flow_paths::lane_lock_dir(&lock_root, &path),
+                    lock_dir: super::flow::paths::lane_lock_dir(&lock_root, &path),
                 })
         });
         self.unlocated
@@ -119,7 +119,7 @@ impl RunsEffects for WorkspaceEffects {
     }
 
     fn flow_changed(&self, change: &crate::runs::FlowChange, cx: &mut App) {
-        crate::workspace::flow_events::deliver_flow_change(change, cx);
+        crate::workspace::flow::events::deliver_flow_change(change, cx);
     }
 
     fn cli_event(&self, event: daruda_agent::pty_tracker::ProcessExited, cx: &mut App) {

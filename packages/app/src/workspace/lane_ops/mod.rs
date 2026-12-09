@@ -73,7 +73,7 @@ pub(in crate::workspace) struct RemoveWorktreePlan {
     pub path: std::path::PathBuf,
     pub repo_root: std::path::PathBuf,
     /// Resolved here because `validate_remove_lane` runs while the
-    /// checkout still exists; see [`super::flow_paths::forget_lane_lock`].
+    /// checkout still exists; see [`super::flow::paths::forget_lane_lock`].
     pub lock_dir: Option<std::path::PathBuf>,
 }
 

@@ -37,7 +37,7 @@ fn the_same_bytes_are_nothing_to_do() {
 #[test]
 fn the_same_bytes_with_an_edited_include_redraw() {
     let root = tempfile::tempdir().unwrap();
-    let sources = crate::workspace::flow_paths::FlowSources {
+    let sources = crate::workspace::flow::paths::FlowSources {
         lane: root.path().join("lane"),
         project: None,
         global: root.path().join("global"),

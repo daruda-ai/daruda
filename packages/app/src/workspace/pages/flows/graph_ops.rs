@@ -104,7 +104,7 @@ impl Workspace {
         // Pressing Run is the person having acted on whatever the cards were
         // saying about pins that went away.
         view.update(cx, |view, cx| view.forget_unpinned(cx));
-        let selection = crate::workspace::flow_request::FlowSelection {
+        let selection = crate::workspace::flow::request::FlowSelection {
             until,
             pinned,
             inputs: None,
@@ -312,7 +312,7 @@ impl Workspace {
                     lane,
                     &path,
                     FlowPurpose::Validate,
-                    crate::workspace::flow_request::FlowSelection::default(),
+                    crate::workspace::flow::request::FlowSelection::default(),
                     window,
                     cx,
                 );
@@ -416,7 +416,7 @@ impl Workspace {
         self.seed_flow_run_of_for_test(
             lane,
             run_dir.clone(),
-            crate::workspace::flow_request::FlowSource::File(path.clone()),
+            crate::workspace::flow::request::FlowSource::File(path.clone()),
             cx,
         );
 
@@ -651,7 +651,7 @@ nodes:
             .iter()
             .find(|flow| {
                 std::fs::read_to_string(&flow.path).is_ok_and(|text| {
-                    crate::workspace::flow_include::load_flow(&text, None, Some(&sources)).is_ok()
+                    crate::workspace::flow::include::load_flow(&text, None, Some(&sources)).is_ok()
                 })
             })
             .or_else(|| found.first())

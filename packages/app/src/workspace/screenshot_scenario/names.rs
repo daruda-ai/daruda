@@ -282,25 +282,25 @@ impl ScreenshotScenario {
             "library-delete" => Some(Self::QuickEntry(QuickEntryShot::DeleteConfirm)),
             "flow-create" => Some(Self::FlowCreate),
             "flows" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Definitions,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Definitions,
             )),
             "flows-projects" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Projects,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Projects,
             )),
             "flows-projects-compact" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::ProjectsCompact,
+                super::super::flow::browser::screenshot::FlowBrowserShot::ProjectsCompact,
             )),
             "flows-grouped" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Grouped,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Grouped,
             )),
             "flows-empty" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Empty,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Empty,
             )),
             "flow-runs" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Runs,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Runs,
             )),
             "flow-requests" => Some(Self::FlowBrowser(
-                super::super::flow_browser::screenshot::FlowBrowserShot::Asking,
+                super::super::flow::browser::screenshot::FlowBrowserShot::Asking,
             )),
             "tasks" => Some(Self::Tasks),
             "tasks-all" => Some(Self::TasksAll),

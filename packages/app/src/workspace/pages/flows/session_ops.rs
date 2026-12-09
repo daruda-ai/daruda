@@ -1,6 +1,6 @@
 //! Continue an exact recorded session in the existing Workspace chat host.
 
-use crate::workspace::flow_navigation::RunOrigin;
+use crate::workspace::flow::navigation::RunOrigin;
 
 use super::{
     detail::{FlowDetail, FlowDetailBody, FlowDetailId},

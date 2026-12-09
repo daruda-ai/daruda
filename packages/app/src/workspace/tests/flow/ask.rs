@@ -12,7 +12,7 @@ fn allow() -> daruda_acp::PermissionDecision {
     }
 }
 
-fn asking_ids(row: &crate::workspace::flow_rows::FlowRunRow) -> Vec<u64> {
+fn asking_ids(row: &crate::workspace::flow::rows::FlowRunRow) -> Vec<u64> {
     row.asking.iter().map(|ask| ask.ask_id).collect()
 }
 

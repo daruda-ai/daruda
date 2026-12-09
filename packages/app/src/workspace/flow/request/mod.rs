@@ -13,9 +13,9 @@ use daruda_flow::event::RunNotice;
 use daruda_flow::request::{AskGitStatus, Budget, CostLimit, RunRequest};
 use gpui::Context;
 
-use super::Workspace;
-use super::command::flow_picker::FlowPurpose;
 use crate::lane::git::Git;
+use crate::workspace::Workspace;
+use crate::workspace::command::flow_picker::FlowPurpose;
 
 mod catalog;
 mod run_ids;
@@ -420,7 +420,7 @@ impl Workspace {
             FlowText::Draft { text, path } => (std::borrow::Cow::Borrowed(text), path),
         };
         let sources = self.flow_sources_for(lane_ref);
-        let loaded = super::flow_include::load_flow(&text, profile, sources.as_ref())
+        let loaded = super::include::load_flow(&text, profile, sources.as_ref())
             .map_err(FlowSubmitError::Load)?;
 
         // Here and not at the surface that asked: which past run holds a
@@ -449,7 +449,7 @@ impl Workspace {
             pinned,
             inputs: selection.inputs.clone().unwrap_or_default(),
             loaded,
-            run_dir: super::flow_paths::runs_dir(&cwd).join(
+            run_dir: super::paths::runs_dir(&cwd).join(
                 selection
                     .run_id
                     .clone()

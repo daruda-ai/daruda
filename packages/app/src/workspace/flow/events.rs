@@ -17,19 +17,19 @@ use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::project::LaneRef;
 use gpui::{App, Context, Window};
 
-use super::Workspace;
-use super::flow_ops::issue_report;
+use super::ops::issue_report;
 use crate::runs::{AnswerRefused, FlowChange, FlowChanged, FlowEnded, RunsHost};
 use crate::surface::strings as s;
 use crate::ui::WindowExt as _;
 use crate::window_registry::WindowRegistry;
+use crate::workspace::Workspace;
 
 /// Hand `change` to every window, with the one that speaks for the run
 /// chosen first: the window in front if it holds the worktree, else one
 /// showing that worktree, else the first that holds it, else — for a run
 /// whose window closed — any window, so the end is still said somewhere.
 pub(in crate::workspace) fn deliver_flow_change(change: &FlowChange, cx: &mut App) {
-    super::flow_ask_delivery::deliver(change, cx);
+    super::ask_delivery::deliver(change, cx);
     let lead = match &change.what {
         FlowChanged::Ended(ended) => {
             if ended.owes_remote_answer {
@@ -93,7 +93,7 @@ impl Workspace {
         }
         let lanes = self.lanes_at(&change.worktree, cx);
         let lane = lanes.first().copied();
-        if self.active_page() == Some(super::pages::Page::Flows)
+        if self.active_page() == Some(crate::workspace::pages::Page::Flows)
             && matches!(
                 change.what,
                 FlowChanged::Ended(_) | FlowChanged::Progressed { .. }
@@ -102,7 +102,7 @@ impl Workspace {
             && lanes.contains(&detail.lane)
             && matches!(
                 detail.body,
-                super::pages::flows::detail::FlowDetailBody::Run(_)
+                crate::workspace::pages::flows::detail::FlowDetailBody::Run(_)
             )
         {
             if matches!(change.what, FlowChanged::Ended(_)) {
@@ -170,11 +170,11 @@ impl Workspace {
             .filter(|run| run.view().run_dir() == run_dir)
             .and_then(|run| run.view().question(ask_id))
             .filter(|ask| !ask.is_closed())
-            .map(super::flow_rows::AskRowData::of)
+            .map(super::rows::AskRowData::of)
         else {
             return;
         };
-        let raised = super::flow_ask_modal::FlowAskModal::raise_if_in_view(
+        let raised = super::ask_modal::FlowAskModal::raise_if_in_view(
             cx.weak_entity(),
             self.active,
             lane,
@@ -297,7 +297,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let detail = match end {
-            RunEnd::LockHeld { .. } => super::flow_paths::lane_lock_dir(&self.lock_root, worktree)
+            RunEnd::LockHeld { .. } => super::paths::lane_lock_dir(&self.lock_root, worktree)
                 .map(|dir| s::flow::lock_held_detail(dir.join(".lock").display().to_string())),
             _ => None,
         };
@@ -332,8 +332,8 @@ impl Workspace {
 
     /// Whether the Flows page is showing `lane`'s runs — its list or graph
     /// already says how a run there ended.
-    pub(super) fn shows_flows_of(&self, lane: LaneRef) -> bool {
-        self.active_page() == Some(super::pages::Page::Flows)
+    pub(in crate::workspace) fn shows_flows_of(&self, lane: LaneRef) -> bool {
+        self.active_page() == Some(crate::workspace::pages::Page::Flows)
             && match &self.pages.flows.detail {
                 Some(detail) if self.page_scope_matches(detail.lane.project) => detail.lane == lane,
                 Some(_) | None => self.flow_browser_lanes().contains(&lane),
@@ -420,7 +420,7 @@ fn report_to_open(end: &RunEnd, run_dir: &Path) -> Option<PathBuf> {
     if matches!(end, RunEnd::Invalid { .. } | RunEnd::LockHeld { .. }) {
         return None;
     }
-    super::flow_history::report_in(run_dir)
+    super::history::report_in(run_dir)
 }
 
 /// What the phone is told about a finished run.

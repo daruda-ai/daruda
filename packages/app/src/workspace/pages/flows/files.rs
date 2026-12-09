@@ -2,7 +2,7 @@
 
 use crate::surface::strings;
 use crate::ui::{DropdownMenu as _, theme, tooltip};
-use crate::workspace::flow_browser::{FlowLaneSnapshot, FlowPageSnapshot};
+use crate::workspace::flow::browser::{FlowLaneSnapshot, FlowPageSnapshot};
 use crate::workspace::root_menu::RootContextMenuExt as _;
 use gpui::{IntoElement, SharedString, div, prelude::*};
 
@@ -11,14 +11,14 @@ const ICON_PLAY: &str = "icons/ui/play-arrow.svg";
 fn flow_row_menu(
     path: std::path::PathBuf,
     name: String,
-    origin: crate::workspace::flow_paths::FlowOrigin,
+    origin: crate::workspace::flow::paths::FlowOrigin,
     ws: gpui::WeakEntity<crate::workspace::Workspace>,
     lane: daruda_store::project::LaneRef,
 ) -> Vec<crate::ui::PopupMenuItem> {
     use crate::workspace::render::ws_popup_menu_item;
 
     let rename_path = path.clone();
-    let rename_from = crate::workspace::flow_paths::flow_label(&path);
+    let rename_from = crate::workspace::flow::paths::flow_label(&path);
     let rename = ws_popup_menu_item(
         ws.clone(),
         strings::flow::rename_file(),
@@ -50,7 +50,7 @@ fn flow_row_menu(
         move |ws, window, cx| ws.edit_browsed_flow_name(lane, &edit_path, window, cx),
     );
     // A repository flow is already where a move would put it.
-    let move_to_repo = (origin != crate::workspace::flow_paths::FlowOrigin::Repo).then(|| {
+    let move_to_repo = (origin != crate::workspace::flow::paths::FlowOrigin::Repo).then(|| {
         let move_path = path.clone();
         ws_popup_menu_item(
             ws.clone(),
@@ -67,7 +67,7 @@ fn flow_row_menu(
         false,
         move |_, window, cx| {
             let weak = cx.entity().downgrade();
-            crate::workspace::flow_file_ops::ask_before_deleting(
+            crate::workspace::flow::file_ops::ask_before_deleting(
                 delete_path.clone(),
                 &delete_name,
                 origin,
@@ -84,7 +84,7 @@ fn flow_row_menu(
 }
 
 fn run_button(
-    found: &crate::workspace::flow_paths::FoundFlow,
+    found: &crate::workspace::flow::paths::FoundFlow,
     snap: &FlowPageSnapshot,
     group: &FlowLaneSnapshot,
     cx: &gpui::App,
@@ -111,7 +111,7 @@ fn run_button(
 }
 
 pub(super) fn flow_row(
-    found: &crate::workspace::flow_paths::FoundFlow,
+    found: &crate::workspace::flow::paths::FoundFlow,
     snap: &FlowPageSnapshot,
     group: &FlowLaneSnapshot,
     layout: &crate::ui::list_table::ListTable<super::rows::FileColumn>,

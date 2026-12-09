@@ -252,7 +252,7 @@ pub(in crate::workspace) fn content(
 
 pub(in crate::workspace) fn flow_content(
     state: &PageState,
-    snap: &crate::workspace::flow_browser::FlowPageSnapshot,
+    snap: &crate::workspace::flow::browser::FlowPageSnapshot,
     cx: &App,
 ) -> AnyElement {
     let close = close_button(snap.workspace.clone(), cx);

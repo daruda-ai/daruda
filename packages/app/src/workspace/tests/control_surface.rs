@@ -10,9 +10,9 @@ use gpui::TestAppContext;
 
 use crate::control::spec::{ControlCommand, Ordinal, ResolvedCommand, UseTarget};
 use crate::remote_channel::bridge::{InboundAction, PaneRef, Routed, Unaimed};
+use crate::remote_channel::command::{Resolution, absorb, resolve_command};
 use crate::telegram::bridge::BridgeCore;
 use crate::telegram::client::{Update, UpdateKind};
-use crate::remote_channel::command::{Resolution, absorb, resolve_command};
 use crate::test_support::{ControlFixture, workspace_for_control, workspace_with_agent_chat};
 use crate::workspace::SlashClaim;
 use crate::workspace::main_area::pane_tree::PaneId;

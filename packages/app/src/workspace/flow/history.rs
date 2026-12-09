@@ -8,7 +8,7 @@
 //!
 //! Reading is not free: it lists a directory and stats a few files per run.
 //! So the result is cached per lane and rebuilt only when something makes
-//! it wrong, never per frame. [`super::flow_cache::LaneCache::get`] is
+//! it wrong, never per frame. [`super::cache::LaneCache::get`] is
 //! where that rule lives — it answers only for the lane it was read for —
 //! and `LaneScoped::flows.history` holds it until that lane is removed.
 
@@ -18,7 +18,7 @@ use daruda_flow::marker::RunStatus;
 use daruda_store::project::LaneRef;
 use gpui::{Context, SharedString};
 
-use super::Workspace;
+use crate::workspace::Workspace;
 
 /// One past run, in the shape the panel draws.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub(in crate::workspace) struct FlowRunEntry {
 
 /// One lane's runs, newest first.
 ///
-/// Which lane is [`super::flow_cache::LaneCache`]'s to answer: it holds the
+/// Which lane is [`super::cache::LaneCache`]'s to answer: it holds the
 /// pair, so a list read for one lane cannot be handed out for another.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::workspace) struct FlowHistory {
@@ -115,8 +115,8 @@ impl Workspace {
         let Some(ticket) = self.lane_scoped_mut(lane).flows.history.begin_read(lane) else {
             return;
         };
-        let lock_dir = super::flow_paths::lane_lock_dir(&self.lock_root, &cwd);
-        let runs_dir = super::flow_paths::runs_dir(&cwd);
+        let lock_dir = super::paths::lane_lock_dir(&self.lock_root, &cwd);
+        let runs_dir = super::paths::runs_dir(&cwd);
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_executor()
@@ -164,7 +164,7 @@ pub(in crate::workspace) fn newest_run_dir(runs_dir: &Path) -> Option<PathBuf> {
 /// than a wrong one.
 pub(in crate::workspace) fn run_started_label(dir: &Path) -> SharedString {
     dir.file_name()
-        .and_then(|name| super::flow_request::run_started_at(&name.to_string_lossy()))
+        .and_then(|name| super::request::run_started_at(&name.to_string_lossy()))
         .map(crate::surface::strings::flow::run_started_at)
         .unwrap_or_default()
         .into()
@@ -179,11 +179,7 @@ fn entry_for(dir: &Path, lock_dir: Option<&Path>) -> FlowRunEntry {
         // `None` is a lane whose path would not resolve, passed on as
         // "unknown" rather than as some path with no lock in it — which
         // would read the same as a free tree.
-        status: daruda_flow::marker::run_status(
-            dir,
-            lock_dir,
-            &super::flow_request::process_is_alive,
-        ),
+        status: daruda_flow::marker::run_status(dir, lock_dir, &super::request::process_is_alive),
         report: report_in(dir),
         dir: dir.to_path_buf(),
     }
@@ -192,7 +188,7 @@ fn entry_for(dir: &Path, lock_dir: Option<&Path>) -> FlowRunEntry {
 /// The report a run directory holds, if it wrote one. Stat'ed rather than
 /// taken on trust: opening a path that is not there would replace whatever
 /// the caller had to say with an unrelated complaint about a missing file.
-pub(super) fn report_in(dir: &Path) -> Option<PathBuf> {
+pub(in crate::workspace) fn report_in(dir: &Path) -> Option<PathBuf> {
     let report = dir.join(daruda_flow::record::RUN_REPORT_FILE);
     report.is_file().then_some(report)
 }
@@ -204,7 +200,7 @@ mod tests {
     /// A run directory named the way the host names them, optionally with
     /// a completion marker.
     fn run_dir(runs: &Path, millis: u128, marker: Option<&str>) -> PathBuf {
-        let dir = runs.join(super::super::flow_request::run_id(millis, 42, 1));
+        let dir = runs.join(super::super::request::run_id(millis, 42, 1));
         std::fs::create_dir_all(&dir).expect("mkdir");
         if let Some(marker) = marker {
             std::fs::write(dir.join(marker), "").expect("marker");

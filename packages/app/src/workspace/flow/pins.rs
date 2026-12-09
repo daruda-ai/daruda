@@ -2,7 +2,7 @@
 //!
 //! A pin names a node; the engine wants a file. Closing that gap needs a
 //! *finished run* to read from, and the only witness to one is disk: a run
-//! handle is dropped the moment the run ends (`flow_runs.rs`), so nothing in
+//! handle is dropped the moment the run ends (`flow/runs.rs`), so nothing in
 //! memory can answer this afterwards — including after a restart.
 //!
 //! **The newest run is the whole answer.** That is not a shortcut: the engine
@@ -22,8 +22,8 @@ use daruda_flow::request::PinnedOutput;
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::Context;
 
-use super::Workspace;
 use crate::surface::strings as s;
+use crate::workspace::Workspace;
 
 /// What each pin turned into: a file to copy, or nothing.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -54,7 +54,7 @@ pub(in crate::workspace) fn resolve_in(
     pinned: &[NodeId],
     flow_text: &str,
     profile: Option<&str>,
-    sources: Option<&super::flow_paths::FlowSources>,
+    sources: Option<&super::paths::FlowSources>,
     run_dir: Option<&Path>,
 ) -> ResolvedPins {
     let unavailable = || ResolvedPins {
@@ -71,7 +71,7 @@ pub(in crate::workspace) fn resolve_in(
     };
     let (Ok(then), Ok(now)) = (
         daruda_flow::load(&spec, None),
-        super::flow_include::load_flow(flow_text, profile, sources),
+        super::include::load_flow(flow_text, profile, sources),
     ) else {
         return unavailable();
     };
@@ -140,9 +140,9 @@ impl Workspace {
         }
         // `lane`'s own history, not the active worktree's: a pinned input is a
         // previous run's output, and runs belong to the worktree they ran in.
-        let newest = self.lane_for(lane).and_then(|l| {
-            super::flow_history::newest_run_dir(&super::flow_paths::runs_dir(&l.path))
-        });
+        let newest = self
+            .lane_for(lane)
+            .and_then(|l| super::history::newest_run_dir(&super::paths::runs_dir(&l.path)));
         let text = std::fs::read_to_string(flow_path).unwrap_or_default();
         let sources = self.flow_sources_for(lane);
         let resolved = resolve_in(pinned, &text, profile, sources.as_ref(), newest.as_deref());

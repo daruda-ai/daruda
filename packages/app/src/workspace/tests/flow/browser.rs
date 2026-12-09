@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::workspace::{
-    flow_browser::{FlowGrouping, FlowScope, FlowTab, RunFilter},
-    flow_paths,
+    flow,
+    flow::browser::{FlowGrouping, FlowScope, FlowTab, RunFilter},
     pages::Page,
 };
 use daruda_store::project::LaneRef;
@@ -20,7 +20,7 @@ fn other_project(
     flow: &str,
 ) -> (tempfile::TempDir, LaneRef, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let flows = flow_paths::flows_dir(dir.path());
+    let flows = flow::paths::flows_dir(dir.path());
     std::fs::create_dir_all(&flows).unwrap();
     let path = flows.join("other.yaml");
     std::fs::write(&path, flow).unwrap();
@@ -110,7 +110,7 @@ async fn flow_browser_scope_filters_without_switching_the_active_worktree(cx: &m
     ws.read_with(&vcx, |ws, _| {
         assert_eq!(
             ws.flows.browser.state.origin,
-            Some(flow_paths::FlowOrigin::Repo)
+            Some(flow::paths::FlowOrigin::Repo)
         );
         assert_eq!(ws.active, active);
         assert_eq!(ws.flow_browser_lane(), target);
@@ -160,8 +160,8 @@ async fn flow_browser_creation_writes_only_to_the_selected_project(cx: &mut Test
     ws.update_in(&mut vcx, |ws, window, cx| {
         let original_root = ws.active_project().unwrap().root.clone();
         let target_root = ws.project_for(target.project).unwrap().root.clone();
-        let wrong = flow_paths::project_flows_dir(&ws.data_dir, &original_root);
-        let right = flow_paths::project_flows_dir(&ws.data_dir, &target_root);
+        let wrong = flow::paths::project_flows_dir(&ws.data_dir, &original_root);
+        let right = flow::paths::project_flows_dir(&ws.data_dir, &target_root);
         ws.set_flow_scope(FlowScope::Worktree(target), cx);
         ws.create_flow_in(target, "scoped", window, cx);
         assert!(right.is_dir());
@@ -269,7 +269,7 @@ async fn flow_browser_request_recovery_does_not_clear_definition_filters(cx: &mu
     let mut vcx = VisualTestContext::from_window(wh.into(), cx);
     ws.update_in(&mut vcx, |ws, window, cx| {
         ws.open_page(Page::Flows, window, cx);
-        ws.set_flow_origin(Some(flow_paths::FlowOrigin::Repo), cx);
+        ws.set_flow_origin(Some(flow::paths::FlowOrigin::Repo), cx);
         ws.flows.browser.searches[0].update(cx, |input, cx| input.set_value("ship", window, cx));
         ws.flows.browser.searches[1].update(cx, |input, cx| input.set_value("hidden", window, cx));
         ws.show_flow_questions(window, cx);
@@ -278,7 +278,7 @@ async fn flow_browser_request_recovery_does_not_clear_definition_filters(cx: &mu
         assert!(ws.flow_browser_snapshot(cx).query.is_empty());
         assert_eq!(
             ws.flows.browser.state.origin,
-            Some(flow_paths::FlowOrigin::Repo)
+            Some(flow::paths::FlowOrigin::Repo)
         );
         assert_eq!(
             ws.flows.browser.searches[0].read(cx).value().as_ref(),
@@ -289,7 +289,7 @@ async fn flow_browser_request_recovery_does_not_clear_definition_filters(cx: &mu
 
 #[gpui::test]
 async fn flow_browser_narrow_tables_scroll_to_the_action_column(cx: &mut TestAppContext) {
-    use crate::workspace::flow_history::{FlowHistory, FlowRunEntry};
+    use crate::workspace::flow::history::{FlowHistory, FlowRunEntry};
     use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point, px};
 
     let (_dir, ws, path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
@@ -388,17 +388,17 @@ async fn execution_history_back_and_escape_restore_the_definition_and_browser(
         execution_fixture::{self, ExecutionShot},
     };
     let (root, ws, original, wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    let path = flow_paths::flows_dir(root.path()).join("release.yaml");
+    let path = flow::paths::flows_dir(root.path()).join("release.yaml");
     std::fs::copy(original, &path).unwrap();
     let recorded = execution_fixture::seed(root.path(), ExecutionShot::Completed);
-    let runs = flow_paths::runs_dir(root.path());
+    let runs = flow::paths::runs_dir(root.path());
     std::fs::create_dir_all(&runs).unwrap();
     let dir = runs.join(recorded.file_name().unwrap());
     std::fs::rename(recorded, &dir).unwrap();
     let mut vcx = VisualTestContext::from_window(wh.into(), cx);
     let active = ws.read_with(&vcx, |ws, _| ws.active);
     ws.update_in(&mut vcx, |ws, window, cx| {
-        ws.set_flow_origin(Some(flow_paths::FlowOrigin::Repo), cx);
+        ws.set_flow_origin(Some(flow::paths::FlowOrigin::Repo), cx);
         ws.flows.browser.searches[FlowTab::Definitions.index()]
             .update(cx, |input, cx| input.set_value("release", window, cx));
         ws.open_flow_graph(active, &path, window, cx);
@@ -453,7 +453,7 @@ async fn execution_history_back_and_escape_restore_the_definition_and_browser(
             assert_eq!(ws.flows.browser.state.tab, FlowTab::Definitions);
             assert_eq!(
                 ws.flows.browser.state.origin,
-                Some(flow_paths::FlowOrigin::Repo)
+                Some(flow::paths::FlowOrigin::Repo)
             );
             assert_eq!(
                 ws.flows.browser.searches[FlowTab::Definitions.index()]
@@ -479,7 +479,7 @@ async fn a_past_run_without_a_report_still_opens_execution_evidence(cx: &mut Tes
     };
     let (root, ws, _, wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let recorded = execution_fixture::seed(root.path(), ExecutionShot::Completed);
-    let runs = flow_paths::runs_dir(root.path());
+    let runs = flow::paths::runs_dir(root.path());
     std::fs::create_dir_all(&runs).unwrap();
     let dir = runs.join(recorded.file_name().unwrap());
     std::fs::rename(recorded, &dir).unwrap();
@@ -576,9 +576,9 @@ async fn switching_execution_history_keeps_the_definition_draft_and_return_path(
         execution_fixture::{self, ExecutionShot},
     };
     let (root, ws, original, wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    let path = flow_paths::flows_dir(root.path()).join("release.yaml");
+    let path = flow::paths::flows_dir(root.path()).join("release.yaml");
     std::fs::copy(original, &path).unwrap();
-    let runs = flow_paths::runs_dir(root.path());
+    let runs = flow::paths::runs_dir(root.path());
     std::fs::create_dir_all(&runs).unwrap();
     let dirs = [
         "000001a1817fab35-0000e459-0001",

@@ -147,7 +147,7 @@ pub(in crate::workspace) struct FlowGraphView {
     path: PathBuf,
     /// Where an `include` in this file is looked up: the scopes of the
     /// worktree the graph was opened for, the same ones its runs use.
-    sources: Option<crate::workspace::flow_paths::FlowSources>,
+    sources: Option<crate::workspace::flow::paths::FlowSources>,
     state: FlowGraphState,
     /// Nodes whose finished output this pane will reuse rather than run.
     ///
@@ -211,7 +211,7 @@ impl FlowGraphView {
     /// than a toast — the pane is where the person is looking.
     pub(in crate::workspace) fn new(
         path: &Path,
-        sources: Option<crate::workspace::flow_paths::FlowSources>,
+        sources: Option<crate::workspace::flow::paths::FlowSources>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -239,7 +239,7 @@ impl FlowGraphView {
             },
             Err(err) => (None, FlowGraphState::Unreadable(err)),
         };
-        let saved_name = crate::workspace::flow_paths::display_name(path, text.as_deref());
+        let saved_name = crate::workspace::flow::paths::display_name(path, text.as_deref());
         let name_input = cx.new(|cx| {
             crate::ui::InputState::new(window, cx)
                 .placeholder(s::flow::new_placeholder())
@@ -532,7 +532,7 @@ impl FlowGraphView {
         // The graph and the inspector each keep the issues of the revision
         // they show; this is the one place both are handed the same list.
         let effects = self.inspector.reload(next, issues_of(&self.state));
-        self.saved_name = crate::workspace::flow_paths::display_name(&self.path, self.text());
+        self.saved_name = crate::workspace::flow::paths::display_name(&self.path, self.text());
         if !pending_name || self.name_input.read(cx).value().trim() == self.saved_name {
             self.name_input.update(cx, |input, cx| {
                 input.set_value(self.saved_name.clone(), window, cx)
@@ -562,7 +562,7 @@ impl FlowGraphView {
     ) {
         let pending_name = self.name_is_dirty(cx);
         self.path = to.to_path_buf();
-        self.saved_name = crate::workspace::flow_paths::display_name(to, self.text());
+        self.saved_name = crate::workspace::flow::paths::display_name(to, self.text());
         if !pending_name {
             self.name_input.update(cx, |input, cx| {
                 input.set_value(self.saved_name.clone(), window, cx)

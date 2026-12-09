@@ -7,7 +7,7 @@ use gpui::Context;
 
 use super::FlowStartRefused;
 use crate::workspace::Workspace;
-use crate::workspace::flow_request::{
+use crate::workspace::flow::request::{
     FlowSelection, FlowSubmission, FlowSubmitError, union_strip_env,
 };
 
@@ -103,7 +103,7 @@ impl Workspace {
         &mut self,
         lane_ref: daruda_store::project::LaneRef,
         run_dir: &Path,
-        read: crate::workspace::flow_request::ReadResume,
+        read: crate::workspace::flow::request::ReadResume,
         submitter: crate::runs::FlowSubmitter,
         cx: &mut Context<Self>,
     ) -> Result<String, FlowStartRefused> {

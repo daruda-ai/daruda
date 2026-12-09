@@ -61,7 +61,7 @@ impl Workspace {
         Ok(RemoveWorktreePlan {
             path: wt.path.clone(),
             repo_root,
-            lock_dir: crate::workspace::flow_paths::lane_lock_dir(&self.lock_root, &wt.path),
+            lock_dir: crate::workspace::flow::paths::lane_lock_dir(&self.lock_root, &wt.path),
         })
     }
 

@@ -71,11 +71,11 @@ pub(in crate::workspace) struct FlowCandidate {
     pub path: PathBuf,
     /// Display name, with the storage name as the fallback for legacy files.
     pub label: String,
-    pub origin: crate::workspace::flow_paths::FlowOrigin,
+    pub origin: crate::workspace::flow::paths::FlowOrigin,
 }
 
 impl FlowCandidate {
-    pub fn from_found(found: crate::workspace::flow_paths::FoundFlow) -> Self {
+    pub fn from_found(found: crate::workspace::flow::paths::FoundFlow) -> Self {
         let label = found.name;
         Self {
             path: found.path,
@@ -93,9 +93,9 @@ impl FlowCandidate {
             // The ordinary case is now two: a flow committed with the repo and
             // one this machine keeps for it. Neither needs a tag — what the tag
             // is for is the one that belongs to no project.
-            crate::workspace::flow_paths::FlowOrigin::Repo
-            | crate::workspace::flow_paths::FlowOrigin::Project => None,
-            crate::workspace::flow_paths::FlowOrigin::Global => {
+            crate::workspace::flow::paths::FlowOrigin::Repo
+            | crate::workspace::flow::paths::FlowOrigin::Project => None,
+            crate::workspace::flow::paths::FlowOrigin::Global => {
                 Some(SharedString::from(strings::flow::picker_global()))
             }
         }
@@ -143,7 +143,7 @@ pub(in crate::workspace) enum Stage {
         /// How far to run and what to reuse, as the surface that opened this
         /// asked for it. Carried rather than re-derived on the way out: the
         /// graph pane's selection can have moved while the list was up.
-        selection: crate::workspace::flow_request::FlowSelection,
+        selection: crate::workspace::flow::request::FlowSelection,
         candidates: Vec<ProfileCandidate>,
     },
 }
@@ -207,7 +207,7 @@ pub(in crate::workspace) enum FlowPick {
         lane: daruda_store::project::LaneRef,
         purpose: FlowPurpose,
         path: PathBuf,
-        selection: crate::workspace::flow_request::FlowSelection,
+        selection: crate::workspace::flow::request::FlowSelection,
         profile: Option<String>,
     },
 }
@@ -233,7 +233,7 @@ impl FlowPicker {
         &mut self,
         lane: daruda_store::project::LaneRef,
         purpose: FlowPurpose,
-        found: Vec<crate::workspace::flow_paths::FoundFlow>,
+        found: Vec<crate::workspace::flow::paths::FoundFlow>,
     ) {
         *self = FlowPicker::Choosing(Choosing {
             purpose,
@@ -253,7 +253,7 @@ impl FlowPicker {
         lane: daruda_store::project::LaneRef,
         purpose: FlowPurpose,
         flow: PathBuf,
-        selection: crate::workspace::flow_request::FlowSelection,
+        selection: crate::workspace::flow::request::FlowSelection,
         names: Vec<String>,
     ) {
         *self = FlowPicker::Choosing(Choosing {
@@ -335,9 +335,9 @@ impl FlowPicker {
             return strings::flow::picker_prompt_run();
         };
         match (&c.stage, c.purpose) {
-            (Stage::Profiles { flow, .. }, _) => {
-                strings::flow::picker_prompt_profile(crate::workspace::flow_paths::flow_label(flow))
-            }
+            (Stage::Profiles { flow, .. }, _) => strings::flow::picker_prompt_profile(
+                crate::workspace::flow::paths::flow_label(flow),
+            ),
             (Stage::Flows { .. }, FlowPurpose::Validate) => strings::flow::picker_prompt_validate(),
             (Stage::Flows { .. }, FlowPurpose::Run) => strings::flow::picker_prompt_run(),
             (Stage::Flows { .. }, FlowPurpose::Graph) => strings::flow::picker_prompt_graph(),
@@ -557,10 +557,10 @@ mod tests {
             purpose,
             names
                 .iter()
-                .map(|n| crate::workspace::flow_paths::FoundFlow {
+                .map(|n| crate::workspace::flow::paths::FoundFlow {
                     name: (*n).to_string(),
                     path: PathBuf::from("/lane/f").join(n),
-                    origin: crate::workspace::flow_paths::FlowOrigin::Repo,
+                    origin: crate::workspace::flow::paths::FlowOrigin::Repo,
                 })
                 .collect(),
         );
@@ -577,15 +577,15 @@ mod tests {
             LANE,
             FlowPurpose::Run,
             vec![
-                crate::workspace::flow_paths::FoundFlow {
+                crate::workspace::flow::paths::FoundFlow {
                     path: PathBuf::from("/lane/.daruda/flows/ship.yaml"),
                     name: "ship.yaml".into(),
-                    origin: crate::workspace::flow_paths::FlowOrigin::Repo,
+                    origin: crate::workspace::flow::paths::FlowOrigin::Repo,
                 },
-                crate::workspace::flow_paths::FoundFlow {
+                crate::workspace::flow::paths::FoundFlow {
                     path: PathBuf::from("/home/flows/tidy.yaml"),
                     name: "tidy.yaml".into(),
-                    origin: crate::workspace::flow_paths::FlowOrigin::Global,
+                    origin: crate::workspace::flow::paths::FlowOrigin::Global,
                 },
             ],
         );
@@ -630,10 +630,10 @@ mod tests {
         picker.open(
             elsewhere,
             FlowPurpose::Run,
-            vec![crate::workspace::flow_paths::FoundFlow {
+            vec![crate::workspace::flow::paths::FoundFlow {
                 path: PathBuf::from("/lane/.daruda/flows/ship.yaml"),
                 name: "ship.yaml".into(),
-                origin: crate::workspace::flow_paths::FlowOrigin::Repo,
+                origin: crate::workspace::flow::paths::FlowOrigin::Repo,
             }],
         );
         let FlowPick::Flow { lane, .. } = picker.focused_pick().expect("a pick") else {
@@ -646,7 +646,7 @@ mod tests {
             elsewhere,
             FlowPurpose::Run,
             PathBuf::from("/lane/.daruda/flows/ship.yaml"),
-            crate::workspace::flow_request::FlowSelection::default(),
+            crate::workspace::flow::request::FlowSelection::default(),
             vec!["cheap".into()],
         );
         let FlowPick::Profile { lane, .. } = picker.focused_pick().expect("a pick") else {
@@ -785,7 +785,7 @@ mod tests {
             LANE,
             FlowPurpose::Run,
             PathBuf::from("/lane/f/ship.yaml"),
-            crate::workspace::flow_request::FlowSelection::default(),
+            crate::workspace::flow::request::FlowSelection::default(),
             vec!["cheap".to_string()],
         );
         let c = picker.choosing().expect("the second question is up");

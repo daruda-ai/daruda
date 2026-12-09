@@ -176,7 +176,7 @@ async fn a_flow_task_runs_in_a_new_worktree_of_its_own(cx: &mut TestAppContext) 
     cx.executor().allow_parking();
     let fx = GitFixture::open(cx, &daruda_config::Config::default(), |repo| repo);
     let (fake, repo) = (&fx.fake, &fx.root);
-    let flows = crate::workspace::flow_paths::flows_dir(repo);
+    let flows = crate::workspace::flow::paths::flows_dir(repo);
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(flows.join("ship.yaml"), FLOW).unwrap();
     let (wh, ws) = registered(cx, (fx.window, fx.ws.clone()));
@@ -227,7 +227,7 @@ async fn a_flow_refused_in_its_new_worktree_names_the_worktree_kept(cx: &mut Tes
     cx.executor().allow_parking();
     let fx = GitFixture::open(cx, &daruda_config::Config::default(), |repo| repo);
     let (fake, repo) = (&fx.fake, &fx.root);
-    let flows = crate::workspace::flow_paths::flows_dir(repo);
+    let flows = crate::workspace::flow::paths::flows_dir(repo);
     std::fs::create_dir_all(&flows).unwrap();
     std::fs::write(flows.join("ship.yaml"), FLOW).unwrap();
     let (wh, ws) = registered(cx, (fx.window, fx.ws.clone()));
@@ -241,7 +241,7 @@ async fn a_flow_refused_in_its_new_worktree_names_the_worktree_kept(cx: &mut Tes
         });
         let checkout = crate::workspace::lane_ops::lane_checkout_path(repo, &spec.branch_name);
         fake_lane(fake, &checkout, &spec.branch_name);
-        let copy = crate::workspace::flow_paths::flows_dir(&checkout);
+        let copy = crate::workspace::flow::paths::flows_dir(&checkout);
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(
             copy.join("ship.yaml"),

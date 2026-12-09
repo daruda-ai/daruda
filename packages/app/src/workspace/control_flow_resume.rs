@@ -12,9 +12,9 @@ use gpui::{App, Context};
 
 use crate::control::result::{ControlError, FlowNotStartedReason, LaneHandle, NotResumableReason};
 use crate::workspace::Workspace;
-use crate::workspace::flow_ops::FlowStartRefused;
-use crate::workspace::flow_paths;
-use crate::workspace::flow_request::{ReadResume, ResumeSite};
+use crate::workspace::flow;
+use crate::workspace::flow::ops::FlowStartRefused;
+use crate::workspace::flow::request::{ReadResume, ResumeSite};
 use daruda_control_types::runs::RunHandle;
 use daruda_flow::marker::RunStatus;
 use daruda_flow::resume::ResumeError;
@@ -89,7 +89,7 @@ impl Workspace {
         self.projects
             .lanes()
             .find(|(_, _, lane)| {
-                daruda_core::path::same_path(&flow_paths::runs_dir(&lane.path), runs)
+                daruda_core::path::same_path(&flow::paths::runs_dir(&lane.path), runs)
             })
             .map(|(lane_ref, _, _)| lane_ref)
     }

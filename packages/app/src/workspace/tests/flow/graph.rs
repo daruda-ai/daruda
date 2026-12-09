@@ -306,7 +306,7 @@ async fn a_run_colours_the_graph_of_the_flow_it_is_of(cx: &mut TestAppContext) {
         ws.seed_flow_run_of_for_test(
             here,
             lane.path().join("run"),
-            crate::workspace::flow_request::FlowSource::File(flow_path.clone()),
+            crate::workspace::flow::request::FlowSource::File(flow_path.clone()),
             cx,
         )
     });
@@ -401,7 +401,7 @@ async fn a_resumed_run_leaves_an_open_graph_alone(cx: &mut TestAppContext) {
         ws.seed_flow_run_of_for_test(
             here,
             run_dir.clone(),
-            crate::workspace::flow_request::FlowSource::Resumed { run_dir },
+            crate::workspace::flow::request::FlowSource::Resumed { run_dir },
             cx,
         )
     });
@@ -461,7 +461,7 @@ async fn one_run_event_costs_one_frame(cx: &mut TestAppContext) {
         ws.seed_flow_run_of_for_test(
             here,
             lane.path().join("run"),
-            crate::workspace::flow_request::FlowSource::File(flow_path.clone()),
+            crate::workspace::flow::request::FlowSource::File(flow_path.clone()),
             cx,
         )
     });
@@ -793,7 +793,7 @@ nodes:
     assert_eq!(listed.len(), 1, "one flow to start: {listed:?}");
 
     // Somebody else's editor: a new file, and an edit to the open one.
-    let flows = crate::workspace::flow_paths::flows_dir(lane.path());
+    let flows = crate::workspace::flow::paths::flows_dir(lane.path());
     std::fs::write(flows.join("release.yaml"), ONE_AGENT).expect("write");
     std::fs::write(&flow_path, TWO_NODES).expect("write");
 
@@ -1013,7 +1013,7 @@ async fn a_reload_keeps_the_colours_of_the_run(cx: &mut TestAppContext) {
         ws.seed_flow_run_of_for_test(
             here,
             lane.path().join("run"),
-            crate::workspace::flow_request::FlowSource::File(flow_path.clone()),
+            crate::workspace::flow::request::FlowSource::File(flow_path.clone()),
             cx,
         )
     });
@@ -1074,7 +1074,7 @@ async fn a_run_does_not_colour_a_flow_whose_nodes_have_changed(cx: &mut TestAppC
         ws.seed_flow_run_of_for_test(
             here,
             lane.path().join("run"),
-            crate::workspace::flow_request::FlowSource::File(flow_path.clone()),
+            crate::workspace::flow::request::FlowSource::File(flow_path.clone()),
             cx,
         )
     });
@@ -1757,7 +1757,7 @@ async fn the_pointer_over_the_canvas_is_what_suspends_the_policy(cx: &mut TestAp
 #[gpui::test]
 async fn two_panes_hand_the_policy_back_once(cx: &mut TestAppContext) {
     let (lane, ws, flow_a, wh) = workspace_with_a_flow(cx, LONG_CHAIN);
-    let flow_b = crate::workspace::flow_paths::flows_dir(lane.path()).join("other.yaml");
+    let flow_b = crate::workspace::flow::paths::flows_dir(lane.path()).join("other.yaml");
     std::fs::write(&flow_b, LONG_CHAIN).expect("write the second flow");
 
     let mut vcx = gpui::VisualTestContext::from_window(wh.into(), cx);
@@ -1930,7 +1930,7 @@ async fn removing_the_graphs_worktree_closes_it(cx: &mut TestAppContext) {
     let (_lane, ws, _path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let (other_dir, other) = add_lane_with_a_flow(&ws, wh, cx, "deploy.yaml", ONE_AGENT);
     let mut vcx = gpui::VisualTestContext::from_window(wh.into(), cx);
-    let flow = flow_paths::flows_dir(other_dir.path()).join("deploy.yaml");
+    let flow = crate::workspace::flow::paths::flows_dir(other_dir.path()).join("deploy.yaml");
     ws.update_in(&mut vcx, |ws, window, cx| {
         ws.open_flow_graph(other, &flow, window, cx)
     });

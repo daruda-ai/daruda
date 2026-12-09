@@ -195,7 +195,7 @@ impl MergeModal {
         let git = crate::git_host::GitHost::global(cx);
         let source_repo = git.open(&self.source_repo_root);
         let source_lock_dir = workspace.upgrade().and_then(|ws| {
-            crate::workspace::flow_paths::lane_lock_dir(&ws.read(cx).lock_root, &self.source_path)
+            crate::workspace::flow::paths::lane_lock_dir(&ws.read(cx).lock_root, &self.source_path)
         });
         let target = &self.target_options[self.selected_idx];
         let target_repo = git.open(&target.wt_path);
@@ -303,7 +303,9 @@ impl MergeModal {
                             source_repo
                                 .remove_lane(&source_path, false)
                                 .inspect(|()| {
-                                    crate::workspace::flow_paths::forget_lane_lock(source_lock_dir);
+                                    crate::workspace::flow::paths::forget_lane_lock(
+                                        source_lock_dir,
+                                    );
                                 })
                                 .and_then(|()| {
                                     source_repo.delete_branch(&source_branch_for_removal)

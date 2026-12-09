@@ -93,20 +93,20 @@ impl Workspace {
             cx,
         );
         match outcome {
-            Ok(()) | Err(crate::workspace::flow_file_ops::EditRefusal::NothingToDo) => {
+            Ok(()) | Err(crate::workspace::flow::file_ops::EditRefusal::NothingToDo) => {
                 view.update(cx, |view, cx| view.finish_form_save(selected, window, cx));
                 return true;
             }
             // Not about the edit: a permission or a disk failure is the same thing
             // wherever it happens, and the toast is where the app says it.
-            Err(refusal @ crate::workspace::flow_file_ops::EditRefusal::Io(_)) => {
+            Err(refusal @ crate::workspace::flow::file_ops::EditRefusal::Io(_)) => {
                 view.update(cx, |view, cx| view.save_io_failed(refusal.message(), cx));
                 self.report_edit_refusal(&refusal, cx);
             }
             Err(refusal) => {
                 let message = refusal.message();
                 let issues = match &refusal {
-                    crate::workspace::flow_file_ops::EditRefusal::WouldNotLoad {
+                    crate::workspace::flow::file_ops::EditRefusal::WouldNotLoad {
                         issues, ..
                     } => issues.clone(),
                     _ => Vec::new(),

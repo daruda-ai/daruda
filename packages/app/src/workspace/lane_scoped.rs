@@ -35,8 +35,8 @@ pub(in crate::workspace) struct LaneScoped {
 /// dropped with it. In-flight reads cannot recreate a removed lane's state.
 #[derive(Default)]
 pub(in crate::workspace) struct FlowLaneState {
-    pub history: super::flow_cache::LaneCache<super::flow_history::FlowHistory>,
-    pub list: super::flow_cache::LaneCache<super::flow_browser::listing::FlowListing>,
+    pub history: super::flow::cache::LaneCache<super::flow::history::FlowHistory>,
+    pub list: super::flow::cache::LaneCache<super::flow::browser::listing::FlowListing>,
 }
 
 #[derive(Default)]

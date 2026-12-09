@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use crate::workspace::{
-    flow_browser::RunFilter,
-    flow_history::{FlowHistory, FlowRunEntry},
-    flow_paths::{FlowOrigin, FoundFlow},
-    flow_request::FlowSource,
-    flow_rows::FlowRunRow,
+    flow::browser::RunFilter,
+    flow::history::{FlowHistory, FlowRunEntry},
+    flow::paths::{FlowOrigin, FoundFlow},
+    flow::request::FlowSource,
+    flow::rows::FlowRunRow,
 };
 
 pub(super) const ORIGINS: [Option<FlowOrigin>; 4] = [
@@ -281,7 +281,7 @@ mod tests {
             lane_label: "project / main".into(),
             doing: "build".into(),
             asking: (1..=3)
-                .map(|ask_id| crate::workspace::flow_rows::AskRowData {
+                .map(|ask_id| crate::workspace::flow::rows::AskRowData {
                     ask_id,
                     asked: "build is waiting".into(),
                     tool: "tool".into(),

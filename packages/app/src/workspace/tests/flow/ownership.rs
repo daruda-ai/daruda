@@ -72,7 +72,7 @@ async fn windows_spelling_one_worktree_two_ways_share_its_run(cx: &mut TestAppCo
                 ws.active,
                 &flow_path,
                 crate::workspace::command::flow_picker::FlowPurpose::Run,
-                crate::workspace::flow_request::FlowSelection::default(),
+                crate::workspace::flow::request::FlowSelection::default(),
                 window,
                 cx,
             ));
@@ -130,7 +130,7 @@ async fn windows_spelling_one_worktree_two_ways_share_its_run(cx: &mut TestAppCo
 #[gpui::test]
 async fn a_held_run_blocks_a_second_start_before_its_lock_exists(cx: &mut TestAppContext) {
     let (lane, ws, flow_path, wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
-    let run_dir = crate::workspace::flow_paths::runs_dir(lane.path()).join("first");
+    let run_dir = crate::workspace::flow::paths::runs_dir(lane.path()).join("first");
 
     cx.update_window(wh.into(), |_, window, cx| {
         ws.update(cx, |ws, cx| {
@@ -141,7 +141,7 @@ async fn a_held_run_blocks_a_second_start_before_its_lock_exists(cx: &mut TestAp
                     here,
                     &flow_path,
                     crate::workspace::command::flow_picker::FlowPurpose::Run,
-                    crate::workspace::flow_request::FlowSelection::default(),
+                    crate::workspace::flow::request::FlowSelection::default(),
                     window,
                     cx,
                 ),
@@ -163,7 +163,7 @@ async fn a_held_run_blocks_a_second_start_before_its_lock_exists(cx: &mut TestAp
 #[gpui::test]
 async fn a_run_started_while_the_picker_was_open_is_not_replaced(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, wh) = workspace_with_a_flow(cx, COMMAND_ONLY);
-    let run_dir = crate::workspace::flow_paths::runs_dir(lane.path()).join("elsewhere");
+    let run_dir = crate::workspace::flow::paths::runs_dir(lane.path()).join("elsewhere");
     ws.update(cx, |ws, cx| {
         ws.open_flow_picker(
             ws.active,

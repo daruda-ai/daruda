@@ -524,7 +524,7 @@ async fn a_task_start_whose_flow_file_changed_while_its_card_waits_is_refused(
     let here = fixture.workspace.read_with(cx, |ws, _| {
         ws.lane_for(lane.lane_ref()).unwrap().path.clone()
     });
-    let flows = crate::workspace::flow_paths::flows_dir(&here);
+    let flows = crate::workspace::flow::paths::flows_dir(&here);
     std::fs::create_dir_all(&flows).unwrap();
     let file = flows.join("ship.yaml");
     std::fs::write(&file, flow_asking("plan")).unwrap();

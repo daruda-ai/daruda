@@ -40,7 +40,7 @@ pub(in crate::workspace) enum EvidenceTab {
 
 #[derive(Clone)]
 pub(in crate::workspace) struct HistoryEntry {
-    pub entry: crate::workspace::flow_history::FlowRunEntry,
+    pub entry: crate::workspace::flow::history::FlowRunEntry,
     pub source: Option<PathBuf>,
     pub started_at: Option<std::time::SystemTime>,
     pub elapsed: Option<std::time::Duration>,
@@ -62,7 +62,7 @@ pub(in crate::workspace) struct ExecutionDetail {
     pub content: ExecutionContent,
     pub rail: Vec<HistoryEntry>,
     pub source_only: bool,
-    pub filter: crate::workspace::flow_browser::RunFilter,
+    pub filter: crate::workspace::flow::browser::RunFilter,
 }
 
 mod evidence;
@@ -128,7 +128,7 @@ impl Workspace {
     pub(in crate::workspace) fn set_execution_filter(
         &mut self,
         id: FlowDetailId,
-        filter: crate::workspace::flow_browser::RunFilter,
+        filter: crate::workspace::flow::browser::RunFilter,
         cx: &mut Context<Self>,
     ) {
         if let Some(run) = self.pages.flows.run_mut(id) {

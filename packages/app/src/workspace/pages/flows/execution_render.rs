@@ -5,7 +5,7 @@ use super::{
     execution_detail::Inspection,
 };
 use crate::ui::{DropdownMenu as _, PopupMenuItem, icons, menu_builder};
-use crate::workspace::flow_browser::RunFilter;
+use crate::workspace::flow::browser::RunFilter;
 use crate::{
     surface::strings as s,
     ui::{ButtonVariants as _, Disableable as _, button, theme},

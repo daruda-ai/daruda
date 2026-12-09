@@ -6,9 +6,9 @@ use crate::ui::{
     theme,
 };
 use crate::workspace::{
-    flow_browser::FlowPageSnapshot,
-    flow_browser::{FlowGrouping, FlowTab, RunFilter},
-    flow_paths::FlowOrigin,
+    flow::browser::FlowPageSnapshot,
+    flow::browser::{FlowGrouping, FlowTab, RunFilter},
+    flow::paths::FlowOrigin,
 };
 use gpui::{AnyElement, App, IntoElement, div, prelude::*, px};
 

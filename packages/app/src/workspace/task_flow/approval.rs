@@ -31,7 +31,7 @@ pub(crate) struct TaskFlowApproval {
 pub(crate) struct FlowFileSeen {
     path: PathBuf,
     digest: [u8; 32],
-    included: Vec<crate::workspace::flow_include::IncludeSeen>,
+    included: Vec<crate::workspace::flow::include::IncludeSeen>,
 }
 
 impl FlowFileSeen {
@@ -41,7 +41,7 @@ impl FlowFileSeen {
     fn read(
         path: &Path,
         profile: Option<&str>,
-        sources: Option<&crate::workspace::flow_paths::FlowSources>,
+        sources: Option<&crate::workspace::flow::paths::FlowSources>,
     ) -> Option<(Self, FlowAgents)> {
         use sha2::{Digest as _, Sha256};
         let bytes = std::fs::read(path).ok()?;
@@ -50,7 +50,7 @@ impl FlowFileSeen {
         let (modes, included) = match (std::str::from_utf8(&bytes), sources) {
             (Err(_), _) => (FlowAgents::DoesNotLoad, Vec::new()),
             (Ok(text), Some(sources)) => {
-                let recording = crate::workspace::flow_include::RecordingSources::new(sources);
+                let recording = crate::workspace::flow::include::RecordingSources::new(sources);
                 let modes = permission_modes(daruda_flow::load_with(text, profile, &recording));
                 (modes, recording.into_seen())
             }

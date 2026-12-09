@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::control::result::{ControlError, FlowInputKind, FlowInputProblem, FlowInputProblemKind};
-use crate::workspace::flow_inputs_modal::PendingFlowRun;
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::inputs_modal::PendingFlowRun;
+use crate::workspace::flow::request::FlowSelection;
 
 /// A command that writes the values it was rendered with into the lane.
 const WITH_INPUTS: &str = "\

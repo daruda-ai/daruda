@@ -1,13 +1,13 @@
 //! Submitting a flow, and what the app hands `daruda_flow` when it does.
 //!
-//! The unit tests next to `flow_request.rs` cover the pure pieces; these build
+//! The unit tests next to `flow/request.rs` cover the pure pieces; these build
 //! a real workspace, because the failure this guards against is the one the
 //! engine already caught once at runtime — a request assembled from live
 //! workspace state whose paths were not what the engine requires.
 
 use super::*;
 
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::request::FlowSelection;
 
 /// The engine refuses a relative path *by name*, and it does so after
 /// taking the lock and writing the run directory is no longer possible —
@@ -93,7 +93,7 @@ async fn a_flow_that_does_not_load_leaves_nothing_behind(cx: &mut TestAppContext
     });
     assert!(refused, "a node depending on nothing should not run");
     assert!(
-        !crate::workspace::flow_paths::runs_dir(lane.path()).exists(),
+        !crate::workspace::flow::paths::runs_dir(lane.path()).exists(),
         "a refused submission created a run directory"
     );
 }
@@ -124,14 +124,14 @@ async fn a_lane_whose_folder_is_gone_is_refused_the_same_way_everywhere(cx: &mut
         assert!(
             matches!(
                 refusal,
-                Some(crate::workspace::flow_request::FlowSubmitError::LaneUnresolvable { path })
+                Some(crate::workspace::flow::request::FlowSubmitError::LaneUnresolvable { path })
                     if path == lane.path()
             ),
             "{refusal:?}"
         );
     }
     assert!(
-        !crate::workspace::flow_paths::runs_dir(lane.path()).exists(),
+        !crate::workspace::flow::paths::runs_dir(lane.path()).exists(),
         "a refused submission created a run directory"
     );
 }
@@ -142,7 +142,7 @@ async fn a_lane_whose_folder_is_gone_is_refused_the_same_way_everywhere(cx: &mut
 async fn the_picker_offers_the_flows_in_the_active_lane(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
     std::fs::write(
-        crate::workspace::flow_paths::flows_dir(lane.path()).join("notes.md"),
+        crate::workspace::flow::paths::flows_dir(lane.path()).join("notes.md"),
         "not a flow",
     )
     .expect("write");
@@ -196,7 +196,7 @@ nodes:
 
     let refused = ws.update(cx, |ws, cx| {
         match ws.build_flow_request(ws.active, &flow_path, None, &FlowSelection::default(), cx) {
-            Err(crate::workspace::flow_request::FlowSubmitError::Invalid(issues)) => issues,
+            Err(crate::workspace::flow::request::FlowSubmitError::Invalid(issues)) => issues,
             Err(_) => panic!("refused, but not for the reason under test"),
             Ok(_) => panic!("a flow naming an unconfigured agent was accepted"),
         }
@@ -218,7 +218,7 @@ nodes:
 async fn a_run_owned_by_another_process_is_not_offered_a_stop_button(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let lock_dir = ws.update(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, lane.path())
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, lane.path())
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("create the lock dir");
@@ -279,7 +279,7 @@ async fn a_lock_at_its_new_home_is_found_with_nothing_left_inside_the_tree(
 ) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let lock_dir = ws.update(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, lane.path())
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, lane.path())
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("create the lock dir");
@@ -301,7 +301,7 @@ async fn a_lock_at_its_new_home_is_found_with_nothing_left_inside_the_tree(
         "{lock_dir:?}"
     );
     assert!(
-        !crate::workspace::flow_paths::runs_dir(lane.path())
+        !crate::workspace::flow::paths::runs_dir(lane.path())
             .join(".lock")
             .exists(),
         "the fallback answered, so this proves nothing about the new path"
@@ -436,15 +436,15 @@ async fn a_started_run_updates_the_flow_page_independently_of_the_right_dock(
 #[gpui::test]
 async fn the_panel_reads_past_runs_off_disk_when_its_tab_is_showing(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    let runs = crate::workspace::flow_paths::runs_dir(lane.path());
+    let runs = crate::workspace::flow::paths::runs_dir(lane.path());
     // One that said how it ended, and one that never got to — which is
     // exactly what a crash leaves behind.
-    let done = runs.join(crate::workspace::flow_request::run_id(
+    let done = runs.join(crate::workspace::flow::request::run_id(
         1_786_000_000_000,
         42,
         1,
     ));
-    let crashed = runs.join(crate::workspace::flow_request::run_id(
+    let crashed = runs.join(crate::workspace::flow::request::run_id(
         1_786_000_001_000,
         42,
         1,
@@ -505,7 +505,8 @@ async fn the_panel_reads_past_runs_off_disk_when_its_tab_is_showing(cx: &mut Tes
 #[gpui::test]
 async fn only_a_run_leaving_setup_refreshes_the_history(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, _wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    std::fs::create_dir_all(crate::workspace::flow_paths::runs_dir(lane.path())).expect("runs dir");
+    std::fs::create_dir_all(crate::workspace::flow::paths::runs_dir(lane.path()))
+        .expect("runs dir");
     let started = |node: &str| daruda_flow::event::FlowEvent::NodeStarted {
         node: node.into(),
         attempt: 1,
@@ -629,7 +630,7 @@ nodes:
         "{issues:?}"
     );
     // Stage 1 costs nothing and changes nothing.
-    assert!(!crate::workspace::flow_paths::runs_dir(lane.path()).exists());
+    assert!(!crate::workspace::flow::paths::runs_dir(lane.path()).exists());
 }
 
 /// The panel has a tab, so it needs the rest of the G3 chain: an action,
@@ -818,13 +819,13 @@ fn resume_submission(
     run_dir: &std::path::Path,
     cx: &mut gpui::Context<Workspace>,
 ) -> Result<
-    crate::workspace::flow_request::FlowSubmission,
-    crate::workspace::flow_request::FlowSubmitError,
+    crate::workspace::flow::request::FlowSubmission,
+    crate::workspace::flow::request::FlowSubmitError,
 > {
     let read = ws
         .resume_site(lane)?
         .read(run_dir)
-        .map_err(crate::workspace::flow_request::FlowSubmitError::Resume)?;
+        .map_err(crate::workspace::flow::request::FlowSubmitError::Resume)?;
     ws.resume_request(lane, run_dir, read, cx)
 }
 
@@ -924,7 +925,7 @@ async fn a_run_that_ended_on_purpose_is_not_continued(cx: &mut TestAppContext) {
     assert!(
         matches!(
             refused,
-            Some(crate::workspace::flow_request::FlowSubmitError::Resume(
+            Some(crate::workspace::flow::request::FlowSubmitError::Resume(
                 daruda_flow::resume::ResumeError::NotResumable(_)
             ))
         ),
@@ -953,7 +954,7 @@ async fn the_resumed_run_judges_the_stale_lock_the_same_way_it_judged_the_crash(
             .request
     });
 
-    let lock_dir = crate::workspace::flow_paths::lane_lock_dir(&lock_root, lane.path())
+    let lock_dir = crate::workspace::flow::paths::lane_lock_dir(&lock_root, lane.path())
         .expect("the lane resolves");
     let holder = daruda_flow::lock::read_holder(&lock_dir).expect("the killed run left its lock");
     assert!(
@@ -1048,10 +1049,10 @@ async fn naming_a_flow_while_one_runs_offers_to_stop_it(cx: &mut TestAppContext)
     let (lane, ws, flow_path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
     // A live lock plus a token this process holds: what `open_flow_picker`
     // reads to reach `Stopping`, seeded the same way its own test does.
-    let runs = crate::workspace::flow_paths::runs_dir(lane.path());
+    let runs = crate::workspace::flow::paths::runs_dir(lane.path());
     std::fs::create_dir_all(&runs).expect("runs dir");
     let lock_dir = ws.update(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, lane.path())
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, lane.path())
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");
@@ -1098,7 +1099,7 @@ async fn naming_a_flow_while_one_runs_offers_to_stop_it(cx: &mut TestAppContext)
 #[gpui::test]
 async fn the_stop_prompt_stops_the_run_on_enter_and_leaves_it_on_escape(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    let runs = crate::workspace::flow_paths::runs_dir(lane.path());
+    let runs = crate::workspace::flow::paths::runs_dir(lane.path());
     std::fs::create_dir_all(&runs).expect("runs dir");
 
     let key = |k: &str| gpui::KeyDownEvent {
@@ -1158,7 +1159,7 @@ async fn the_stop_prompt_stops_the_run_on_enter_and_leaves_it_on_escape(cx: &mut
 #[gpui::test]
 async fn a_list_key_in_the_stop_prompt_changes_nothing(cx: &mut TestAppContext) {
     let (lane, ws, _flow_path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
-    let runs = crate::workspace::flow_paths::runs_dir(lane.path());
+    let runs = crate::workspace::flow::paths::runs_dir(lane.path());
     std::fs::create_dir_all(&runs).expect("runs dir");
 
     let key = |k: &str, ch: Option<&str>| gpui::KeyDownEvent {
@@ -1216,7 +1217,7 @@ async fn a_list_key_in_the_stop_prompt_changes_nothing(cx: &mut TestAppContext) 
 async fn the_run_button_on_a_row_does_not_also_open_the_graph(cx: &mut TestAppContext) {
     let (lane, ws, flow_path, wh) = workspace_with_a_flow(cx, ONE_AGENT);
     let lock_dir = ws.update(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, lane.path())
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, lane.path())
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");
@@ -1295,7 +1296,7 @@ async fn a_resumed_run_colours_carried_nodes_from_the_log(cx: &mut TestAppContex
     );
 
     // Make it a run a crash cut off right after `carried` passed.
-    let runs = crate::workspace::flow_paths::runs_dir(lane.path());
+    let runs = crate::workspace::flow::paths::runs_dir(lane.path());
     let run_dir = std::fs::read_dir(&runs)
         .expect("runs")
         .filter_map(Result::ok)
@@ -1326,7 +1327,7 @@ async fn a_resumed_run_colours_carried_nodes_from_the_log(cx: &mut TestAppContex
     // none — and leaves its lock naming a pid that is gone (0 never lives).
     std::fs::remove_file(run_dir.join("DONE")).expect("the end's marker");
     let lock_dir = ws.read_with(cx, |ws, _| {
-        crate::workspace::flow_paths::lane_lock_dir(&ws.lock_root, lane.path())
+        crate::workspace::flow::paths::lane_lock_dir(&ws.lock_root, lane.path())
             .expect("the lane resolves")
     });
     std::fs::create_dir_all(&lock_dir).expect("lock dir");

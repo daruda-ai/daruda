@@ -68,7 +68,7 @@ pub struct FlowWatcherHandle {
 
 /// Spawn the watcher over `dirs` — the flow directories of the active lane, in
 /// any order. `extensions` is what counts as a flow file, passed in rather than
-/// known here so `workspace::flow_paths` stays the one place that decides.
+/// known here so `workspace::flow::paths` stays the one place that decides.
 ///
 /// Returns `(events, handle)`: the pump task takes ownership of `events`, while
 /// the handle stays on `Workspace` so dropping it stops the worker thread.

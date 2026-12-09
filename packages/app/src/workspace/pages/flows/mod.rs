@@ -1,7 +1,7 @@
 //! Flow definitions and execution history, scoped independently of the terminal.
 
 use crate::ui::theme;
-use crate::workspace::flow_browser::{FlowPageSnapshot, FlowTab};
+use crate::workspace::flow::browser::{FlowPageSnapshot, FlowTab};
 use gpui::{AnyElement, IntoElement, prelude::*, px};
 
 mod controls;

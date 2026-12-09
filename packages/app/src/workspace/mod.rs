@@ -53,25 +53,7 @@ mod dock_badge_ops;
 mod dock_refresh;
 mod durable;
 pub(in crate::workspace) mod error;
-mod flow_ask_delivery;
-pub(in crate::workspace) mod flow_ask_modal;
-mod flow_browser;
-pub(in crate::workspace) mod flow_cache;
-mod flow_context;
-mod flow_declared;
-mod flow_events;
-mod flow_file_ops;
-pub(in crate::workspace) mod flow_history;
-mod flow_include;
-pub(in crate::workspace) mod flow_inputs_modal;
-pub(in crate::workspace) mod flow_move_ops;
-mod flow_navigation;
-mod flow_ops;
-mod flow_paths;
-mod flow_pins;
-pub(in crate::workspace) mod flow_request;
-mod flow_rows;
-pub(in crate::workspace) mod flow_runs;
+mod flow;
 mod frame_ops;
 pub(crate) mod github_ops;
 mod group_ops;
@@ -423,8 +405,8 @@ pub struct Workspace {
     /// Command palette, lane switcher and flow picker — see
     /// [`command::overlays::CommandOverlays`].
     pub(in crate::workspace) overlays: command::overlays::CommandOverlays,
-    /// Flow runs and the Flows tab — see [`flow_context::FlowContext`].
-    pub(in crate::workspace) flows: flow_context::FlowContext,
+    /// Flow runs and the Flows tab — see [`flow::context::FlowContext`].
+    pub(in crate::workspace) flows: flow::context::FlowContext,
     /// Lazy per-lane state, removed together by lane and project teardown.
     pub(in crate::workspace) lane_scoped:
         HashMap<daruda_store::project::LaneRef, lane_scoped::LaneScoped>,

@@ -1,7 +1,7 @@
 //! How the app answers the engine's "where is the flow this one includes":
 //! from the same three scopes, with the same precedence, as the picker.
 
-use super::flow_paths::FlowSources;
+use super::paths::FlowSources;
 use daruda_flow::{FlowError, IncludeSource, IncludedFlow, Inspected, LoadedFlow};
 
 impl IncludeSource for FlowSources {

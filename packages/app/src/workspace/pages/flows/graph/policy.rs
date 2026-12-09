@@ -46,7 +46,7 @@ pub(super) fn decide(
     incoming: Result<String, FlowGraphError>,
     shown_text: Option<&str>,
     drawn: Drawn<'_>,
-    sources: Option<&crate::workspace::flow_paths::FlowSources>,
+    sources: Option<&crate::workspace::flow::paths::FlowSources>,
 ) -> Reload {
     let text = match incoming {
         Ok(text) => text,
@@ -104,9 +104,9 @@ fn includes_a_flow(text: &str) -> bool {
 /// wrote ([`FlowGraphModel::collapsed`]).
 pub(super) fn model_from(
     text: &str,
-    sources: Option<&crate::workspace::flow_paths::FlowSources>,
+    sources: Option<&crate::workspace::flow::paths::FlowSources>,
 ) -> Result<FlowGraphModel, FlowGraphError> {
-    match crate::workspace::flow_include::inspect_flow(text, None, sources) {
+    match crate::workspace::flow::include::inspect_flow(text, None, sources) {
         Ok(inspected) => Ok(FlowGraphModel::collapsed(
             &inspected.loaded,
             inspected.issues,

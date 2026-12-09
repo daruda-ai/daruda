@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::workspace::flow_request::FlowSelection;
+use crate::workspace::flow::request::FlowSelection;
 
 /// Included from the same repository folder the including flow sits in.
 const STEPS: &str = "\
@@ -138,7 +138,7 @@ async fn an_edit_looks_up_includes_where_the_graph_was_opened(cx: &mut TestAppCo
     ws.update_in(&mut vcx, |ws, window, cx| {
         ws.open_flow_graph(ws.active, &flow_path, window, cx);
         ws.set_flow_scope(
-            crate::workspace::flow_browser::FlowScope::Worktree(other),
+            crate::workspace::flow::browser::FlowScope::Worktree(other),
             cx,
         );
     });

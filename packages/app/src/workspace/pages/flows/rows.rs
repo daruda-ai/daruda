@@ -6,8 +6,8 @@ use crate::ui::list_table::{self, Column, ListTable};
 use crate::ui::theme::list_metrics as metrics;
 use crate::ui::{Badge, theme, tooltip};
 use crate::workspace::{
-    flow_browser::{FlowGrouping, RunFilter},
-    flow_browser::{FlowLaneSnapshot, FlowPageSnapshot},
+    flow::browser::{FlowGrouping, RunFilter},
+    flow::browser::{FlowLaneSnapshot, FlowPageSnapshot},
 };
 use gpui::{AnyElement, App, Div, IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
@@ -224,7 +224,7 @@ fn run_row(
             }
             RunColumn::Started => {
                 let started = match run {
-                    RunRow::Live(_) => crate::workspace::flow_request::run_started_at(&id)
+                    RunRow::Live(_) => crate::workspace::flow::request::run_started_at(&id)
                         .map(s::flow::run_started_at)
                         .unwrap_or_default(),
                     RunRow::Past(past) => past.started.to_string(),
@@ -309,7 +309,7 @@ fn run_row(
 
 fn run_name(run: RunRow<'_>, id: &str) -> String {
     run.source()
-        .map(crate::workspace::flow_paths::flow_label)
+        .map(crate::workspace::flow::paths::flow_label)
         .unwrap_or_else(|| id.to_owned())
 }
 
@@ -318,7 +318,7 @@ mod tests {
     use super::*;
     #[test]
     fn old_runs_are_named_by_id_not_by_an_unrelated_current_flow() {
-        let past = crate::workspace::flow_history::FlowRunEntry {
+        let past = crate::workspace::flow::history::FlowRunEntry {
             dir: "run-01".into(),
             started: "now".into(),
             report: None,

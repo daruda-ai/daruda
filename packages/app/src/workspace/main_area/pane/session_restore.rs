@@ -1,6 +1,6 @@
 //! Host restore policy survives cold restore without persisting navigation state.
 
-use crate::workspace::flow_navigation::RunOrigin;
+use crate::workspace::flow::navigation::RunOrigin;
 
 #[derive(Default)]
 pub(in crate::workspace) enum SessionRestore {
