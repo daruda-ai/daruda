@@ -56,7 +56,7 @@ impl Workspace {
         }
         // A zoom change swaps the layout out from under any in-flight drag
         // hover; drop it so a stale half-fill overlay does not linger.
-        self.clear_pane_drop_hover(cx);
+        self.main_area.take_pane_drop_hover();
         // Zoom toggles whether the tab counts as "split" for dimming: a
         // zoomed leaf is rendered alone and must show full color; on
         // unzoom the inactive siblings dim again.
@@ -195,7 +195,7 @@ impl Workspace {
             .unwrap_or_else(|| self.active_runtime().tabs[tab_index].layout.first_leaf());
 
         // A pane removal invalidates any in-flight drop-hover target.
-        self.clear_pane_drop_hover(cx);
+        self.main_area.take_pane_drop_hover();
         remove_pane_from_layout(&mut self.tab_at_mut(tab_index).layout, pane_id);
         self.drop_panes(self.active, &[pane_id], window, cx);
 
@@ -244,7 +244,7 @@ impl Workspace {
             .prev_pane(pane_id)
             .unwrap_or_else(|| self.active_runtime().tabs[tab_index].layout.first_leaf());
 
-        self.clear_pane_drop_hover(cx);
+        self.main_area.take_pane_drop_hover();
         remove_pane_from_layout(&mut self.tab_at_mut(tab_index).layout, pane_id);
         self.tab_at_mut(tab_index).last_focused_pane = next_focus;
         if tab_index == self.active_runtime().tabs.active_index() {

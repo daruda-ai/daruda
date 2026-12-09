@@ -93,7 +93,7 @@ impl Workspace {
 
         // Drop any in-flight drag hover so a stale half-fill overlay does
         // not linger on the newly-activated lane.
-        self.clear_pane_drop_hover(cx);
+        self.main_area.take_pane_drop_hover();
 
         // Both runtimes live in the single `runtimes` map — nothing to swap;
         // a lane never activated gets an empty one.

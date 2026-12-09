@@ -154,7 +154,6 @@ fn pane_header(
     is_focused: bool,
     title: SharedString,
     cwd_basename: Option<SharedString>,
-    _is_zoomed: bool,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement {
     let close = crate::ui::button_close(("pane-close", pane_id.0 as usize), cx).on_click(
@@ -257,7 +256,6 @@ pub(in crate::workspace) struct LayoutFrame<'a> {
     pub panes: &'a [Pane],
     pub focused_pane_id: PaneId,
     pub has_splits: bool,
-    pub zoomed_pane_id: Option<PaneId>,
     pub drop_target: Option<(PaneId, DropHalf)>,
     /// The divider being held, if one is — its cursor has to reach past the
     /// few pixels it occupies, since a drag is what pulls the pointer off them.
@@ -275,7 +273,6 @@ pub(in crate::workspace) fn render_layout(
         panes,
         focused_pane_id,
         has_splits,
-        zoomed_pane_id,
         drop_target,
         dragged_divider,
         file_send,
@@ -325,15 +322,7 @@ pub(in crate::workspace) fn render_layout(
 
             if has_splits {
                 let basename = pane.display_cwd();
-                let is_zoomed = zoomed_pane_id == Some(id);
-                root = root.child(pane_header(
-                    id,
-                    is_focused,
-                    pane.title(cx),
-                    basename,
-                    is_zoomed,
-                    cx,
-                ));
+                root = root.child(pane_header(id, is_focused, pane.title(cx), basename, cx));
             }
 
             let content = match &pane.content {

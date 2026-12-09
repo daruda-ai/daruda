@@ -184,7 +184,6 @@ impl Workspace {
                     panes: &runtime.panes,
                     focused_pane_id: id,
                     has_splits: false,
-                    zoomed_pane_id: None,
                     drop_target: None,
                     dragged_divider: None,
                     file_send: &self.file_send_action(),

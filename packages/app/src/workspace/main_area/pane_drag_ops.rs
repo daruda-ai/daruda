@@ -217,7 +217,7 @@ impl Workspace {
     ) {
         // The pane the side tabs show takes a tab whole, with no half to it.
         if self.pane_is_aside(onto) {
-            self.clear_pane_drop_hover(cx);
+            self.main_area.take_pane_drop_hover();
             self.drop_tab_onto_side_content(dragged_tab_id, window, cx);
             return;
         }
@@ -226,7 +226,7 @@ impl Workspace {
         // into the full tree while a synthetic single-leaf zoom layout is
         // showing.
         if self.tab_pane_zoomed() {
-            self.clear_pane_drop_hover(cx);
+            self.main_area.take_pane_drop_hover();
             self.finish_tab_drag(false, cx);
             cx.notify();
             return;
@@ -272,10 +272,10 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Take the drop overlay down, notifying only when one was up: drag
-    /// ends that are not a drop, and every change that swaps the layout
-    /// out from under a hover (a zoom, a tab or lane switch, a pane
-    /// leaving). A caller without `cx` uses `take_pane_drop_hover`.
+    /// Take the drop overlay down, notifying only when one was up. For
+    /// callers with nothing else to repaint, such as a drag end that is not
+    /// a drop; a layout change that already repaints (a tab or lane switch,
+    /// a pane leaving) uses the quiet `MainAreaContext::take_pane_drop_hover`.
     pub(in crate::workspace) fn clear_pane_drop_hover(&mut self, cx: &mut Context<Self>) {
         if self.main_area.take_pane_drop_hover().is_some() {
             cx.notify();
