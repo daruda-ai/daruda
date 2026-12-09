@@ -3,7 +3,11 @@
 
 use crate::workspace::{ContinueFlowSession, OpenFlowHistory, ReturnToFlowExecution};
 
-use gpui::KeyBinding;
+use daruda_store::observability::{
+    error_report::{ErrorReport, ErrorSeverity},
+    log_writer::LogWriter,
+};
+use gpui::{Action, App, KeyBinding};
 
 use crate::workspace::{
     AddFileToInput, AddSelectionToInput, ClosePane, CloseTab, CommitAmend, CommitChanges,
@@ -25,6 +29,36 @@ use crate::workspace::{
 use crate::{CloseProject, OpenFolder, Quit};
 use daruda_terminal::view::{Copy, Paste, SelectAll};
 
+/// Bind one user override. The key string comes unvalidated from
+/// `config.toml`, so a malformed chord is reported and skipped rather
+/// than aborting startup or a live settings reload.
+pub(crate) fn bind_override(key: &str, action: Box<dyn Action>, cx: &mut App) {
+    match KeyBinding::load(key, action, None, false, None, cx) {
+        Ok(binding) => cx.bind_keys([binding]),
+        Err(error) => report_invalid_override(key, &error, cx),
+    }
+}
+
+fn report_invalid_override(key: &str, error: &dyn std::error::Error, cx: &mut App) {
+    let report = ErrorReport::new(crate::surface::strings::error::invalid_keybinding(key))
+        .severity(ErrorSeverity::Warning)
+        .from_error(error)
+        .at(file!(), line!())
+        .dedup(format!("keybinding.invalid.{key}"))
+        .build();
+    // Startup applies overrides before any workspace exists; the log is
+    // then the only sink. A live reload reaches the open workspace.
+    let mut pending = Some(report);
+    crate::window_registry::WindowRegistry::for_each_workspace(cx, |ws, _, cx| {
+        if let Some(report) = pending.take() {
+            ws.report_error(report, cx);
+        }
+    });
+    if let Some(report) = pending {
+        LogWriter::log(report);
+    }
+}
+
 /// Apply user keybinding overrides from config. Each binding is
 /// registered after the built-in defaults, so GPUI's last-wins
 /// matching makes user bindings take priority.
@@ -38,7 +72,7 @@ pub fn apply_keybinding_overrides(
     macro_rules! bind {
         ($key:expr, $name:expr, $cx:expr, $( $action_name:expr => $action:expr ),+ $(,)?) => {
             match $name {
-                $( $action_name => { $cx.bind_keys([KeyBinding::load($key, Box::new($action), None, false, None, $cx).expect("valid keybinding override")]); } )+
+                $( $action_name => bind_override($key, Box::new($action), $cx), )+
                 _ => {}
             }
         };
@@ -64,15 +98,7 @@ pub fn apply_keybinding_overrides(
         if let Some(stripped) = name_str.strip_prefix("open_settings.")
             && let Some(section) = daruda_config::BuiltinSection::from_slug(stripped)
         {
-            cx.bind_keys([KeyBinding::load(
-                key_str,
-                Box::new(OpenSettings(section)),
-                None,
-                false,
-                None,
-                cx,
-            )
-            .expect("valid keybinding override")]);
+            bind_override(key_str, Box::new(OpenSettings(section)), cx);
             continue;
         }
 
@@ -326,6 +352,27 @@ mod tests {
             daruda_config::BuiltinSection::default(),
             daruda_config::BuiltinSection::General,
         );
+    }
+
+    /// A malformed chord in `config.toml` must not abort startup; the valid
+    /// overrides beside it still bind. Covers the generic table, the slot
+    /// tables, and the dotted `open_settings.*` path.
+    #[gpui::test]
+    fn malformed_override_is_skipped_and_valid_ones_bind(cx: &mut gpui::TestAppContext) {
+        let bindings = std::collections::HashMap::from([
+            ("foo-x".to_string(), "new_tab".to_string()),
+            ("foo-y".to_string(), "activate_tab_1".to_string()),
+            ("foo-z".to_string(), "open_settings.general".to_string()),
+            ("cmd-shift-9".to_string(), "new_tab".to_string()),
+        ]);
+        cx.update(|cx| {
+            apply_keybinding_overrides(&bindings, cx);
+            let keymap = cx.key_bindings();
+            let keymap = keymap.borrow();
+            let bound: Vec<_> = keymap.bindings().collect();
+            assert_eq!(bound.len(), 1, "only the valid chord binds");
+            assert!(bound[0].action().partial_eq(&NewTab));
+        });
     }
 
     #[test]

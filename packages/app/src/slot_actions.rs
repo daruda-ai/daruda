@@ -68,111 +68,75 @@ macro_rules! tab_slot_table {
     (@try_bind_override $key:expr, $name:expr, $cx:expr) => {{
         match $name {
             "activate_tab_1" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab1),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_2" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab2),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_3" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab3),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_4" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab4),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_5" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab5),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_6" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab6),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_7" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab7),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_8" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab8),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_tab_9" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateTab9),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             _ => false,
@@ -306,111 +270,75 @@ macro_rules! lane_slot_table {
     (@try_bind_override $key:expr, $name:expr, $cx:expr) => {{
         match $name {
             "activate_lane_1" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane1),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_2" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane2),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_3" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane3),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_4" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane4),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_5" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane5),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_6" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane6),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_7" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane7),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_8" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane8),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             "activate_lane_9" => {
-                $cx.bind_keys([::gpui::KeyBinding::load(
+                $crate::surface::action_map::bind_override(
                     $key,
                     Box::new($crate::workspace::ActivateLane9),
-                    None,
-                    false,
-                    None,
                     $cx,
-                )
-                .expect("valid keybinding override")]);
+                );
                 true
             }
             _ => false,
