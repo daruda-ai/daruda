@@ -1,6 +1,7 @@
 //! Execution results owned by the process, independent of transport types.
 use daruda_control_types::agent_text::bound_agent_text;
 use daruda_core::text::char_prefix;
+pub(crate) use daruda_store::run_ledger::EndedAs;
 use daruda_store::tasks::{ExecutionRef, Lifecycle, TaskExecution, TaskRecord};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -70,27 +71,6 @@ pub(crate) enum RunState {
     Unreadable {
         reason: String,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum EndedAs {
-    Completed,
-    Failed,
-    Canceled,
-    Stalled,
-    Crashed,
-    Interrupted,
-    Undelivered,
-    Error,
-    BudgetExhausted,
-}
-
-impl EndedAs {
-    /// A flow run that stopped without deciding to, which a resume picks up:
-    /// the ends `daruda_flow::resume::is_resumable` accepts.
-    pub(crate) fn resumable(self) -> bool {
-        matches!(self, Self::Crashed | Self::Stalled)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

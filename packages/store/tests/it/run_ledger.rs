@@ -6,9 +6,9 @@ use std::time::Duration;
 use daruda_runlog::Machine as _;
 use daruda_runlog::testing::{assert_machine_laws, enumerate_crashes, enumerate_crashes_with};
 use daruda_store::run_ledger::{
-    DIRECTORY_HOLD, EntryState, LedgerEnd, LedgerEndedAs, LedgerKey, LedgerPointers,
-    LedgerRejected, ReleaseReason, RunLedgerEvent, RunLedgerMachine, RunLedgerState,
-    RunLedgerStore, RunLocation, UNREPORTED_MAX,
+    DIRECTORY_HOLD, EndedAs, EntryState, LedgerEnd, LedgerKey, LedgerPointers, LedgerRejected,
+    ReleaseReason, RunLedgerEvent, RunLedgerMachine, RunLedgerState, RunLedgerStore, RunLocation,
+    UNREPORTED_MAX,
 };
 use daruda_store::tasks::ExecutionRef;
 
@@ -34,7 +34,7 @@ fn end(what: &str) -> LedgerEnd {
     LedgerEnd {
         what: what.to_owned(),
         why: Some("because".into()),
-        ended_as: LedgerEndedAs::Completed,
+        ended_as: EndedAs::Completed,
         text: Some("answer".into()),
         pointers: LedgerPointers {
             run_dir: Some("/run".into()),

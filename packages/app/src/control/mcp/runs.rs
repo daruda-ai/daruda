@@ -156,17 +156,7 @@ fn convert_as(snapshot: domain::RunSnapshot, resumable: bool) -> wire::RunResult
             pointers,
         } => wire::RunState::Ended {
             resumable,
-            ended_as: match ended_as {
-                domain::EndedAs::Completed => wire::EndedAs::Completed,
-                domain::EndedAs::Failed => wire::EndedAs::Failed,
-                domain::EndedAs::Canceled => wire::EndedAs::Canceled,
-                domain::EndedAs::Stalled => wire::EndedAs::Stalled,
-                domain::EndedAs::Crashed => wire::EndedAs::Crashed,
-                domain::EndedAs::Interrupted => wire::EndedAs::Interrupted,
-                domain::EndedAs::Undelivered => wire::EndedAs::Undelivered,
-                domain::EndedAs::Error => wire::EndedAs::Error,
-                domain::EndedAs::BudgetExhausted => wire::EndedAs::BudgetExhausted,
-            },
+            ended_as,
             text,
             pointers: wire::Pointers {
                 run_dir: pointers.run_dir,

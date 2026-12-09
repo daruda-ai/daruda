@@ -156,7 +156,9 @@ them speaks for the run's end. Closing a window leaves its runs going.
 ### Execution results and provenance
 
 `runs/result.rs` defines the run-owned `RunKey`, `RunSnapshot`, progress,
-waiting state, end reason and artifact pointers. `control/mcp/runs.rs` resolves
+waiting state and artifact pointers. The end reason, `EndedAs`, is
+`daruda_store::run_ledger::EndedAs`, shared unchanged by the ledger and the
+control contract so no layer maps it. `control/mcp/runs.rs` resolves
 external handles and converts these types to `daruda_control_types`; `runs/`
 does not import `control/`, the control protocol or chat views, except
 `daruda_control_types::agent_text`: answer bounds are control-contract policy

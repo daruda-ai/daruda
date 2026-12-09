@@ -15,7 +15,7 @@ pub use machine::RunLedgerMachine;
 pub use store::{Answered, LedgerBarrier, MarkHold, RunLedgerError, RunLedgerStore};
 pub(crate) use types::DirectoryHolds;
 pub use types::{
-    EntryState, LedgerEnd, LedgerEndedAs, LedgerKey, LedgerPointers, LedgerRejected, RecordedEnd,
+    EndedAs, EntryState, LedgerEnd, LedgerKey, LedgerPointers, LedgerRejected, RecordedEnd,
     ReleaseReason, RunLedgerEntry, RunLedgerEvent, RunLedgerState, RunLocation,
 };
 

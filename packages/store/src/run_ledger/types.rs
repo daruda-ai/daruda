@@ -26,9 +26,12 @@ pub struct RunLocation {
     pub lock_dir: Option<PathBuf>,
 }
 
+/// How a flow run or a Task execution ended: the one vocabulary the ledger
+/// records, the process reports, and the control surface answers with, so
+/// all three serialize it identically.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum LedgerEndedAs {
+pub enum EndedAs {
     Completed,
     Failed,
     Canceled,
@@ -38,6 +41,14 @@ pub enum LedgerEndedAs {
     Undelivered,
     Error,
     BudgetExhausted,
+}
+
+impl EndedAs {
+    /// A flow run that stopped without deciding to, which a resume picks up:
+    /// the ends `daruda_flow::resume::is_resumable` accepts.
+    pub fn resumable(self) -> bool {
+        matches!(self, Self::Crashed | Self::Stalled)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +72,7 @@ pub struct LedgerEnd {
     pub what: String,
     #[serde(default)]
     pub why: Option<String>,
-    pub ended_as: LedgerEndedAs,
+    pub ended_as: EndedAs,
     #[serde(default)]
     pub text: Option<String>,
     #[serde(default)]

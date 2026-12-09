@@ -316,7 +316,7 @@ async fn an_unreadable_task_log_keeps_a_reported_task_in_scope(cx: &mut TestAppC
 /// nothing to deliver; the next start releases it instead of keeping it.
 #[gpui::test]
 fn a_reported_flow_whose_release_never_landed_is_released_on_restart(cx: &mut TestAppContext) {
-    use daruda_store::run_ledger::{LedgerEnd, LedgerEndedAs, LedgerKey, RunLedgerEvent};
+    use daruda_store::run_ledger::{LedgerEnd, LedgerKey, RunLedgerEvent};
     let (dirs, lane) = (Dirs::new(), Lane::new());
     let key = LedgerKey::Flow {
         run_id: "reported".into(),
@@ -336,7 +336,7 @@ fn a_reported_flow_whose_release_never_landed_is_released_on_restart(cx: &mut Te
             end: LedgerEnd {
                 what: "Restarted".into(),
                 why: None,
-                ended_as: LedgerEndedAs::Completed,
+                ended_as: EndedAs::Completed,
                 text: None,
                 pointers: Default::default(),
             },

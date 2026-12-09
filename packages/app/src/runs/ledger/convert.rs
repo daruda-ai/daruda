@@ -1,10 +1,8 @@
 //! The run-owned types and their store-level twins the ledger records.
 
-use daruda_store::run_ledger::{
-    LedgerEnd, LedgerEndedAs, LedgerKey, LedgerPointers, RunLedgerEvent, RunLocation,
-};
+use daruda_store::run_ledger::{LedgerEnd, LedgerKey, LedgerPointers, RunLedgerEvent, RunLocation};
 
-use crate::runs::result::{EndedAs, FlowRunLocation, Pointers, RunKey, RunSnapshot, RunState};
+use crate::runs::result::{FlowRunLocation, Pointers, RunKey, RunSnapshot, RunState};
 
 pub(super) fn ledger_key(key: &RunKey) -> LedgerKey {
     match key {
@@ -58,17 +56,7 @@ pub(super) fn ledger_end(snapshot: &RunSnapshot) -> Option<LedgerEnd> {
     Some(LedgerEnd {
         what: snapshot.what.clone(),
         why: snapshot.why.clone(),
-        ended_as: match ended_as {
-            EndedAs::Completed => LedgerEndedAs::Completed,
-            EndedAs::Failed => LedgerEndedAs::Failed,
-            EndedAs::Canceled => LedgerEndedAs::Canceled,
-            EndedAs::Stalled => LedgerEndedAs::Stalled,
-            EndedAs::Crashed => LedgerEndedAs::Crashed,
-            EndedAs::Interrupted => LedgerEndedAs::Interrupted,
-            EndedAs::Undelivered => LedgerEndedAs::Undelivered,
-            EndedAs::Error => LedgerEndedAs::Error,
-            EndedAs::BudgetExhausted => LedgerEndedAs::BudgetExhausted,
-        },
+        ended_as: *ended_as,
         text: text.clone(),
         pointers: LedgerPointers {
             run_dir: pointers.run_dir.clone(),
@@ -86,17 +74,7 @@ pub(super) fn snapshot_of(key: RunKey, end: &LedgerEnd) -> RunSnapshot {
         what: end.what.clone(),
         why: end.why.clone(),
         state: RunState::Ended {
-            ended_as: match end.ended_as {
-                LedgerEndedAs::Completed => EndedAs::Completed,
-                LedgerEndedAs::Failed => EndedAs::Failed,
-                LedgerEndedAs::Canceled => EndedAs::Canceled,
-                LedgerEndedAs::Stalled => EndedAs::Stalled,
-                LedgerEndedAs::Crashed => EndedAs::Crashed,
-                LedgerEndedAs::Interrupted => EndedAs::Interrupted,
-                LedgerEndedAs::Undelivered => EndedAs::Undelivered,
-                LedgerEndedAs::Error => EndedAs::Error,
-                LedgerEndedAs::BudgetExhausted => EndedAs::BudgetExhausted,
-            },
+            ended_as: end.ended_as,
             text: end.text.clone(),
             pointers: Pointers {
                 run_dir: end.pointers.run_dir.clone(),

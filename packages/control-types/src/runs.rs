@@ -4,6 +4,10 @@ use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+/// How a run ended. The ledger records the same vocabulary, so the answer a
+/// caller reads and the end recorded for delivery cannot drift apart.
+pub use daruda_store::run_ledger::EndedAs;
+
 /// A concrete execution, or the latest execution of a task.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RunHandle {
@@ -143,20 +147,6 @@ pub enum RunState {
     Unreadable {
         reason: String,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EndedAs {
-    Completed,
-    Failed,
-    Canceled,
-    Stalled,
-    Crashed,
-    Interrupted,
-    Undelivered,
-    Error,
-    BudgetExhausted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

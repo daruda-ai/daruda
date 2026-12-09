@@ -17,7 +17,7 @@ fn end_event(key: LedgerKey, episode: u64) -> RunLedgerEvent {
         end: LedgerEnd {
             what: String::new(),
             why: None,
-            ended_as: LedgerEndedAs::Completed,
+            ended_as: EndedAs::Completed,
             text: None,
             pointers: LedgerPointers::default(),
         },

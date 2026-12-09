@@ -1,4 +1,4 @@
-use super::super::{LedgerEnd, LedgerEndedAs, LedgerPointers};
+use super::super::{EndedAs, LedgerEnd, LedgerPointers};
 use super::*;
 use crate::tasks::ExecutionRef;
 
@@ -17,7 +17,7 @@ fn with_end(state: &mut RunLedgerState, key: LedgerKey, episode: u64) {
         end: LedgerEnd {
             what: String::new(),
             why: None,
-            ended_as: LedgerEndedAs::Completed,
+            ended_as: EndedAs::Completed,
             text: None,
             pointers: LedgerPointers::default(),
         },
