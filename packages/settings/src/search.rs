@@ -80,6 +80,11 @@ const HANDWRITTEN: &[Handwritten] = &[
         &["discord", "token", "pair", "phone", "away"],
     ),
     hand(
+        Anchor::Card(C::RemoteIntegrations),
+        s::remote_channel::telegram,
+        &["telegram", "bot", "token", "pair", "phone", "away"],
+    ),
+    hand(
         Anchor::Page(Section::SessionHosts),
         s::settings::session_host_add,
         &["ssh", "docker", "host", "remote"],

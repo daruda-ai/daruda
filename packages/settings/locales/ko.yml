@@ -495,3 +495,4 @@ control:
 remote_channel:
   slack: "Slack"
   discord: "Discord"
+  telegram: "Telegram"
