@@ -135,3 +135,25 @@ fn an_end_is_resumable_exactly_when_the_engine_would_resume_its_run() {
         );
     }
 }
+
+/// `EndedAs::resumable` is the host's copy of the engine's resume rule;
+/// every run status must get the same answer from both.
+#[test]
+fn ended_as_resumable_agrees_with_the_engine() {
+    use daruda_flow::marker::RunStatus;
+    for status in [
+        RunStatus::Done,
+        RunStatus::Failed,
+        RunStatus::Canceled,
+        RunStatus::Stalled,
+        RunStatus::Running,
+        RunStatus::Crashed,
+        RunStatus::Unknown,
+    ] {
+        assert_eq!(
+            ended_as_of(status).is_some_and(EndedAs::resumable),
+            daruda_flow::resume::is_resumable(status),
+            "{status:?}"
+        );
+    }
+}
