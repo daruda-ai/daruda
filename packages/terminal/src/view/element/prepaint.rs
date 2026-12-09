@@ -35,6 +35,24 @@ pub(super) struct PrepaintMetrics {
     pub(super) line_height: Pixels,
 }
 
+/// The view's selection as this frame reads it, with its anchors already
+/// resolved against the live session.
+struct SelectionSnapshot {
+    selection: ByteSelection,
+    /// `(screen_row, byte)` endpoints; `None` when an anchor left the buffer.
+    resolved: Option<((u32, usize), (u32, usize))>,
+    /// Screen row of the viewport's first line.
+    vp_offset: u32,
+}
+
+/// The IME preedit as this frame reads it, with the grid cursor it is
+/// composed at.
+pub(super) struct PreeditSnapshot {
+    pub(super) text: gpui::SharedString,
+    /// `(col, grid_row)` of the live-grid cursor.
+    pub(super) cursor: Option<(u16, u16)>,
+}
+
 impl TerminalTextElement {
     pub(super) fn do_prepaint(
         &mut self,
@@ -59,15 +77,7 @@ impl TerminalTextElement {
 
         self.shape_viewport_lines(&m, window, cx);
 
-        let (
-            default_bg,
-            shaped_lines,
-            selection,
-            resolved_selection,
-            vp_offset,
-            marked_text,
-            cursor_position,
-        ) = {
+        let (default_bg, shaped_lines, selection, preedit) = {
             let view = self.view.read(cx);
             // Resolve scrollback/viewport anchors against the live session
             // once — the closure below treats the selection as already
@@ -78,17 +88,23 @@ impl TerminalTextElement {
                 let e = end.resolve(&view.session)?;
                 Some((s, e))
             });
+            let vp_offset = view.session.viewport_row_offset();
+            let cursor = view.session.cursor_position();
             (
                 view.session.default_background(),
                 view.line_layouts
                     .iter()
                     .map(|line| line.clone().unwrap_or_default())
                     .collect::<Vec<_>>(),
-                view.state.selection,
-                resolved,
-                view.session.viewport_row_offset(),
-                view.state.marked_text.clone(),
-                view.session.cursor_position(),
+                view.state.selection.map(|selection| SelectionSnapshot {
+                    selection,
+                    resolved,
+                    vp_offset,
+                }),
+                view.state
+                    .marked_text
+                    .clone()
+                    .map(|text| PreeditSnapshot { text, cursor }),
             )
         };
 
@@ -101,10 +117,8 @@ impl TerminalTextElement {
             cx,
         );
 
-        let (marked_text, marked_text_background, preedit_post_shift) = marked_text
-            .and_then(|text| {
-                self.build_marked_text(text, cursor_position, bounds, default_bg, &m, window, cx)
-            })
+        let (marked_text, marked_text_background, preedit_post_shift) = preedit
+            .and_then(|preedit| self.build_marked_text(preedit, bounds, default_bg, &m, window, cx))
             .map(|(text, bg, shift)| (Some(text), Some(bg), shift))
             .unwrap_or((None, None, None));
 
@@ -112,17 +126,8 @@ impl TerminalTextElement {
         let grid_right = grid_right_x(bounds.left(), cell_width_f, cols);
 
         let selection_quads = selection
-            .map(|sel| {
-                self.build_selection_quads(
-                    sel,
-                    resolved_selection,
-                    &shaped_lines,
-                    vp_offset,
-                    grid_right,
-                    bounds,
-                    &m,
-                    cx,
-                )
+            .map(|snapshot| {
+                self.build_selection_quads(snapshot, &shaped_lines, grid_right, bounds, &m, cx)
             })
             .unwrap_or_default();
 
@@ -237,20 +242,20 @@ impl TerminalTextElement {
 
     /// Highlight quads for the selection: the block rectangle for a block
     /// selection, otherwise the selected text of each shaped row.
-    // ALLOW: each input is a distinct value of this frame's snapshot;
-    // bundling them would only rename the call.
-    #[allow(clippy::too_many_arguments)]
     fn build_selection_quads(
         &self,
-        sel: ByteSelection,
-        resolved_selection: Option<((u32, usize), (u32, usize))>,
+        snapshot: SelectionSnapshot,
         shaped_lines: &[ShapedLine],
-        vp_offset: u32,
         grid_right: Pixels,
         bounds: Bounds<Pixels>,
         m: &PrepaintMetrics,
         cx: &mut App,
     ) -> Vec<PaintQuad> {
+        let SelectionSnapshot {
+            selection: sel,
+            resolved: resolved_selection,
+            vp_offset,
+        } = snapshot;
         let line_height = m.line_height;
         let base_cell_width = Some(m.cell_width);
         let highlight = theme::TERMINAL_SEARCH_HIGHLIGHT;

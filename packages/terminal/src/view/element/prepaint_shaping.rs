@@ -18,7 +18,7 @@ use super::super::style::{
 use super::super::text_metrics::{
     byte_index_for_column_in_line, cell_left_x_for_col, shaped_pixel_range_for_cols,
 };
-use super::prepaint::PrepaintMetrics;
+use super::prepaint::{PreeditSnapshot, PrepaintMetrics};
 use super::{PreeditPostShift, TerminalTextElement};
 use crate::ux::theme;
 
@@ -117,19 +117,19 @@ impl TerminalTextElement {
     /// Shape the IME preedit at the cursor, with the background behind it
     /// and the shifted post-caret text. `None` when the preedit is empty or
     /// the cursor is off the viewport.
-    // ALLOW: each input is a distinct value of this frame's snapshot;
-    // bundling them would only rename the call.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn build_marked_text(
         &self,
-        text: SharedString,
-        cursor_position: Option<(u16, u16)>,
+        preedit: PreeditSnapshot,
         bounds: Bounds<Pixels>,
         default_bg: Rgb,
         m: &PrepaintMetrics,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<MarkedText> {
+        let PreeditSnapshot {
+            text,
+            cursor: cursor_position,
+        } = preedit;
         let font_size = m.font_size;
         let line_height = m.line_height;
         let cell_width_f = m.cell_width;
