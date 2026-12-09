@@ -112,9 +112,7 @@ fn acquire(dir: &Path, request: Request, exclusive: bool) -> anyhow::Result<Laun
     let mut staging = tempfile::NamedTempFile::new_in(dir)?;
     serde_json::to_writer(&mut staging, &info)?;
     daruda_core::path::sync_file(staging.as_file())?;
-    staging
-        .persist(&endpoint)
-        .context("publishing desktop endpoint")?;
+    daruda_core::path::persist(staging, &endpoint).context("publishing desktop endpoint")?;
     let (sender, receiver) = mpsc::channel();
     if !request.paths.is_empty() {
         sender.send(request)?;

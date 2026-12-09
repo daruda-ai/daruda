@@ -82,8 +82,7 @@ fn publish(root: &Path, journal: &Journal) -> Result<(), UpdateError> {
     )
     .map_err(io)?;
     daruda_core::path::sync_file(tmp.as_file()).map_err(io)?;
-    tmp.persist(root.join(JOURNAL))
-        .map_err(|error| io(error.error))?;
+    daruda_core::path::persist(tmp, &root.join(JOURNAL)).map_err(io)?;
     Ok(())
 }
 

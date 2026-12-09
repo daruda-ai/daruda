@@ -45,6 +45,7 @@ An OS call that differs by platform has one named gate; domain code calls it.
 | User-typed program names such as `npx`, `claude`, an editor CLI | `daruda_core::process::command_on_path` (Windows PATHEXT shims) |
 | Raw equality/prefix comparisons of paths from different producers | `daruda_core::path::{same_path, is_within, strip_root}` |
 | `File::sync_all` / `File::sync_data` | `daruda_core::path::{sync_file, sync_file_data, sync_dir, sync_file_entry}` |
+| `NamedTempFile::persist` | `daruda_core::path::persist` (retries transient Windows sharing/lock violations) |
 
 Every disk flush goes through `path`'s sync functions. macOS publishes with
 one `F_FULLFSYNC` per device after cheap `fsync`s, not one per handle.

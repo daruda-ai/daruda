@@ -215,15 +215,13 @@ fn publish_binary(dir: &Path, target: &Path, bytes: &[u8]) -> std::io::Result<()
     tmp.flush()?;
     make_executable(tmp.as_file())?;
     daruda_core::path::sync_file_data(tmp.as_file())?;
-    tmp.persist(target).map_err(|e| e.error)?;
+    daruda_core::path::persist(tmp, target)?;
     Ok(())
 }
 
 /// Creates the empty marker through a rename, so it appears whole.
 fn write_marker(dir: &Path, marker: &Path) -> std::io::Result<()> {
-    tempfile::NamedTempFile::new_in(dir)?
-        .persist(marker)
-        .map_err(|e| e.error)?;
+    daruda_core::path::persist(tempfile::NamedTempFile::new_in(dir)?, marker)?;
     Ok(())
 }
 

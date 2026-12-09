@@ -19,6 +19,7 @@ test-support = []
 [dependencies]
 dirs = { workspace = true }
 percent-encoding = "2"
+tempfile = { workspace = true }
 url = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]

@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 pub mod directories;
 mod identity;
 pub mod io_error;
+mod publish;
 mod sync;
 
 pub use identity::{FileId, file_id};
+pub use publish::persist;
 pub use sync::{sync_file, sync_file_data, sync_file_entry};
 
 /// Make a path absolute without requiring it to exist or following symlinks.

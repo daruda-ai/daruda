@@ -216,7 +216,7 @@ fn save_cache(cache_path: &Path, cache: &ActivityCache) -> Result<(), ActivityEr
     let mut tmp = tempfile::NamedTempFile::new_in(parent).map_err(write_err)?;
     tmp.write_all(&bytes).map_err(write_err)?;
     tmp.flush().map_err(write_err)?;
-    tmp.persist(cache_path).map_err(|e| write_err(e.error))?;
+    daruda_core::path::persist(tmp, cache_path).map_err(write_err)?;
     Ok(())
 }
 

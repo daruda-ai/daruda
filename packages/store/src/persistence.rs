@@ -87,24 +87,7 @@ fn write_json_atomic<T: Serialize>(dir: &Path, target: &Path, value: &T) -> std:
     tmp.write_all(json.as_bytes())?;
     tmp.flush()?;
     daruda_core::path::sync_file(tmp.as_file())?;
-    for attempt in 0..4 {
-        match tmp.persist(target) {
-            Ok(_) => return Ok(()),
-            Err(error) => {
-                if !matches!(
-                    daruda_core::path::io_error::classify(&error.error),
-                    daruda_core::path::io_error::FileAccessFailure::SharingViolation
-                        | daruda_core::path::io_error::FileAccessFailure::LockViolation
-                ) || attempt == 3
-                {
-                    return Err(error.error);
-                }
-                tmp = error.file;
-                std::thread::sleep(std::time::Duration::from_millis(25 * (attempt + 1)));
-            }
-        }
-    }
-    Ok(())
+    daruda_core::path::persist(tmp, target)
 }
 
 /// Compatibility root for configuration, accounts and existing feature data.

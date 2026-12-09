@@ -483,7 +483,7 @@ fn write_config_text_atomic(
     {
         return Ok(false);
     }
-    temp.persist(&write_path)
-        .map_err(|e| format!("failed to replace config: {}", e.error))?;
+    daruda_core::path::persist(temp, &write_path)
+        .map_err(|e| format!("failed to replace config: {e}"))?;
     Ok(true)
 }

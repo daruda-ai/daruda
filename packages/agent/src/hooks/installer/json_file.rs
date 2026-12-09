@@ -134,7 +134,7 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), InstallerErr
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
     tmp.write_all(bytes)?;
     tmp.flush()?;
-    tmp.persist(path).map_err(|e| InstallerError::Io(e.error))?;
+    daruda_core::path::persist(tmp, path).map_err(InstallerError::Io)?;
     Ok(())
 }
 

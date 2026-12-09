@@ -118,8 +118,7 @@ impl Ownership {
         serde_json::to_writer(&mut temp, &runtime)
             .map_err(|e| SocketError::Io(std::io::Error::other(e)))?;
         daruda_core::path::sync_file(temp.as_file()).map_err(SocketError::Io)?;
-        temp.persist(&self.runtime)
-            .map_err(|e| SocketError::Io(e.error))?;
+        daruda_core::path::persist(temp, &self.runtime).map_err(SocketError::Io)?;
         Ok(())
     }
 }

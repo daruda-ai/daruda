@@ -110,8 +110,7 @@ fn lease_file(directory: &Path) -> Result<File, PreparationError> {
 pub(super) fn write_receipt(path: &Path, version: &str) -> Result<(), PreparationError> {
     let mut file = tempfile::NamedTempFile::new_in(path.parent().expect("receipt parent"))?;
     file.write_all(version.as_bytes())?;
-    file.persist(path)
-        .map_err(|error| PreparationError::from(error.error))?;
+    daruda_core::path::persist(file, path).map_err(PreparationError::from)?;
     Ok(())
 }
 

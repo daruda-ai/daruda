@@ -226,7 +226,7 @@ pub(crate) fn write(
     use std::io::Write;
     temp.write_all(doc.to_string().as_bytes())?;
     daruda_core::path::sync_file(temp.as_file())?;
-    temp.persist(&physical).map_err(|e| e.error)?;
+    daruda_core::path::persist(temp, &physical)?;
     Ok(())
 }
 

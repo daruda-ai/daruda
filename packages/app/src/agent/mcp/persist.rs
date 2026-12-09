@@ -341,8 +341,7 @@ pub fn write_atomic(path: &Path, value: &Value) -> Result<(), McpPersistError> {
     tmp.as_file_mut().write_all(formatted.as_bytes())?;
     tmp.as_file_mut().write_all(b"\n")?;
     daruda_core::path::sync_file(tmp.as_file())?;
-    tmp.persist(path)
-        .map_err(|e| McpPersistError::Io(e.error))?;
+    daruda_core::path::persist(tmp, path).map_err(McpPersistError::Io)?;
     Ok(())
 }
 

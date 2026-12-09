@@ -217,8 +217,7 @@ pub fn write_atomic(path: &Path, value: &StatusFile) -> Result<(), StatusFileErr
     )?;
     tmp.write_all(&bytes)?;
     tmp.flush()?;
-    tmp.persist(path)
-        .map_err(|e| StatusFileError::Io(e.error))?;
+    daruda_core::path::persist(tmp, path).map_err(StatusFileError::Io)?;
     Ok(())
 }
 
