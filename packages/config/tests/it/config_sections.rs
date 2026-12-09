@@ -192,7 +192,7 @@ fn a_new_presence_key_outranks_the_retired_telegram_one() {
 }
 
 #[test]
-fn explicit_presence_defaults_outrank_legacy_telegram_keys_across_save_paths() {
+fn explicit_presence_keys_outrank_legacy_telegram_keys_through_saves() {
     for source in [
         "[telegram]\nenabled = true\nonly_when_away = true\ndefer_while_active = false\nactive_idle_secs = 90\naway_grace_secs = 30\n[presence]\naway_grace_secs = 10\naway_idle_secs = 30\n",
         "telegram = { enabled = true, only_when_away = true, defer_while_active = false, active_idle_secs = 90, away_grace_secs = 30 }\npresence = { away_grace_secs = 10, away_idle_secs = 30 }\n",

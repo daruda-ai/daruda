@@ -198,9 +198,11 @@ fn legacy_telegram_table_becomes_one_channel() {
     }
 }
 
-/// Saves keep the migrated channel: an unrelated field leaves it synthesized,
-/// and a channel save writes it into `[remote]`, after which later legacy
-/// edits no longer reach it.
+/// Saves keep the migrated channel. While unchanged it stays synthesized
+/// from `[telegram]`, even through a channel save, so older builds that
+/// reject `kind = "telegram"` can still read the config; once the user
+/// changes it, it is written into `[remote]` and later legacy edits no
+/// longer reach it.
 #[test]
 fn migrated_telegram_channel_survives_saves() {
     let dir = tempfile::tempdir().unwrap();
@@ -216,6 +218,25 @@ fn migrated_telegram_channel_survives_saves() {
     assert_eq!(telegram_channels(&config).len(), 1, "unrelated field save");
 
     let channels = daruda_config::Config::load_from(&path).remote.channels;
+    let config = daruda_config::apply_settings_patch_to(
+        &daruda_config::SettingsPatch::RemoteChannels(channels),
+        &path,
+    )
+    .unwrap();
+    assert_eq!(
+        telegram_channels(&config).len(),
+        1,
+        "unchanged channel save"
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("kind = \"telegram\""), "{text}");
+
+    let mut channels = config.remote.channels.clone();
+    for channel in &mut channels {
+        if channel.kind == daruda_config::remote::ChannelKind::Telegram {
+            channel.only_when_away = false;
+        }
+    }
     daruda_config::apply_settings_patch_to(
         &daruda_config::SettingsPatch::RemoteChannels(channels),
         &path,

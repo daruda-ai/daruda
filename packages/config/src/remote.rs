@@ -211,10 +211,32 @@ impl RemoteConfig {
     }
 }
 
+/// A Telegram channel that the document's `[telegram]` table would
+/// synthesize unchanged on the next load is left out: builds before the
+/// Telegram channel kind reject the whole config on `kind = "telegram"`, so
+/// it is written only once the user has changed it.
 pub(crate) fn patch_document(doc: &mut toml_edit::DocumentMut, config: &RemoteConfig) {
+    let synthesized = crate::telegram::legacy_in_document(doc).and_then(|legacy| {
+        let mut others = RemoteConfig {
+            channels: config
+                .channels
+                .iter()
+                .filter(|channel| channel.kind != ChannelKind::Telegram)
+                .cloned()
+                .collect(),
+        };
+        others.adopt_legacy_telegram(&legacy);
+        others
+            .channels
+            .into_iter()
+            .find(|channel| channel.kind == ChannelKind::Telegram)
+    });
     crate::patch_section(doc, "remote", |remote| {
         let mut channels = toml_edit::ArrayOfTables::new();
         for channel in &config.channels {
+            if synthesized.as_ref() == Some(channel) {
+                continue;
+            }
             let mut table = toml_edit::Table::new();
             table["id"] = toml_edit::value(channel.id.clone());
             table["kind"] = toml_edit::value(channel.kind.slug());
@@ -263,6 +285,44 @@ mod tests {
         config.channels[0].recipient = None;
         patch_document(&mut doc, &config);
         assert!(!doc.to_string().contains("user_id"));
+    }
+
+    /// An older build rejects the whole config on `kind = "telegram"`, so a
+    /// channel the `[telegram]` table re-creates unchanged is never written;
+    /// once the user changes it, it is.
+    #[test]
+    fn a_telegram_channel_is_written_only_once_it_differs_from_the_legacy_table() {
+        let text = "[telegram]\nenabled = true\nauthorized_chat_id = 42\n";
+        let mut doc: toml_edit::DocumentMut = text.parse().unwrap();
+        let mut config = crate::config_file::deserialize_config(text).unwrap().remote;
+        config
+            .channels
+            .push(ChannelConfig::new("work".into(), ChannelKind::Slack));
+        patch_document(&mut doc, &config);
+        assert!(!doc.to_string().contains("kind = \"telegram\""), "{doc}");
+        let reloaded = crate::config_file::deserialize_config(&doc.to_string()).unwrap();
+        let mut expected = config.clone();
+        expected.channels.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut actual = reloaded.remote;
+        actual.channels.sort_by(|a, b| a.id.cmp(&b.id));
+        assert_eq!(actual, expected);
+
+        let telegram = config
+            .channels
+            .iter_mut()
+            .find(|channel| channel.kind == ChannelKind::Telegram)
+            .unwrap();
+        telegram.only_when_away = false;
+        patch_document(&mut doc, &config);
+        assert!(doc.to_string().contains("kind = \"telegram\""), "{doc}");
+        let reloaded = crate::config_file::deserialize_config(&doc.to_string()).unwrap();
+        assert!(
+            reloaded
+                .remote
+                .channels
+                .iter()
+                .any(|channel| channel.kind == ChannelKind::Telegram && !channel.only_when_away)
+        );
     }
 
     /// Who else reads a conversation is told to the person, not checked: a

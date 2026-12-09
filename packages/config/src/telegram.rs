@@ -1,6 +1,7 @@
 //! The legacy `[telegram]` table, read only to seed a Telegram remote channel
-//! (`remote::RemoteConfig::adopt_legacy_telegram`). Nothing writes it, so the
-//! table stays on disk as the user left it.
+//! (`remote::RemoteConfig::adopt_legacy_telegram`). Saves never rewrite it;
+//! they only remove the timing keys that moved to `[presence]`, so older
+//! builds still find the rest as the user left it.
 
 use serde::Deserialize;
 
@@ -23,6 +24,14 @@ impl Default for LegacyTelegramConfig {
             only_when_away: true,
         }
     }
+}
+
+/// The `[telegram]` table of a config document as a load would read it, or
+/// `None` when it is absent or unreadable.
+pub(crate) fn legacy_in_document(doc: &toml_edit::DocumentMut) -> Option<LegacyTelegramConfig> {
+    let mut document = toml::from_str::<toml::Table>(&doc.to_string()).ok()?;
+    migrate_legacy_timing(&mut document);
+    document.remove("telegram")?.try_into().ok()
 }
 
 /// Migrate before defaults erase whether a new key was explicitly stated.

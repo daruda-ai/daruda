@@ -174,15 +174,17 @@ fn read_config_text(path: &std::path::Path) -> Result<String, ConfigFileError> {
 pub(crate) fn deserialize_config(text: &str) -> Result<Config, toml::de::Error> {
     let mut document = toml::from_str::<toml::Table>(text)?;
     telegram::migrate_legacy_timing(&mut document);
-    // Read here and nowhere else: no save writes `[telegram]`, so the table
-    // stays on disk as the user left it and older builds can still read it.
+    // Read here and nowhere else: no save rewrites `[telegram]`, so older
+    // builds can still read it.
     let legacy_telegram = document
         .remove("telegram")
         .map(toml::Value::try_into::<telegram::LegacyTelegramConfig>)
         .transpose()?;
     let mut config: Config = document.try_into()?;
-    // Synthesized on every load while `[telegram]` remains, so a save that
-    // does not write `[remote]` loses nothing; any save that does persists it.
+    // Synthesized on every load while `[telegram]` remains and `[remote]`
+    // holds no Telegram channel. Saves write that channel only once it differs
+    // from this synthesis (`remote::patch_document`); removing a written one
+    // by hand brings the synthesized one back.
     if let Some(legacy) = legacy_telegram {
         config.remote.adopt_legacy_telegram(&legacy);
     }
