@@ -241,3 +241,100 @@ impl Permission<'_> {
         matches!(self, Permission::Deny)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_owner_shows_its_question_against_the_asking_node_or_the_fixed_gate() {
+        for (label, owner, expected) in [
+            (
+                "a node asks as itself",
+                AskOwner::Node {
+                    node: NodeId::from("build"),
+                    generation: 2,
+                    attempt: 3,
+                },
+                "build",
+            ),
+            (
+                "a fix session asks as its gate",
+                AskOwner::Fix {
+                    gate: NodeId::from("gate"),
+                },
+                "gate",
+            ),
+        ] {
+            assert_eq!(owner.node(), &NodeId::from(expected), "{label}");
+        }
+    }
+
+    #[test]
+    fn only_a_refusal_counts_as_refused() {
+        for (label, answers, expected) in [
+            ("nobody asked", vec![], false),
+            (
+                "allowed and unanswered",
+                vec![AskAnswer::Allowed, AskAnswer::Unanswered],
+                false,
+            ),
+            (
+                "one refusal among allows",
+                vec![AskAnswer::Allowed, AskAnswer::Refused],
+                true,
+            ),
+        ] {
+            let waiting = Waiting {
+                total: Duration::ZERO,
+                answers,
+            };
+            assert_eq!(waiting.any_refused(), expected, "{label}");
+        }
+    }
+
+    fn pending() -> (
+        PendingAsk,
+        smol::channel::Receiver<daruda_acp::PermissionDecision>,
+    ) {
+        let (reply, answers) = smol::channel::bounded(1);
+        let ask = PendingAsk {
+            owner: AskOwner::Fix {
+                gate: NodeId::from("gate"),
+            },
+            ask_id: 1,
+            request: AskRequest {
+                tool: "Bash".to_string(),
+                detail: None,
+                options: Vec::new(),
+            },
+            reply,
+        };
+        (ask, answers)
+    }
+
+    /// The reply channel holds one answer: a second one, or one sent after
+    /// the engine stopped waiting, is refused rather than queued.
+    #[test]
+    fn the_first_answer_wins_and_a_closed_question_refuses_more() {
+        let (ask, answers) = pending();
+        assert_eq!(
+            ask.answer(daruda_acp::PermissionDecision::Cancelled),
+            Ok(())
+        );
+        assert_eq!(
+            ask.answer(daruda_acp::PermissionDecision::Cancelled),
+            Err(AskClosed),
+            "a second answer must not land"
+        );
+
+        let (ask, answers_dropped) = pending();
+        drop(answers_dropped);
+        assert_eq!(
+            ask.answer(daruda_acp::PermissionDecision::Cancelled),
+            Err(AskClosed),
+            "an abandoned question takes no answer"
+        );
+        drop(answers);
+    }
+}

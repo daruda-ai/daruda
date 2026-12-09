@@ -82,3 +82,46 @@ impl CancelToken {
         self.kind() == Some(StopKind::ShutDown)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shutdown_outranks_a_stop_whichever_lands_first() {
+        for (label, shut_down_first) in
+            [("stop then shutdown", false), ("shutdown then stop", true)]
+        {
+            let token = CancelToken::default();
+            assert_eq!(token.kind(), None, "{label}: a fresh token is running");
+            if shut_down_first {
+                token.shut_down();
+                token.cancel();
+            } else {
+                token.cancel();
+                assert_eq!(token.kind(), Some(StopKind::Stop), "{label}");
+                token.shut_down();
+            }
+            assert_eq!(token.kind(), Some(StopKind::ShutDown), "{label}");
+            assert!(token.is_canceled(), "{label}");
+            assert!(token.is_shutting_down(), "{label}");
+        }
+    }
+
+    /// The host holds one clone and the run the other; both see one switch.
+    #[test]
+    fn clones_share_the_switch() {
+        let host = CancelToken::default();
+        let run = host.clone();
+        host.cancel();
+        assert_eq!(run.kind(), Some(StopKind::Stop));
+        assert!(!run.is_shutting_down());
+    }
+
+    #[test]
+    fn canceled_resolves_once_the_switch_is_set() {
+        let token = CancelToken::default();
+        token.cancel();
+        smol::block_on(canceled(&token));
+    }
+}
