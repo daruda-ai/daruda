@@ -77,10 +77,13 @@ impl Workspace {
                     .map(|entry| entry.dir.clone())
             },
             move |ws, dir, cx| {
-                if ws.flow_detail_id() != shown
-                    || ws.active_page() != Some(crate::workspace::pages::Page::Flows)
-                    || !ws.pages.flows.settle_history_request(epoch)
-                {
+                let still_shown = ws.flow_detail_id() == shown
+                    && ws.active_page() == Some(crate::workspace::pages::Page::Flows);
+                if !still_shown {
+                    return;
+                }
+                let settled = ws.pages.flows.settle_history_request(epoch);
+                if !settled {
                     return;
                 }
                 if let Some(dir) = dir {

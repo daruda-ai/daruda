@@ -18,7 +18,6 @@ pub(crate) fn close_all_workspace_windows(cx: &mut App) {
         return;
     }
     cx.spawn(async move |cx| {
-        // SILENT-OK: window or process may exit during async picker / close-loop / registry iteration
         cx.update(|cx| {
             for handle in targets {
                 // SILENT-OK: window or process may exit during async picker / close-loop / registry iteration

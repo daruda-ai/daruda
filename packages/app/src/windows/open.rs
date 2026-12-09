@@ -192,7 +192,6 @@ pub(crate) fn open_project_with_mode(
     // `remove_window` on the next tick targets only the captured handle,
     // never the newcomer.
     cx.spawn(async move |cx| {
-        // SILENT-OK: window or process may exit during async picker / close-loop / registry iteration
         cx.update(|cx| {
             // SILENT-OK: window or process may exit during async picker / close-loop / registry iteration
             let _ = cx.update_window(handle, |_, window, _| {

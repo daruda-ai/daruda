@@ -18,8 +18,8 @@ impl Workspace {
     /// the global's `observe_global` fan-out refreshes every window, so no
     /// extra notify here.
     ///
-    /// Do not call this from a test: `apply_patch` writes the real on-disk
-    /// config with no test-mode redirect.
+    /// In an isolated test process the store's writer targets a temporary
+    /// `config.toml`, so this never rewrites the user's settings.
     pub(in crate::workspace) fn set_stop_on_overage(
         &mut self,
         enabled: bool,
