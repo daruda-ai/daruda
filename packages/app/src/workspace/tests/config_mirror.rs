@@ -62,6 +62,21 @@ async fn apply_config_syncs_all_mirrors(cx: &mut TestAppContext) {
     assert_eq!(after, !before);
 }
 
+/// The toggle is persisted, so the next reload of `config.toml` (any other
+/// setting changing on disk) republishes it instead of reverting it.
+#[gpui::test]
+async fn files_show_hidden_toggle_survives_a_config_reload(cx: &mut TestAppContext) {
+    let (_wh, ws) = build_workspace(cx);
+    let before = ws.read_with(cx, |ws, _| ws.mirrors.files_show_hidden);
+    ws.update(cx, |ws, cx| ws.toggle_files_show_hidden(cx));
+    cx.update(|cx| {
+        cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| store.reload_user())
+    });
+    cx.run_until_parked();
+    let after = ws.read_with(cx, |ws, _| ws.mirrors.files_show_hidden);
+    assert_eq!(after, !before);
+}
+
 /// An OS flip under `ui_preset = "system"`: the appearance arrives as a value
 /// (the platform must not be asked again from inside the observer), the live
 /// theme follows it, and the mirror that gates the file-pane reload moves.

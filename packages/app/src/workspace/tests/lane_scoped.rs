@@ -209,7 +209,7 @@ fn files_filter_invalidation_only_visits_lanes_with_trees(cx: &mut TestAppContex
         &daruda_config::Config::default(),
         Some(daruda_store::project::Project::from_path(root.path())),
     );
-    ws.update(cx, |ws, cx| {
+    let (loaded, unloaded, loaded_cache, unloaded_cache) = ws.update(cx, |ws, cx| {
         let loaded = ws.active;
         let unloaded = add_removable_lane(ws);
         ws.lane_scoped_mut(loaded).files.tree = Some(FileTree::new(root.path().to_path_buf()));
@@ -217,9 +217,12 @@ fn files_filter_invalidation_only_visits_lanes_with_trees(cx: &mut TestAppContex
         let loaded_cache = ws.cached_or_rebuild_visible(loaded);
         let unloaded_cache = ws.cached_or_rebuild_visible(unloaded);
         assert!(ws.lane_file_tree(unloaded).is_none());
-
         ws.toggle_files_show_hidden(cx);
-
+        (loaded, unloaded, loaded_cache, unloaded_cache)
+    });
+    // The toggle persists; invalidation runs in the settings observer.
+    cx.run_until_parked();
+    ws.update(cx, |ws, _| {
         assert!(!std::sync::Arc::ptr_eq(
             &loaded_cache,
             &ws.cached_or_rebuild_visible(loaded)

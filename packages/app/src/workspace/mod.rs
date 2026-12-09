@@ -432,8 +432,8 @@ pub struct Workspace {
     /// Per-lane data and watchers live in `lane_scoped`.
     pub(in crate::workspace) file_tree: left_dock::file_tree_context::FileTreeContext,
     /// Single source of truth for live-reloaded config mirror state.
-    /// `apply_config` is the only update site (other than per-field
-    /// toggle methods like `toggle_files_show_hidden`).
+    /// `apply_config` is the only update site; toggles persist through
+    /// `SettingsStore::apply_patch` and arrive here on the reload.
     pub(in crate::workspace) mirrors: ConfigMirrors,
     /// Scroll handle for the Lanes view card list — shared with the
     /// scrollbar overlay. The view header stays outside the scroll

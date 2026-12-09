@@ -2138,6 +2138,7 @@ error:
   skill_delete_failed: "Skill delete failed"
   skill_invocation_failed: "Skill invocation failed"
   skill_rename_failed: "Skill rename failed"
+  files_show_hidden_save_failed: "Failed to save the hidden-files setting"
   keep_awake_save_failed: "Failed to save the keep-awake mode"
   status_bar_save_failed: "Failed to save status bar toggle"
   usage_save_failed: "Failed to save extra-usage auto-stop"

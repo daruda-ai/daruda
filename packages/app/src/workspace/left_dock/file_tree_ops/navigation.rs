@@ -5,8 +5,9 @@ use crate::workspace::main_area::file_view_pane::DiffSource;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::project::LaneRef;
-use gpui::{Context, ScrollStrategy};
+use gpui::{BorrowAppContext as _, Context, ScrollStrategy};
 
 use crate::files::tree::{EntryId, EntryKind};
 use crate::files::watcher::DebouncedEvent;
@@ -127,15 +128,26 @@ impl Workspace {
         out
     }
 
-    /// Flip `files_show_hidden`, invalidate every cached visible list,
-    /// and request a render. Wired to `FilesToggleHidden`.
+    /// Persist the flipped `left_dock.files_show_hidden`. The settings
+    /// observer then refreshes `mirrors` and invalidates the visible lists
+    /// (`config_passes`), so a later config reload cannot undo the toggle.
+    /// Wired to `FilesToggleHidden`.
     pub(in crate::workspace) fn toggle_files_show_hidden(&mut self, cx: &mut Context<Self>) {
-        self.mirrors.files_show_hidden = !self.mirrors.files_show_hidden;
-        let refs: Vec<_> = self.lane_file_tree_refs().collect();
-        for wt_ref in refs {
-            self.invalidate_visible_files_cache(wt_ref);
+        let show = !self.mirrors.files_show_hidden;
+        let result = cx.update_global::<crate::settings_store::SettingsStore, _>(|store, _| {
+            store.apply_patch(daruda_config::SettingsPatch::FilesShowHidden(show))
+        });
+        if let Err(msg) = result {
+            self.report_error(
+                ErrorReport::new(crate::surface::strings::error::files_show_hidden_save_failed())
+                    .severity(ErrorSeverity::Warning)
+                    .message(msg)
+                    .at(file!(), line!())
+                    .dedup("files.toggle_hidden")
+                    .build(),
+                cx,
+            );
         }
-        cx.notify();
     }
 
     // ------------------------------------------------------------

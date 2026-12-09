@@ -1621,6 +1621,7 @@ error:
   skill_delete_failed: "스킬 삭제 실패"
   skill_invocation_failed: "스킬 실행 실패"
   skill_rename_failed: "스킬 이름 변경 실패"
+  files_show_hidden_save_failed: "숨김 파일 설정을 저장하지 못했습니다"
   keep_awake_save_failed: "절전 방지 모드 저장 실패"
   status_bar_save_failed: "상태바 토글 저장 실패"
   usage_save_failed: "초과 과금 자동 중단 저장 실패"
