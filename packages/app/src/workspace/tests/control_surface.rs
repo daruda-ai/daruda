@@ -4,7 +4,7 @@
 //!
 //! The bridge core is driven directly rather than through the poll loop —
 //! `global.rs`'s loop is HTTP on both ends, and every decision it makes is
-//! already in `BridgeCore` and `telegram::command`.
+//! already in `BridgeCore` and `remote_channel::command`.
 
 use gpui::TestAppContext;
 
@@ -12,7 +12,7 @@ use crate::control::spec::{ControlCommand, Ordinal, ResolvedCommand, UseTarget};
 use crate::remote_channel::bridge::{InboundAction, PaneRef, Routed, Unaimed};
 use crate::telegram::bridge::BridgeCore;
 use crate::telegram::client::{Update, UpdateKind};
-use crate::telegram::command::{Resolution, absorb, resolve_command};
+use crate::remote_channel::command::{Resolution, absorb, resolve_command};
 use crate::test_support::{ControlFixture, workspace_for_control, workspace_with_agent_chat};
 use crate::workspace::SlashClaim;
 use crate::workspace::main_area::pane_tree::PaneId;

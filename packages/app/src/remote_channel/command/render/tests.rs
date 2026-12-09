@@ -1,6 +1,6 @@
 use super::*;
 use crate::remote_channel::bridge::PaneRef;
-use crate::telegram::command::tests::{listing_of, pane};
+use crate::remote_channel::command::tests::{listing_of, pane};
 #[test]
 fn start_handles_do_not_change_phone_confirmation_text() {
     let lane = crate::control::result::LaneHandle {

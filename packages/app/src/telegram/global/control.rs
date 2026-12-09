@@ -10,7 +10,7 @@
 
 use crate::remote_channel::trace;
 use crate::telegram::client;
-use crate::telegram::command;
+use crate::remote_channel::command;
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::observability::log_writer::LogWriter;
 

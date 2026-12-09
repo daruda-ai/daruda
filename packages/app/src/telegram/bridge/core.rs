@@ -85,7 +85,7 @@ impl BridgeCore {
     /// The ordinal table and selected target for the authorized chat. The poll
     /// loop reaches through this to resolve an ordinal against the listing the
     /// user actually saw, and to record the next one.
-    pub fn command_state_mut(&mut self) -> &mut crate::telegram::command::CommandState {
+    pub fn command_state_mut(&mut self) -> &mut crate::remote_channel::command::CommandState {
         self.routing.command_state_mut()
     }
 

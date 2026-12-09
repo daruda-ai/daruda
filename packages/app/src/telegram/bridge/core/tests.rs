@@ -200,7 +200,7 @@ fn tapping_a_list_button_selects_that_target() {
     let mut core = BridgeCore::new(true, Some(42), 0);
     let a = pane(1, 10);
     core.command_state_mut()
-        .record_listing(&crate::telegram::command::tests::listing_of(&[a]));
+        .record_listing(&crate::remote_channel::command::tests::listing_of(&[a]));
     let token = core
         .command_state_mut()
         .listing_token(Ordinal(1))
@@ -465,7 +465,7 @@ fn the_three_token_namespaces_do_not_collide() {
     let (_, (approve, _)) = desk.claim_approval(ApprovalId(1)).unwrap();
 
     assert!(approve.starts_with(APPROVAL_TOKEN_PREFIX));
-    assert!(!approve.starts_with(crate::telegram::command::LISTING_TOKEN_PREFIX));
+    assert!(!approve.starts_with(crate::remote_channel::command::LISTING_TOKEN_PREFIX));
     // A permission token is a bare `Uuid::simple`, so it carries neither
     // prefix and still reaches the permission table.
     assert!(!permission.contains(':'));
