@@ -71,7 +71,9 @@ pub(super) fn merge_bg_runs(runs: &[StyleRun], default_bg: Rgb) -> Vec<BgSpan> {
 /// An empty `runs` slice produces a single full-row `default_bg` span.
 //
 // Slated for transparent-mode background painting; not wired yet.
-// Kept here so the algorithm + invariants survive between then and now.
+// Kept here so the algorithm + invariants survive between then and now;
+// until then only the visual tests' coverage probe calls it.
+#[cfg(any(test, feature = "test-support"))]
 pub(super) fn merge_bg_runs_transparent(
     runs: &[StyleRun],
     total_cols: u16,
