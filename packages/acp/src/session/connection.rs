@@ -1,6 +1,7 @@
 //! Connection handshake and initialization before the prompt queue starts.
 
 use super::*;
+use agent_client_protocol::v1::schema::CreateElicitationResponse;
 
 /// Wall-clock budget for `initialize` and — on a *fresh* session —
 /// `session/new` and the optional `set_mode`. Without this, a hung adapter
@@ -93,68 +94,12 @@ pub(super) async fn run_connection(
         .v1()
         .on_receive_notification(
             async move |notification: CompatSessionNotification, _cx| {
-                // Routing happens before anything is typed: a native subagent's
-                // update has no variant in this schema version, and the SDK
-                // drops what it cannot parse (logged, never surfaced), so the
-                // child's whole run would vanish without this hop.
-                // One lock for both questions, and the advisory is only
-                // asked for on the arm that emits it: `first_legacy_delegation`
-                // spends a once-per-session slot, so asking anywhere else
-                // costs the notice without reporting it.
-                // The rate limit is read here, under the session's dialect, and
-                // only off root traffic: a child's usage is not the account's.
-                let (routed, legacy_delegation, rate_limit) = {
-                    let mut router = notif_router
-                        .lock()
-                        .expect("native subagent router mutex poisoned");
-                    let routed = router.route(&notification.session_id.0, &notification.update);
-                    let legacy = matches!(routed, Routed::Standard(_))
-                        && router.first_legacy_delegation(&notification.update);
-                    let rate_limit = match &routed {
-                        Routed::Standard(update) => match update.as_ref() {
-                            SessionUpdate::UsageUpdate(u) => router.rate_limit(&u.meta),
-                            _ => None,
-                        },
-                        _ => None,
-                    };
-                    (routed, legacy, rate_limit)
-                };
-                match routed {
-                    Routed::Standard(update) => {
-                        // The agent delegated the old way, so the subagent's own
-                        // calls are never sent — the transcript would just show
-                        // an opaque `spawnAgent` and nothing about what ran.
-                        if legacy_delegation {
-                            let _ = notif_tx.unbounded_send(AcpEvent::LegacyDelegation);
-                        }
-                        forward_session_update(
-                            &notification.session_id,
-                            *update,
-                            rate_limit,
-                            &notif_mode_tracker,
-                            &notif_tx,
-                        );
-                    }
-                    Routed::Normalized(updates) => {
-                        for update in updates {
-                            forward_session_update(
-                                &notification.session_id,
-                                update,
-                                None,
-                                &notif_mode_tracker,
-                                &notif_tx,
-                            );
-                        }
-                    }
-                    // An update kind this build does not know is reported and
-                    // skipped: an agent that adds one must not be able to break
-                    // a session that otherwise works.
-                    Routed::Unknown { kind } => {
-                        let _ = notif_tx.unbounded_send(AcpEvent::Notice(format!(
-                            "Ignoring an unrecognized session update from the agent ({kind})."
-                        )));
-                    }
-                }
+                route_session_notification(
+                    notification,
+                    &notif_router,
+                    &notif_mode_tracker,
+                    &notif_tx,
+                );
                 Ok(())
             },
             agent_client_protocol::on_receive_notification!(),
@@ -165,32 +110,14 @@ pub(super) async fn run_connection(
                 let next_permission_id = next_permission_id.clone();
                 let perm_event_tx = perm_event_tx.clone();
                 async move |request: RequestPermissionRequest, responder, connection| {
-                    let id = next_permission_id.fetch_add(1, Ordering::Relaxed);
-                    let (decision_tx, decision_rx) = oneshot::channel::<PermissionDecision>();
-                    permission_parks
-                        .lock()
-                        .expect("permission parks mutex poisoned")
-                        .insert(id, decision_tx);
-
-                    let _ = perm_event_tx.unbounded_send(AcpEvent::PermissionRequested {
-                        id,
-                        request: Box::new(request),
-                    });
-
-                    // Park in a spawned task, NOT in this handler: the SDK runs
-                    // handlers inline on the connection's single dispatch task
-                    // ("the server will not process new messages until this
-                    // handler returns"), so awaiting the host's decision here
-                    // would freeze every update queued behind the request —
-                    // streaming, tool progress, a second permission request —
-                    // until the user answers. Measured by
-                    // `a_parked_permission_request_does_not_stall_update_dispatch`.
-                    // If the sender is dropped (host went away / id reaped on
-                    // shutdown), default to Cancelled — deny by absence.
-                    connection.spawn(async move {
-                        let decision = decision_rx.await.unwrap_or(PermissionDecision::Cancelled);
-                        responder.respond(decision.into_response())
-                    })
+                    park_permission_request(
+                        request,
+                        responder,
+                        &connection,
+                        &permission_parks,
+                        &next_permission_id,
+                        &perm_event_tx,
+                    )
                 }
             },
             agent_client_protocol::on_receive_request!(),
@@ -201,58 +128,15 @@ pub(super) async fn run_connection(
                 let next_question_id = Arc::new(AtomicU64::new(0));
                 let question_event_tx = event_tx.clone();
                 async move |request: CreateElicitationRequest, responder, connection| {
-                    // A host that never claimed questions, or a form with a
-                    // field it has no control for, is answered at once: a
-                    // decline lets the agent ask another way, where a parked
-                    // request nobody renders would hold the turn open forever.
-                    let question = questions_rendered
-                        .then(|| crate::question::QuestionRequest::from_protocol(&request))
-                        .flatten();
-                    let Some(question) = question else {
-                        return responder
-                            .respond(crate::question::QuestionAnswer::Decline.into_response());
-                    };
-                    let id = next_question_id.fetch_add(1, Ordering::Relaxed);
-                    let cancellation = responder.cancellation();
-                    let (answer_tx, answer_rx) = oneshot::channel();
-                    question_parks
-                        .lock()
-                        .expect("question parks mutex poisoned")
-                        .insert(id, answer_tx);
-                    let _ =
-                        question_event_tx.unbounded_send(AcpEvent::QuestionAsked { id, question });
-                    // Parked off the dispatch task for the reason the
-                    // permission handler is; a dropped sender (host gone)
-                    // cancels.
-                    let withdrawn_parks = question_parks.clone();
-                    let withdrawn_tx = question_event_tx.clone();
-                    connection.spawn(async move {
-                        let answer = match futures::future::select(
-                            answer_rx,
-                            std::pin::pin!(cancellation.cancelled()),
-                        )
-                        .await
-                        {
-                            Either::Left((answer, _)) => {
-                                answer.unwrap_or(crate::question::QuestionAnswer::Cancel)
-                            }
-                            Either::Right(((), _)) => {
-                                // The agent took the question back. Unpark it
-                                // first so a late host answer is a no-op, then
-                                // answer with the standard cancellation error.
-                                withdrawn_parks
-                                    .lock()
-                                    .expect("question parks mutex poisoned")
-                                    .remove(&id);
-                                let _ =
-                                    withdrawn_tx.unbounded_send(AcpEvent::QuestionWithdrawn { id });
-                                return responder.respond_with_result(Err(
-                                    agent_client_protocol::Error::request_cancelled(),
-                                ));
-                            }
-                        };
-                        responder.respond(answer.into_response())
-                    })
+                    park_question(
+                        request,
+                        responder,
+                        &connection,
+                        questions_rendered,
+                        &question_parks,
+                        &next_question_id,
+                        &question_event_tx,
+                    )
                 }
             },
             agent_client_protocol::on_receive_request!(),
@@ -268,29 +152,7 @@ pub(super) async fn run_connection(
             // a live, quiet session is normal.
             let _ = event_tx.unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::Handshaking));
             let (capabilities, login_methods, program, resume) =
-                with_connect_timeout("initialize", CONNECT_HANDSHAKE_TIMEOUT, async {
-                    let init = connection
-                        .send_request(
-                            InitializeRequest::new(ProtocolVersion::V1)
-                                .client_capabilities(client_capabilities(capabilities)),
-                        )
-                        .block_task()
-                        .await?;
-                    let capabilities = session_capabilities_from_protocol(&init.agent_capabilities);
-                    let login_methods = parse_login_methods(&init.auth_methods);
-                    let program = init.agent_info.map(|info| info.name);
-
-                    // Gate the requested resume on advertised `session/load` support:
-                    // downgrade to a fresh session (with a Notice) when the agent can't
-                    // replay history, so a resume against a non-load agent no longer
-                    // fails the whole connect.
-                    let (resume, resume_notice) = resume.resolve(capabilities.load)?;
-                    if let Some(notice) = resume_notice {
-                        let _ = event_tx.unbounded_send(AcpEvent::Notice(notice));
-                    }
-                    Ok((capabilities, login_methods, program, resume))
-                })
-                .await?;
+                initialize(&connection, capabilities, resume, &event_tx).await?;
             // Before the branch below: a `session/load` inside it replays the
             // conversation as updates, and those must map under this program.
             let _ = event_tx.unbounded_send(AcpEvent::AgentIdentified {
@@ -305,54 +167,8 @@ pub(super) async fn run_connection(
                 .expect("native subagent router mutex poisoned")
                 .set_adapter(crate::adapter::adapter_for(program.as_deref(), ""));
 
-            // New session, or resume an existing one via session/load. A load
-            // replays the prior conversation as session/update notifications
-            // (handled by the notification handler above) before the response
-            // resolves, so the host rebuilds its items exactly as for a live
-            // turn. Both paths yield the same (session_id, modes, config_options)
-            // and share the set_mode + Connected tail below.
-            let (session_id, mut modes, mut config_options): (
-                SessionId,
-                Option<ModeStateView>,
-                Vec<ConfigOptionView>,
-            ) = match resume {
-                Some(id) => {
-                    let _ = event_tx
-                        .unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::LoadingSession));
-                    with_connect_timeout("session/load", CONNECT_RESUME_LOAD_TIMEOUT, async {
-                        let loaded = connection
-                            .send_request(build_load_session_request(id.clone(), cwd, mcp_servers))
-                            .block_task()
-                            .await?;
-                        Ok((
-                            id,
-                            loaded.modes.as_ref().map(Into::into),
-                            config_options_from_protocol(
-                                loaded.config_options.as_deref().unwrap_or(&[]),
-                            ),
-                        ))
-                    })
-                    .await?
-                }
-                None => {
-                    let _ = event_tx
-                        .unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::CreatingSession));
-                    with_connect_timeout("session/new", CONNECT_HANDSHAKE_TIMEOUT, async {
-                        let new_session = connection
-                            .send_request(build_new_session_request(cwd, mcp_servers))
-                            .block_task()
-                            .await?;
-                        Ok((
-                            new_session.session_id.clone(),
-                            new_session.modes.as_ref().map(Into::into),
-                            config_options_from_protocol(
-                                new_session.config_options.as_deref().unwrap_or(&[]),
-                            ),
-                        ))
-                    })
-                    .await?
-                }
-            };
+            let (session_id, mut modes, mut config_options) =
+                open_session(&connection, resume, cwd, mcp_servers, &event_tx).await?;
 
             // A model can rebuild the mode list, so settle it first. This also
             // happens before `Connected`, which is the host's gate for draining
@@ -367,68 +183,14 @@ pub(super) async fn run_connection(
             )
             .await;
 
-            // Apply the host's requested mode on every connect, a `session/load`
-            // included: the host decides which mode a session runs in, so
-            // whatever the adapter reports after a load (`claude-agent-acp`
-            // recomputes it from `settings.json` per launch) does not stand.
-            //
-            // Try each candidate in turn and stop at the first the
-            // adapter both advertises and accepts. A candidate that is not
-            // advertised is skipped without a request; one whose set_mode is
-            // rejected falls through to the next, so a preferred-but-unavailable
-            // mode (e.g. `bypassPermissions`) degrades to its fallback (`auto`)
-            // rather than leaving the session in an arbitrary state.
-            //
-            // Every candidate failing is NON-FATAL: the session already
-            // succeeded and is usable. Leave mode_state.current at the adapter's
-            // real current mode (the chip reflects that), emit a Notice so the
-            // host can log it, and continue to Connected.
-            if let Some(mode_state) = modes.as_mut() {
-                let mut applied = false;
-                let mut last_reject: Option<(String, String)> = None;
-                for id in &initial_modes {
-                    // Not advertised — this candidate can't apply; try the next.
-                    if !mode_state.available.iter().any(|m| &m.id == id) {
-                        continue;
-                    }
-                    // Already in this mode — nothing to send, we're done.
-                    if &mode_state.current == id {
-                        applied = true;
-                        break;
-                    }
-                    let _ = event_tx
-                        .unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::ApplyingMode));
-                    let set_mode_result = with_connect_timeout(
-                        "session/set_mode",
-                        CONNECT_HANDSHAKE_TIMEOUT,
-                        connection
-                            .send_request(SetSessionModeRequest::new(
-                                session_id.clone(),
-                                id.clone(),
-                            ))
-                            .block_task(),
-                    )
-                    .await;
-                    match set_mode_result {
-                        Ok(_) => {
-                            mode_state.current = id.clone();
-                            applied = true;
-                            break;
-                        }
-                        // Rejected — remember it and fall through to the fallback.
-                        Err(e) => last_reject = Some((id.clone(), format!("{e:?}"))),
-                    }
-                }
-                // Only notice when a candidate was actually attempted and rejected
-                // and no later candidate applied — a purely non-advertised list is
-                // forward-compatible silence (matches a non-modes adapter).
-                if !applied && let Some((id, err)) = last_reject {
-                    let _ = event_tx.unbounded_send(AcpEvent::Notice(format!(
-                        "set_mode({id}) on connect failed — session is active in the \
-                         adapter's default mode: {err}"
-                    )));
-                }
-            }
+            apply_initial_modes(
+                &connection,
+                &session_id,
+                &initial_modes,
+                &mut modes,
+                &event_tx,
+            )
+            .await;
 
             // Hand the (post-`set_mode`) state to the tracker before any
             // mode-bearing traffic can reach the host: from here on it is the
@@ -464,6 +226,336 @@ pub(super) async fn run_connection(
         .map_err(|e| AcpClientError::Protocol(AcpFailure::classify(&e)))?;
 
     Ok(())
+}
+
+/// Route one `session/update` through the subagent graph and forward what
+/// it yields to the host.
+fn route_session_notification(
+    notification: CompatSessionNotification,
+    router: &Mutex<NativeSubagentRouter>,
+    mode_tracker: &ModeTracker,
+    event_tx: &UnboundedSender<AcpEvent>,
+) {
+    // Routing happens before anything is typed: a native subagent's
+    // update has no variant in this schema version, and the SDK
+    // drops what it cannot parse (logged, never surfaced), so the
+    // child's whole run would vanish without this hop.
+    // One lock for both questions, and the advisory is only
+    // asked for on the arm that emits it: `first_legacy_delegation`
+    // spends a once-per-session slot, so asking anywhere else
+    // costs the notice without reporting it.
+    // The rate limit is read here, under the session's dialect, and
+    // only off root traffic: a child's usage is not the account's.
+    let (routed, legacy_delegation, rate_limit) = {
+        let mut router = router
+            .lock()
+            .expect("native subagent router mutex poisoned");
+        let routed = router.route(&notification.session_id.0, &notification.update);
+        let legacy = matches!(routed, Routed::Standard(_))
+            && router.first_legacy_delegation(&notification.update);
+        let rate_limit = match &routed {
+            Routed::Standard(update) => match update.as_ref() {
+                SessionUpdate::UsageUpdate(u) => router.rate_limit(&u.meta),
+                _ => None,
+            },
+            _ => None,
+        };
+        (routed, legacy, rate_limit)
+    };
+    match routed {
+        Routed::Standard(update) => {
+            // The agent delegated the old way, so the subagent's own
+            // calls are never sent — the transcript would just show
+            // an opaque `spawnAgent` and nothing about what ran.
+            if legacy_delegation {
+                let _ = event_tx.unbounded_send(AcpEvent::LegacyDelegation);
+            }
+            forward_session_update(
+                &notification.session_id,
+                *update,
+                rate_limit,
+                mode_tracker,
+                event_tx,
+            );
+        }
+        Routed::Normalized(updates) => {
+            for update in updates {
+                forward_session_update(
+                    &notification.session_id,
+                    update,
+                    None,
+                    mode_tracker,
+                    event_tx,
+                );
+            }
+        }
+        // An update kind this build does not know is reported and
+        // skipped: an agent that adds one must not be able to break
+        // a session that otherwise works.
+        Routed::Unknown { kind } => {
+            let _ = event_tx.unbounded_send(AcpEvent::Notice(format!(
+                "Ignoring an unrecognized session update from the agent ({kind})."
+            )));
+        }
+    }
+}
+
+/// Hand a permission request to the host and answer the agent with the
+/// host's decision once it arrives.
+fn park_permission_request(
+    request: RequestPermissionRequest,
+    responder: agent_client_protocol::v1::Responder<RequestPermissionResponse>,
+    connection: &ConnectionTo<Agent>,
+    parks: &PermissionParks,
+    next_id: &AtomicU64,
+    event_tx: &UnboundedSender<AcpEvent>,
+) -> Result<(), agent_client_protocol::Error> {
+    let id = next_id.fetch_add(1, Ordering::Relaxed);
+    let (decision_tx, decision_rx) = oneshot::channel::<PermissionDecision>();
+    parks
+        .lock()
+        .expect("permission parks mutex poisoned")
+        .insert(id, decision_tx);
+
+    let _ = event_tx.unbounded_send(AcpEvent::PermissionRequested {
+        id,
+        request: Box::new(request),
+    });
+
+    // Park in a spawned task, NOT in this handler: the SDK runs
+    // handlers inline on the connection's single dispatch task
+    // ("the server will not process new messages until this
+    // handler returns"), so awaiting the host's decision here
+    // would freeze every update queued behind the request —
+    // streaming, tool progress, a second permission request —
+    // until the user answers. Measured by
+    // `a_parked_permission_request_does_not_stall_update_dispatch`.
+    // If the sender is dropped (host went away / id reaped on
+    // shutdown), default to Cancelled — deny by absence.
+    connection.spawn(async move {
+        let decision = decision_rx.await.unwrap_or(PermissionDecision::Cancelled);
+        responder.respond(decision.into_response())
+    })
+}
+
+/// Hand a form elicitation to the host as a question and answer the agent
+/// with the host's answer, or decline at once when nothing would render it.
+fn park_question(
+    request: CreateElicitationRequest,
+    responder: agent_client_protocol::v1::Responder<CreateElicitationResponse>,
+    connection: &ConnectionTo<Agent>,
+    questions_rendered: bool,
+    parks: &QuestionParks,
+    next_id: &AtomicU64,
+    event_tx: &UnboundedSender<AcpEvent>,
+) -> Result<(), agent_client_protocol::Error> {
+    // A host that never claimed questions, or a form with a
+    // field it has no control for, is answered at once: a
+    // decline lets the agent ask another way, where a parked
+    // request nobody renders would hold the turn open forever.
+    let question = questions_rendered
+        .then(|| crate::question::QuestionRequest::from_protocol(&request))
+        .flatten();
+    let Some(question) = question else {
+        return responder.respond(crate::question::QuestionAnswer::Decline.into_response());
+    };
+    let id = next_id.fetch_add(1, Ordering::Relaxed);
+    let cancellation = responder.cancellation();
+    let (answer_tx, answer_rx) = oneshot::channel();
+    parks
+        .lock()
+        .expect("question parks mutex poisoned")
+        .insert(id, answer_tx);
+    let _ = event_tx.unbounded_send(AcpEvent::QuestionAsked { id, question });
+    // Parked off the dispatch task for the reason the
+    // permission handler is; a dropped sender (host gone)
+    // cancels.
+    let withdrawn_parks = parks.clone();
+    let withdrawn_tx = event_tx.clone();
+    connection.spawn(async move {
+        let answer = match futures::future::select(
+            answer_rx,
+            std::pin::pin!(cancellation.cancelled()),
+        )
+        .await
+        {
+            Either::Left((answer, _)) => answer.unwrap_or(crate::question::QuestionAnswer::Cancel),
+            Either::Right(((), _)) => {
+                // The agent took the question back. Unpark it
+                // first so a late host answer is a no-op, then
+                // answer with the standard cancellation error.
+                withdrawn_parks
+                    .lock()
+                    .expect("question parks mutex poisoned")
+                    .remove(&id);
+                let _ = withdrawn_tx.unbounded_send(AcpEvent::QuestionWithdrawn { id });
+                return responder
+                    .respond_with_result(Err(agent_client_protocol::Error::request_cancelled()));
+            }
+        };
+        responder.respond(answer.into_response())
+    })
+}
+
+/// `initialize`, under the handshake deadline. Returns the agent's
+/// capabilities, login methods and program name, and the resume target
+/// after gating it on the agent's `session/load` support.
+async fn initialize(
+    connection: &ConnectionTo<Agent>,
+    client: ClientCapabilitiesView,
+    resume: SessionResume,
+    event_tx: &UnboundedSender<AcpEvent>,
+) -> Result<
+    (
+        SessionCapabilitiesView,
+        Vec<LoginMethod>,
+        Option<String>,
+        Option<SessionId>,
+    ),
+    agent_client_protocol::Error,
+> {
+    with_connect_timeout("initialize", CONNECT_HANDSHAKE_TIMEOUT, async {
+        let init = connection
+            .send_request(
+                InitializeRequest::new(ProtocolVersion::V1)
+                    .client_capabilities(client_capabilities(client)),
+            )
+            .block_task()
+            .await?;
+        let capabilities = session_capabilities_from_protocol(&init.agent_capabilities);
+        let login_methods = parse_login_methods(&init.auth_methods);
+        let program = init.agent_info.map(|info| info.name);
+
+        // Gate the requested resume on advertised `session/load` support:
+        // downgrade to a fresh session (with a Notice) when the agent can't
+        // replay history, so a resume against a non-load agent no longer
+        // fails the whole connect.
+        let (resume, resume_notice) = resume.resolve(capabilities.load)?;
+        if let Some(notice) = resume_notice {
+            let _ = event_tx.unbounded_send(AcpEvent::Notice(notice));
+        }
+        Ok((capabilities, login_methods, program, resume))
+    })
+    .await
+}
+
+/// New session, or resume an existing one via session/load. A load
+/// replays the prior conversation as session/update notifications
+/// (handled by the notification handler) before the response
+/// resolves, so the host rebuilds its items exactly as for a live
+/// turn. Both paths yield the same (session_id, modes, config_options)
+/// and share the set_mode + Connected tail.
+async fn open_session(
+    connection: &ConnectionTo<Agent>,
+    resume: Option<SessionId>,
+    cwd: PathBuf,
+    mcp_servers: Vec<McpServer>,
+    event_tx: &UnboundedSender<AcpEvent>,
+) -> Result<(SessionId, Option<ModeStateView>, Vec<ConfigOptionView>), agent_client_protocol::Error>
+{
+    match resume {
+        Some(id) => {
+            let _ =
+                event_tx.unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::LoadingSession));
+            with_connect_timeout("session/load", CONNECT_RESUME_LOAD_TIMEOUT, async {
+                let loaded = connection
+                    .send_request(build_load_session_request(id.clone(), cwd, mcp_servers))
+                    .block_task()
+                    .await?;
+                Ok((
+                    id,
+                    loaded.modes.as_ref().map(Into::into),
+                    config_options_from_protocol(loaded.config_options.as_deref().unwrap_or(&[])),
+                ))
+            })
+            .await
+        }
+        None => {
+            let _ =
+                event_tx.unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::CreatingSession));
+            with_connect_timeout("session/new", CONNECT_HANDSHAKE_TIMEOUT, async {
+                let new_session = connection
+                    .send_request(build_new_session_request(cwd, mcp_servers))
+                    .block_task()
+                    .await?;
+                Ok((
+                    new_session.session_id.clone(),
+                    new_session.modes.as_ref().map(Into::into),
+                    config_options_from_protocol(
+                        new_session.config_options.as_deref().unwrap_or(&[]),
+                    ),
+                ))
+            })
+            .await
+        }
+    }
+}
+
+/// Apply the host's requested mode on every connect, a `session/load`
+/// included: the host decides which mode a session runs in, so
+/// whatever the adapter reports after a load (`claude-agent-acp`
+/// recomputes it from `settings.json` per launch) does not stand.
+///
+/// Try each candidate in turn and stop at the first the
+/// adapter both advertises and accepts. A candidate that is not
+/// advertised is skipped without a request; one whose set_mode is
+/// rejected falls through to the next, so a preferred-but-unavailable
+/// mode (e.g. `bypassPermissions`) degrades to its fallback (`auto`)
+/// rather than leaving the session in an arbitrary state.
+///
+/// Every candidate failing is NON-FATAL: the session already
+/// succeeded and is usable. Leave mode_state.current at the adapter's
+/// real current mode (the chip reflects that), emit a Notice so the
+/// host can log it, and continue to Connected.
+async fn apply_initial_modes(
+    connection: &ConnectionTo<Agent>,
+    session_id: &SessionId,
+    initial_modes: &[String],
+    modes: &mut Option<ModeStateView>,
+    event_tx: &UnboundedSender<AcpEvent>,
+) {
+    if let Some(mode_state) = modes.as_mut() {
+        let mut applied = false;
+        let mut last_reject: Option<(String, String)> = None;
+        for id in initial_modes {
+            // Not advertised — this candidate can't apply; try the next.
+            if !mode_state.available.iter().any(|m| &m.id == id) {
+                continue;
+            }
+            // Already in this mode — nothing to send, we're done.
+            if &mode_state.current == id {
+                applied = true;
+                break;
+            }
+            let _ = event_tx.unbounded_send(AcpEvent::ConnectProgress(ConnectPhase::ApplyingMode));
+            let set_mode_result = with_connect_timeout(
+                "session/set_mode",
+                CONNECT_HANDSHAKE_TIMEOUT,
+                connection
+                    .send_request(SetSessionModeRequest::new(session_id.clone(), id.clone()))
+                    .block_task(),
+            )
+            .await;
+            match set_mode_result {
+                Ok(_) => {
+                    mode_state.current = id.clone();
+                    applied = true;
+                    break;
+                }
+                // Rejected — remember it and fall through to the fallback.
+                Err(e) => last_reject = Some((id.clone(), format!("{e:?}"))),
+            }
+        }
+        // Only notice when a candidate was actually attempted and rejected
+        // and no later candidate applied — a purely non-advertised list is
+        // forward-compatible silence (matches a non-modes adapter).
+        if !applied && let Some((id, err)) = last_reject {
+            let _ = event_tx.unbounded_send(AcpEvent::Notice(format!(
+                "set_mode({id}) on connect failed — session is active in the \
+                 adapter's default mode: {err}"
+            )));
+        }
+    }
 }
 
 /// Apply a host-requested model during the handshake. Optional by design: a
