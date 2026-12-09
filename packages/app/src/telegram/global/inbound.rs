@@ -20,17 +20,18 @@ use std::sync::{Arc, Weak};
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::observability::log_writer::LogWriter;
 
-use super::super::client;
 use super::super::keychain;
 use super::bot::{self, Ownership, ReadyBot};
-use super::control::{answer_only, log_unauthorized_inbound, send_command_reply};
-use super::{IDLE_RECHECK, POLL_TIMEOUT_SECS, TelegramBridge};
+use super::control::{answer_only, send_command_reply};
+use super::{IDLE_RECHECK, TelegramBridge};
 use crate::platform::attention::is_app_active;
 use crate::remote_channel::bridge::{InboundAction, RouteResult};
 use crate::remote_channel::trace;
+use crate::remote_channel::transport::telegram::client;
+use crate::remote_channel::transport::telegram::update_trace;
+use crate::remote_channel::transport::telegram::{POLL_TIMEOUT_SECS, log_unauthorized_inbound};
 use crate::settings_store::SettingsStore;
 use crate::surface::strings as s;
-use crate::telegram::update_trace;
 
 #[derive(Debug, PartialEq, Eq)]
 enum ClaimOutcome {

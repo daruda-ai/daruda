@@ -2,7 +2,7 @@
 //! chat and payload, for the poll loop's `inbound` line.
 
 use crate::remote_channel::trace;
-use crate::telegram::client::UpdateKind;
+use crate::remote_channel::transport::telegram::client::UpdateKind;
 
 /// A stable short name per inbound update shape, for the `inbound` line.
 pub(crate) fn kind_name(kind: &UpdateKind) -> &'static str {

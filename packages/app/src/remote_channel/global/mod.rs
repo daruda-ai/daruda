@@ -686,7 +686,7 @@ pub(crate) fn reconcile(cx: &mut App) {
         );
         return;
     }
-    // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+    // WORKAROUND: Telegram still runs through the legacy TelegramBridge, which polls the same bot, until the switch-over - step 5 of the Telegram merge
     // A Telegram channel gets no connection: no worker, keychain read or send.
     let served = || {
         config

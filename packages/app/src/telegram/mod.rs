@@ -1,13 +1,11 @@
 //! Telegram bot bridge — lets a phone receive agent-chat notifications
 //! and reply/approve permissions remotely. Holds the keychain wrapper
 //! for the bot token (non-secret settings live in
-//! `daruda_config::TelegramConfig`), the raw Bot API HTTP client, the
-//! pure routing state machine, the GPUI poll/send wiring, and the
-//! env-gated debug trace the transport loops write to.
+//! `daruda_config::TelegramConfig`), the pure routing state machine, and the
+//! GPUI poll/send wiring. The Bot API client, Markdown conversion and update
+//! tracing live in `crate::remote_channel::transport::telegram`, shared with
+//! the remote-channel transport.
 
 pub mod bridge;
-pub mod client;
 pub mod global;
 pub mod keychain;
-mod markdown;
-mod update_trace;

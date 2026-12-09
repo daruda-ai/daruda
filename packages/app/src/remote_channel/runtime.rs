@@ -2,7 +2,7 @@
 
 use super::{
     keychain, lock,
-    transport::{self, Credentials, HomeEvent, Incoming},
+    transport::{self, Credentials, Delivered, HomeEvent, Incoming},
 };
 use daruda_config::remote::{ChannelConfig, ChannelKind};
 use futures::channel::mpsc::UnboundedSender;
@@ -254,21 +254,26 @@ pub fn start(
                     .expect("a ready worker owns its bot")
                     .0
                     .clone();
-                if !emit(WorkerPayload::Ready(session))
+                if !emit(WorkerPayload::Ready(session.clone()))
                     || !emit(WorkerPayload::Status(Status::Connecting))
                 {
                     return;
                 }
-                let publish = |incoming: Incoming| {
+                let deliver = |incoming: Incoming| {
                     // Paired connections do not enqueue traffic from other channel members.
                     if config.recipient.is_some() && !config.accepts(&incoming.sender) {
                         super::trace::delivery("incoming.rejected", || {
                             format!("connection={} event_id={}", config.id, incoming.event_id)
                         });
-                        return true;
+                        return Delivered::Refused;
                     }
-                    emit(WorkerPayload::Incoming(incoming))
+                    if emit(WorkerPayload::Incoming(incoming)) {
+                        Delivered::Queued
+                    } else {
+                        Delivered::Closed
+                    }
                 };
+                let publish = |incoming| deliver(incoming) != Delivered::Closed;
                 // The page names a person but no conversation; only the paired
                 // person's openings and taps reach the foreground.
                 let publish_home = |event: HomeEvent| {
@@ -294,11 +299,15 @@ pub fn start(
                     ChannelKind::Discord => {
                         gateway.session(&credentials, interrupt, publish, ready)
                     }
-                    // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
-                    ChannelKind::Telegram => {
-                        emit(WorkerPayload::Status(Status::Failed));
-                        return;
-                    }
+                    // The poll waits for the inbox to claim what it handed
+                    // over before asking Telegram past it.
+                    ChannelKind::Telegram => transport::telegram::session(
+                        &credentials,
+                        interrupt,
+                        || session.inbox.snapshot().maximum(&channel_key(config.kind)),
+                        &deliver,
+                        ready,
+                    ),
                 };
                 if stop.load(Ordering::SeqCst) {
                     return;

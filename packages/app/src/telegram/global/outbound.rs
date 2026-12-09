@@ -15,12 +15,14 @@ use crate::remote_channel::cards::{
     Begun, CardId, CardScope, EditOutcome, SendClaim, SendOutcome, Settlement,
 };
 use crate::remote_channel::trace;
+use crate::remote_channel::transport::telegram::client;
 use crate::settings_store::SettingsStore;
 use crate::telegram::bridge::OutboundMsg;
-use crate::telegram::{client, keychain};
+use crate::telegram::keychain;
 
+use super::TelegramBridge;
 use super::bot::ReadyBot;
-use super::{TelegramBridge, html_body, plain_body};
+use crate::remote_channel::transport::telegram::{plain_body, post_formatted};
 
 pub(super) struct QueuedOutbound {
     pub bot: Arc<ReadyBot>,
@@ -570,34 +572,23 @@ fn send(prepared: Prepared) -> Result<SendOutcome<i64>, client::ClientError> {
     sent.map(SendOutcome::Delivered)
 }
 
-/// Post a ping as Telegram HTML, resending it as plain text only when Telegram
-/// refused the markup. Any other failure may have posted the message — a
-/// timeout can land after Telegram took it — and a second copy would offer the
-/// same buttons while only one copy is ever edited when the card settles.
+/// Post a ping through the transport's HTML-then-plain composition, the one
+/// both Telegram paths share.
 fn post_ping(
     message: OutboundMsg,
-    mut post: impl FnMut(
+    post: impl FnMut(
         &str,
         Option<&str>,
         Option<client::InlineKeyboard>,
     ) -> Result<i64, client::ClientError>,
 ) -> Result<i64, client::ClientError> {
     let OutboundMsg {
-        chat_id,
+        chat_id: _,
         header,
         tail,
         keyboard,
     } = message;
-    let html = html_body(&header, &tail);
-    match post(&html, Some("HTML"), keyboard.clone()) {
-        Err(error) if error.is_markup_refusal() => {
-            trace::delivery("send.html_rejected", || {
-                format!("chat_id={chat_id} error={error}")
-            });
-            post(&plain_body(&header, &tail), None, keyboard)
-        }
-        sent => sent,
-    }
+    post_formatted(&header, &tail, keyboard, post)
 }
 
 pub(super) fn spawn_send_task(

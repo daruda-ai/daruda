@@ -19,7 +19,7 @@ use crate::remote_channel::bridge::{
 use crate::remote_channel::cards::CardDesk;
 #[cfg(test)]
 use crate::remote_channel::cards::{APPROVAL_TOKEN_PREFIX, TOKENS_PER_KIND_CAP};
-use crate::telegram::client::{Update, UpdateKind};
+use crate::remote_channel::transport::telegram::client::{Update, UpdateKind};
 
 #[cfg(test)]
 mod tests;

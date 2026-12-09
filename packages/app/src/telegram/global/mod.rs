@@ -31,11 +31,6 @@ use outbound::{QueuedOutbound, spawn_send_task};
 
 use bot::Ownership;
 
-/// Telegram long-poll duration per `getUpdates` call. Telegram
-/// recommends keeping this well under typical proxy/firewall idle
-/// timeouts.
-const POLL_TIMEOUT_SECS: u64 = 25;
-
 /// Sleep between poll attempts while disabled, unpaired, or while another
 /// daruda holds the bot — mirrors `workspace/sync/limits.rs`'s `IDLE_RECHECK`
 /// idle-backoff idiom. A failed fetch waits
@@ -95,7 +90,10 @@ impl TelegramBridge {
     ) -> bool {
         if matches!(delivery, Delivery::Presence { .. }) {
             return Self::notify_with_delivery(
-                plain_body(&header, &MessageTail::Plain(tail)),
+                crate::remote_channel::transport::telegram::plain_body(
+                    &header,
+                    &MessageTail::Plain(tail),
+                ),
                 delivery,
                 cx,
             );
@@ -491,32 +489,6 @@ impl TelegramBridge {
     }
 }
 
-/// The plain-text fallback body for `header`/`tail`: verbatim, no escaping
-/// or markdown parsing. What [`spawn_send_task`] falls back to when the
-/// HTML attempt fails. Split out so the header/tail composition is
-/// unit-testable without a network mock.
-fn plain_body(header: &str, tail: &MessageTail) -> String {
-    let tail_text = match tail {
-        MessageTail::Plain(t) | MessageTail::Markdown(t) => t.as_str(),
-    };
-    format!("{header}\n{tail_text}")
-}
-
-/// The Telegram-HTML body for `header`/`tail`. `header` and a
-/// `MessageTail::Plain` tail are HTML-escaped only, never markdown-parsed;
-/// a `MessageTail::Markdown` tail is run through the full converter — see
-/// [`MessageTail`]'s doc comment (`remote_channel::bridge`) for why running the
-/// markdown parser over plain administrative text (a pane title, a tool
-/// name, a raw command) is wrong, not just unnecessary.
-fn html_body(header: &str, tail: &MessageTail) -> String {
-    let html_header = super::markdown::escape_text(header);
-    let html_tail = match tail {
-        MessageTail::Plain(t) => super::markdown::escape_text(t),
-        MessageTail::Markdown(t) => super::markdown::to_telegram_html(t),
-    };
-    format!("{html_header}\n{html_tail}")
-}
-
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
@@ -702,50 +674,6 @@ mod tests {
             assert!(TelegramBridge::notify_with_delivery("always".into(), Delivery::Presence { away: false }, cx));
             assert!(matches!(outbound.next().now_or_never().flatten(), Some(Outbound::Notice(text)) if text == "always"));
         });
-    }
-
-    #[test]
-    fn plain_body_uses_the_tail_text_verbatim_for_either_variant() {
-        assert_eq!(
-            plain_body("title", &MessageTail::Plain("file: a_b.txt".to_string())),
-            "title\nfile: a_b.txt"
-        );
-        assert_eq!(
-            plain_body("title", &MessageTail::Markdown("**bold**".to_string())),
-            "title\n**bold**"
-        );
-    }
-
-    #[test]
-    fn html_body_escapes_a_plain_tail_but_never_markdown_parses_it() {
-        // The regression this guards: a raw_input summary or pane title
-        // containing incidental markdown-special characters (a file path
-        // with underscores, a shell glob) must render as literal text, not
-        // get reformatted as CommonMark emphasis.
-        let out = html_body(
-            "Deploy: rm -rf *.log",
-            &MessageTail::Plain("file: my_file_name.txt".to_string()),
-        );
-        assert_eq!(out, "Deploy: rm -rf *.log\nfile: my_file_name.txt");
-        assert!(
-            !out.contains("<i>"),
-            "plain tail must not gain emphasis tags"
-        );
-    }
-
-    #[test]
-    fn html_body_markdown_parses_only_the_markdown_tail() {
-        let out = html_body(
-            "project\nagent",
-            &MessageTail::Markdown("**bold** and `code`".to_string()),
-        );
-        assert_eq!(out, "project\nagent\n<b>bold</b> and <code>code</code>");
-    }
-
-    #[test]
-    fn html_body_escapes_html_special_chars_in_the_header() {
-        let out = html_body("A & B <panel>", &MessageTail::Plain("ok".to_string()));
-        assert_eq!(out, "A &amp; B &lt;panel&gt;\nok");
     }
 
     /// `install(cx)` must not double-spawn a poll loop against the same

@@ -225,7 +225,7 @@ const REDACTED_TOKEN: &str = "<redacted>";
 ///
 /// Telegram carries the token in the URL path and every HTTP client puts the
 /// URL it failed on into its `Display`, so the raw string is a live bot
-/// credential — and `crate::telegram::global` writes these to the on-disk log.
+/// credential — and the poll loops write these to the on-disk log.
 fn http_error(token: &str, e: impl std::fmt::Display) -> ClientError {
     ClientError::Transport(e.to_string().replace(token, REDACTED_TOKEN))
 }
@@ -257,11 +257,11 @@ pub fn get_updates(token: &str, offset: i64, timeout_s: u64) -> Result<Vec<Updat
 }
 
 /// Send a text message, optionally with a `parse_mode` (see
-/// `crate::telegram::markdown`) and an inline keyboard.
+/// [`super::markdown`]) and an inline keyboard.
 ///
 /// Markup Telegram cannot parse is refused outright
 /// ([`ClientError::is_markup_refusal`]); retrying without the `parse_mode` is
-/// `global`'s send loop's job.
+/// [`super::post_formatted`]'s job.
 pub fn send_message(
     token: &str,
     chat_id: i64,

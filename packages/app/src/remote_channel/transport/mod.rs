@@ -9,6 +9,7 @@ mod format;
 pub(crate) mod http;
 pub(crate) mod slack;
 pub(crate) mod socket;
+pub(crate) mod telegram;
 
 /// Deliberately not Debug: interaction receipts and credentials are secrets.
 #[derive(Clone)]
@@ -98,8 +99,16 @@ impl std::error::Error for TransportError {}
 
 pub type Result<T> = std::result::Result<T, TransportError>;
 
-// WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
-const TELEGRAM_UNAVAILABLE: &str = "Telegram remote channels are not served yet";
+/// What became of one incoming event a session handed to its worker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Delivered {
+    /// Queued for the foreground, which claims it in the inbox before acting.
+    Queued,
+    /// Not from the paired party: dropped here, never claimed.
+    Refused,
+    /// The worker is gone; the session ends.
+    Closed,
+}
 
 pub fn send(
     kind: ChannelKind,
@@ -120,8 +129,7 @@ pub fn send_recording(
     match kind {
         ChannelKind::Slack => slack::send(credentials, recipient, message, on_sent),
         ChannelKind::Discord => discord::send(credentials, recipient, message, on_sent),
-        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
-        ChannelKind::Telegram => Err(TransportError::Message(TELEGRAM_UNAVAILABLE.into())),
+        ChannelKind::Telegram => telegram::send(credentials, recipient, message, on_sent),
     }
 }
 
@@ -160,14 +168,13 @@ impl std::error::Error for InvalidEventId {}
 /// way at all: on `false` nothing was sent and the label is still owed.
 pub(crate) fn answer_tap(
     kind: ChannelKind,
-    _credentials: &Credentials,
-    _receipt: &str,
-    _label: &str,
+    credentials: &Credentials,
+    receipt: &str,
+    label: &str,
 ) -> Result<bool> {
     match kind {
         ChannelKind::Slack | ChannelKind::Discord => Ok(false),
-        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
-        ChannelKind::Telegram => Err(TransportError::Message(TELEGRAM_UNAVAILABLE.into())),
+        ChannelKind::Telegram => telegram::answer_tap(credentials, receipt, label),
     }
 }
 
@@ -321,10 +328,9 @@ pub fn edit(
     match kind {
         ChannelKind::Slack => slack::edit(credentials, recipient, message_id, original, label),
         ChannelKind::Discord => discord::edit(credentials, recipient, message_id, original, label),
-        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
-        ChannelKind::Telegram => Err(crate::remote_channel::cards::EditFailure::Gone(
-            TELEGRAM_UNAVAILABLE.into(),
-        )),
+        ChannelKind::Telegram => {
+            telegram::edit(credentials, recipient, message_id, original, label)
+        }
     }
 }
 

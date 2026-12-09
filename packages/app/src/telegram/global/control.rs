@@ -8,50 +8,11 @@
 //!
 //! Everything here is `pub(super)`: the poll loop is the only caller.
 
-use crate::remote_channel::trace;
-use crate::telegram::client;
 use crate::remote_channel::command;
+use crate::remote_channel::trace;
+use crate::remote_channel::transport::telegram::client;
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::observability::log_writer::LogWriter;
-
-/// How long one "unauthorized inbound" line suppresses the next.
-///
-/// A bot's username is publicly discoverable, so anyone can send it messages —
-/// and `ErrorReport::dedup` does *not* help here: `LogWriter` writes every
-/// report it is given, and `dedup_key` only merges toasts (see
-/// `workspace::error::toast`). Without a real window, a probing sender writes
-/// one NDJSON line per message and drowns genuine diagnostics.
-const UNAUTHORIZED_LOG_WINDOW: std::time::Duration = std::time::Duration::from_secs(300);
-
-/// Note an inbound from an unpaired chat, at most once per
-/// [`UNAUTHORIZED_LOG_WINDOW`]. Worth recording at all — it is the only signal
-/// that someone found the bot — but not worth one line per message.
-pub(super) fn log_unauthorized_inbound() {
-    use std::sync::Mutex;
-    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-
-    // Ahead of the rate limit on purpose: the limit exists to keep the shared
-    // NDJSON log readable, and an opt-in trace wants every occurrence.
-    trace::delivery("inbound.unauthorized", || "dropped=1".to_string());
-
-    let now = std::time::Instant::now();
-    {
-        let Ok(mut last) = LAST.lock() else {
-            return;
-        };
-        if last.is_some_and(|t| now.duration_since(t) < UNAUTHORIZED_LOG_WINDOW) {
-            return;
-        }
-        *last = Some(now);
-    }
-    LogWriter::log(
-        ErrorReport::new("Telegram message from an unauthorized chat ignored")
-            .severity(ErrorSeverity::Info)
-            .at(file!(), line!())
-            .dedup("telegram.unauthorized")
-            .build(),
-    );
-}
 
 /// Send a command reply. Deliberately does NOT call `record_sent`: that moves
 /// the conversation, so a `/list` answer would silently become the next plain
