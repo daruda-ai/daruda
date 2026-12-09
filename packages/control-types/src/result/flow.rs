@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use super::LaneHandle;
 
 /// Which of the three flow directories a name resolved to. Mirrors
-/// the app's `workspace::flow_paths::FlowOrigin`, private to that module;
-/// the single conversion lives in the app's `workspace::control::ops`.
+/// the app's `workspace::flow::paths::FlowOrigin`, private to the workspace;
+/// the single conversion is `map_origin` in the app's `workspace::control::flow_ops`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FlowOriginKind {

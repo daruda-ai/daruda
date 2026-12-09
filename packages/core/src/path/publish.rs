@@ -13,6 +13,10 @@ const ATTEMPTS: u32 = 4;
 /// On Windows a reader or scanner that opened `target` without delete
 /// sharing makes the rename fail with a sharing or lock violation that
 /// clears within milliseconds, so those failures are retried briefly.
+///
+/// The retries sleep the calling thread for at most 150 ms in total
+/// (25 + 50 + 75 ms across `ATTEMPTS`); callers that persist from the UI
+/// thread accept that bound as a stall on a contended Windows destination.
 pub fn persist(staged: tempfile::NamedTempFile, target: &Path) -> io::Result<()> {
     persist_retrying(staged, target, is_transient, std::thread::sleep)
 }

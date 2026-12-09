@@ -219,12 +219,9 @@ fn ctrlc_handler(on_stop: impl Fn() + Send + 'static) {
 #[cfg(not(unix))]
 fn ctrlc_handler(_on_stop: impl Fn() + Send + 'static) {}
 
-/// A path the engine will accept. `std::path::absolute` normalises without
-/// touching the filesystem, so a directory that does not exist yet — every
-/// run directory, on a first run — still resolves.
 /// Every env var to unset before a command node runs: the union of what
 /// each agent's account strips. The app computes the same thing in
-/// `workspace::flow_request::union_strip_env`.
+/// `workspace::flow::request::union_strip_env`.
 fn strip_env_union(agents: &HashMap<String, daruda_acp::LaunchSpec>) -> Vec<String> {
     let mut names: Vec<String> = agents
         .values()
@@ -235,6 +232,9 @@ fn strip_env_union(agents: &HashMap<String, daruda_acp::LaunchSpec>) -> Vec<Stri
     names
 }
 
+/// A path the engine will accept. `std::path::absolute` normalises without
+/// touching the filesystem, so a directory that does not exist yet — every
+/// run directory, on a first run — still resolves.
 fn absolute(path: PathBuf) -> PathBuf {
     std::path::absolute(&path).unwrap_or(path)
 }

@@ -43,10 +43,6 @@ pub struct RunResult {
     /// granted. It rides on the result because every scheduler call passes
     /// through `Run::accounted_call`, which keeps one accounting path.
     pub waiting: Waiting,
-    /// Whether this call used a second turn to correct its output.
-    ///
-    /// Recorded because it consumes another budget unit: without it, a node
-    /// that only passed on its correction is byte-identical in the record to
     /// How many prompts this call sent, the first included.
     ///
     /// Recorded because every turn past the first spends a budget unit:
