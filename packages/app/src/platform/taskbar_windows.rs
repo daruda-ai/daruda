@@ -50,7 +50,7 @@ pub(super) fn install(cx: &mut gpui::App) {
     if cfg!(test) {
         return;
     }
-    crate::watcher_pumps::spawn_periodic_pump(
+    crate::watchers::pumps::spawn_periodic_pump(
         std::time::Duration::from_millis(500),
         |_| refresh(),
         cx,

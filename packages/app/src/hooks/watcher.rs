@@ -5,12 +5,12 @@
 //! to a [`StatusEvent`] on a `mpsc::Receiver`, which the main loop
 //! pumps into each open Workspace's `ClaudeStatusStore`.
 //!
-//! Same shape as `crate::config_watcher` — non-recursive watch on the
+//! Same shape as `crate::watchers::config` — non-recursive watch on the
 //! parent directory, with rename-via-tempfile handled by listening to
 //! both Create and Modify event kinds.
 //!
 //! FSEvents rescan/drop recovery (sleep/wake) is handled by
-//! [`crate::dir_watch::spawn_dir_watcher`] via [`enumerate_status_dir`].
+//! [`crate::watchers::dir::spawn_dir_watcher`] via [`enumerate_status_dir`].
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -36,7 +36,7 @@ pub enum StatusEvent {
 /// Handles `Remove` → `Removed` and `Create`/`Modify` → `Changed` for `.json`
 /// files. All other event kinds (including unclassified FSEvents noise) are
 /// silently skipped; rescan recovery is handled upstream by
-/// [`crate::dir_watch::spawn_dir_watcher`].
+/// [`crate::watchers::dir::spawn_dir_watcher`].
 fn classify_status_event(event: &notify::Event) -> Vec<StatusEvent> {
     use notify::EventKind;
 
@@ -87,7 +87,7 @@ fn enumerate_status_dir(dir: &std::path::Path) -> Vec<StatusEvent> {
 
 /// Start watching `dir`. Creates the directory if missing so the
 /// notify backend has something to subscribe to. Returns the event
-/// receiver plus a [`crate::dir_watch::DirWatcher`] handle that the caller
+/// receiver plus a [`crate::watchers::dir::DirWatcher`] handle that the caller
 /// must keep alive for as long as it wants events (this watcher is app-global,
 /// so the caller parks the handle for the process lifetime).
 ///
@@ -95,7 +95,10 @@ fn enumerate_status_dir(dir: &std::path::Path) -> Vec<StatusEvent> {
 /// [`enumerate_status_dir`] so events lost during the gap are recovered.
 pub fn spawn_status_watcher(
     dir: PathBuf,
-) -> (mpsc::Receiver<StatusEvent>, crate::dir_watch::DirWatcher) {
+) -> (
+    mpsc::Receiver<StatusEvent>,
+    crate::watchers::dir::DirWatcher,
+) {
     // Ensure the directory exists; otherwise notify has nothing to
     // watch and the user's first hook write would race against the
     // watcher startup.
@@ -112,7 +115,7 @@ pub fn spawn_status_watcher(
     }
 
     let anchors = [dir.clone()];
-    crate::dir_watch::spawn_dir_watcher(
+    crate::watchers::dir::spawn_dir_watcher(
         &anchors,
         RecursiveMode::NonRecursive,
         classify_status_event,

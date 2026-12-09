@@ -5,21 +5,22 @@
 //! lives with `SettingsStore` because workspaces already subscribe to that
 //! global.
 
+use super::{panels, pumps};
+use crate::hooks;
 use crate::ui::StatusPulseClock;
 use crate::ui::theme;
 use crate::window_registry::WindowRegistry;
-use crate::{hooks, panels_watcher, watcher_pumps};
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::observability::log_writer::LogWriter;
 use gpui::App;
 
 /// App-global watcher handles parked for process lifetime; dropping one would
 /// stop its OS subscription.
-static APP_WATCHERS: std::sync::OnceLock<std::sync::Mutex<Vec<crate::dir_watch::DirWatcher>>> =
+static APP_WATCHERS: std::sync::OnceLock<std::sync::Mutex<Vec<crate::watchers::dir::DirWatcher>>> =
     std::sync::OnceLock::new();
 
 /// Park an app-global watcher handle for the process lifetime.
-fn retain_app_watcher(watcher: crate::dir_watch::DirWatcher) {
+fn retain_app_watcher(watcher: crate::watchers::dir::DirWatcher) {
     if let Ok(mut v) = APP_WATCHERS
         .get_or_init(|| std::sync::Mutex::new(Vec::new()))
         .lock()
@@ -41,7 +42,7 @@ pub(crate) fn spawn_all(cx: &mut App) {
 /// out with no status event to say so, and a failed or lost lease (a failed
 /// release under `Off` included) needs a retry.
 fn spawn_keep_awake_expiry(cx: &mut App) {
-    watcher_pumps::spawn_periodic_pump(
+    pumps::spawn_periodic_pump(
         std::time::Duration::from_secs(15),
         |cx: &mut App| {
             if crate::keep_awake::mode(cx) != daruda_config::KeepAwakeMode::Off
@@ -69,7 +70,7 @@ fn spawn_claude_status(cx: &mut App) {
         Ok(status_dir) => {
             let (status_rx, watcher) = hooks::watcher::spawn_status_watcher(status_dir);
             retain_app_watcher(watcher);
-            watcher_pumps::spawn_event_fanout_pump(
+            pumps::spawn_event_fanout_pump(
                 status_rx,
                 std::time::Duration::from_millis(100),
                 |event, ws, _window, cx| {
@@ -82,7 +83,7 @@ fn spawn_claude_status(cx: &mut App) {
 }
 
 fn spawn_needs_attention_demote(cx: &mut App) {
-    watcher_pumps::spawn_periodic_pump(
+    pumps::spawn_periodic_pump(
         std::time::Duration::from_secs(30),
         |cx: &mut App| {
             WindowRegistry::for_each_workspace(cx, |_ws, _window, cx| {
@@ -98,7 +99,7 @@ fn spawn_needs_attention_demote(cx: &mut App) {
 /// phone was never shown. Idle work is a pair of cheap OS samples plus two
 /// per-pane emptiness checks.
 fn spawn_presence_and_phone_pump(cx: &mut App) {
-    watcher_pumps::spawn_periodic_pump(
+    pumps::spawn_periodic_pump(
         std::time::Duration::from_secs(15),
         |cx: &mut App| {
             // Once per tick, not once per window: presence is one app-wide
@@ -120,7 +121,7 @@ fn spawn_presence_and_phone_pump(cx: &mut App) {
 /// windows with animation, avoiding per-badge animation redraws (AGENTS.md
 /// Pitfall #10).
 fn spawn_status_pulse(cx: &mut App) {
-    watcher_pumps::spawn_periodic_pump(
+    pumps::spawn_periodic_pump(
         std::time::Duration::from_millis(theme::STATUS_INDICATOR_TICK_MS),
         |cx: &mut App| {
             if cx.try_global::<StatusPulseClock>().is_none() {
@@ -155,9 +156,9 @@ fn spawn_status_pulse(cx: &mut App) {
 }
 
 fn spawn_panels_reload(cx: &mut App) {
-    let (panels_reload_rx, watcher) = panels_watcher::spawn_panels_watcher();
+    let (panels_reload_rx, watcher) = panels::spawn_panels_watcher();
     retain_app_watcher(watcher);
-    watcher_pumps::spawn_drain_burst_pump(
+    pumps::spawn_drain_burst_pump(
         panels_reload_rx,
         std::time::Duration::from_millis(250),
         |cx: &mut App| {

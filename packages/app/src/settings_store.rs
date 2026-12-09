@@ -3,7 +3,7 @@
 
 pub use daruda_settings::store::*;
 
-use crate::config_watcher;
+use crate::watchers;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
 
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 /// Must run once after [`SettingsStore::init`]; the moved handle keeps the OS
 /// watcher and debounce thread alive for the task lifetime.
 pub fn spawn_file_watch(cx: &mut App) {
-    let handle = config_watcher::spawn_config_watcher();
+    let handle = watchers::config::spawn_config_watcher();
     let tick = std::time::Duration::from_millis(250);
     cx.spawn(async move |cx| {
         let handle = handle;

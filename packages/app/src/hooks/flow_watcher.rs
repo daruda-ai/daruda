@@ -59,11 +59,11 @@ impl FlowsEvent {
     }
 }
 
-/// Caller-side handle. Dropping it drops the [`crate::dir_watch::DirWatcher`]
+/// Caller-side handle. Dropping it drops the [`crate::watchers::dir::DirWatcher`]
 /// (stops the watch), which disconnects the raw channel and ends the debounce
 /// thread. Re-spawned when the active lane changes.
 pub struct FlowWatcherHandle {
-    _watcher: crate::dir_watch::DirWatcher,
+    _watcher: crate::watchers::dir::DirWatcher,
 }
 
 /// Spawn the watcher over `dirs` — the flow directories of the active lane, in
@@ -99,7 +99,7 @@ pub fn spawn(
     // An FSEvents drop cannot say what changed.
     let rescan = || vec![FlowsEvent::Unknown];
 
-    let (raw_rx, watcher) = crate::dir_watch::spawn_dir_watcher(
+    let (raw_rx, watcher) = crate::watchers::dir::spawn_dir_watcher(
         &anchors,
         notify::RecursiveMode::NonRecursive,
         classify,

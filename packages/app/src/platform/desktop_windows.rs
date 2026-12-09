@@ -40,7 +40,7 @@ pub(super) fn install(cx: &mut App) {
             return;
         }
     }
-    crate::watcher_pumps::spawn_periodic_pump(
+    crate::watchers::pumps::spawn_periodic_pump(
         std::time::Duration::from_millis(100),
         |cx| {
             for event in TrayIconEvent::receiver().try_iter() {

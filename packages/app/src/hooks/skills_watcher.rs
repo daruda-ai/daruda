@@ -34,12 +34,12 @@ pub enum SkillsEvent {
     Reloaded(SkillScope),
 }
 
-/// Caller-side handle. Dropping it drops the [`crate::dir_watch::DirWatcher`]
+/// Caller-side handle. Dropping it drops the [`crate::watchers::dir::DirWatcher`]
 /// (stops the watch), which disconnects the raw channel and ends the debounce
 /// thread. Re-spawned on lane changes — dropping the old handle releases the
 /// old watcher, so re-anchoring never leaks.
 pub struct SkillsWatcherHandle {
-    pub(super) _watcher: crate::dir_watch::DirWatcher,
+    pub(super) _watcher: crate::watchers::dir::DirWatcher,
 }
 
 /// Spawn the watcher. `project_dir` is `None` when no lane is
@@ -141,8 +141,12 @@ pub fn spawn(
         out
     };
 
-    let (raw_rx, watcher) =
-        crate::dir_watch::spawn_dir_watcher(&anchors, RecursiveMode::Recursive, classify, rescan);
+    let (raw_rx, watcher) = crate::watchers::dir::spawn_dir_watcher(
+        &anchors,
+        RecursiveMode::Recursive,
+        classify,
+        rescan,
+    );
 
     // Debounce thread: drain raw events per DEBOUNCE window, emit one
     // event per scope that fired during the window. Exits when the

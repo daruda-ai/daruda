@@ -1,7 +1,7 @@
 //! Desktop ownership, GUI initialization, and first-window lifecycle.
 
 use crate::{
-    bind_keys, bootstrap, globals, platform, surface, watchers_lifecycle, window_startup, windows,
+    bind_keys, bootstrap, globals, platform, surface, watchers::lifecycle, window_startup, windows,
 };
 use gpui::App;
 
@@ -86,7 +86,7 @@ pub(super) fn run() {
             crate::replay::schedule_seed(loaded, cx);
         }
 
-        watchers_lifecycle::spawn_all(cx);
+        lifecycle::spawn_all(cx);
         crate::hooks::agent_hooks::AgentHooks::sync(cx);
         crate::remote_channel::global::install(cx);
 

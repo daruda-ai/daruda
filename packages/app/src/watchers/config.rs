@@ -17,7 +17,7 @@ pub(crate) const DEBOUNCE: Duration = Duration::from_millis(200);
 pub struct ConfigWatcherHandle {
     debounced_rx: mpsc::Receiver<()>,
     /// Dropping this stops the watch and lets the debounce thread exit.
-    _watcher: crate::dir_watch::DirWatcher,
+    _watcher: crate::watchers::dir::DirWatcher,
 }
 
 impl ConfigWatcherHandle {
@@ -48,13 +48,15 @@ pub fn spawn_config_watcher() -> ConfigWatcherHandle {
     };
     // Recursive so project overlays share the user-global watcher.
     let anchors = [watch_dir];
-    let (raw_rx, watcher) =
-        crate::dir_watch::spawn_dir_watcher(&anchors, RecursiveMode::Recursive, classify, || {
-            vec![()]
-        });
+    let (raw_rx, watcher) = crate::watchers::dir::spawn_dir_watcher(
+        &anchors,
+        RecursiveMode::Recursive,
+        classify,
+        || vec![()],
+    );
 
     // Collapse a save burst into one reload signal.
-    let debounced_rx = crate::dir_watch::debounce(raw_rx, DEBOUNCE);
+    let debounced_rx = crate::watchers::dir::debounce(raw_rx, DEBOUNCE);
 
     ConfigWatcherHandle {
         debounced_rx,

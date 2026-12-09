@@ -101,7 +101,7 @@ pub(super) fn install(cx: &mut App) {
         registration: registration as HPOWERNOTIFY,
     });
     // Only an atomic swap per tick; the lease itself belongs to keep-awake.
-    crate::watcher_pumps::spawn_periodic_pump(
+    crate::watchers::pumps::spawn_periodic_pump(
         std::time::Duration::from_secs(2),
         |cx| {
             if !RESUMED.swap(false, Ordering::AcqRel) {

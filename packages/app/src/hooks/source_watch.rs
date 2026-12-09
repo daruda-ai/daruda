@@ -5,7 +5,7 @@ use std::{collections::BTreeSet, path::PathBuf, sync::mpsc::Receiver};
 use super::watch_target::WatchTarget;
 
 pub(crate) struct SourceWatch {
-    subscriptions: Vec<(Receiver<()>, crate::dir_watch::DirWatcher)>,
+    subscriptions: Vec<(Receiver<()>, crate::watchers::dir::DirWatcher)>,
 }
 
 impl SourceWatch {
@@ -64,7 +64,7 @@ impl SourceWatch {
         .filter(|(anchors, _)| !anchors.is_empty())
         .map(|(anchors, mode)| {
             let targets = targets.clone();
-            crate::dir_watch::spawn_dir_watcher(
+            crate::watchers::dir::spawn_dir_watcher(
                 &anchors.into_iter().collect::<Vec<_>>(),
                 mode,
                 move |event| {

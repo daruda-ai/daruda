@@ -1,7 +1,7 @@
 //! File-system watcher for `panels.json` live reload.
 //!
-//! Mirrors `config_watcher` but targets the bottom-dock panels file.
-//! On each debounced reload signal, `watchers_lifecycle::spawn_panels_reload`
+//! Mirrors `watchers::config` but targets the bottom-dock panels file.
+//! On each debounced reload signal, `watchers::lifecycle::spawn_panels_reload`
 //! reloads `PanelsState` from disk and pushes it to every open
 //! `Workspace`. Self-write suppression is handled by comparing the
 //! reloaded JSON against the current state and skipping the notify
@@ -21,11 +21,11 @@ const DEBOUNCE: Duration = Duration::from_millis(200);
 
 /// Spawn a watcher that yields one debounced signal per settling point on
 /// `panels.json`. Returns the debounced receiver plus the
-/// [`crate::dir_watch::DirWatcher`] handle that keeps the watch alive (this is
+/// [`crate::watchers::dir::DirWatcher`] handle that keeps the watch alive (this is
 /// an app-global watcher, so the caller parks the handle for the process
 /// lifetime). On an FSEvents drop (sleep/wake) one reload signal is emitted so
 /// the panels state is re-read.
-pub fn spawn_panels_watcher() -> (mpsc::Receiver<()>, crate::dir_watch::DirWatcher) {
+pub fn spawn_panels_watcher() -> (mpsc::Receiver<()>, crate::watchers::dir::DirWatcher) {
     use notify::RecursiveMode;
 
     let panels_path =
@@ -61,13 +61,13 @@ pub fn spawn_panels_watcher() -> (mpsc::Receiver<()>, crate::dir_watch::DirWatch
         if relevant { vec![()] } else { vec![] }
     };
     let anchors = [watch_dir];
-    let (raw_rx, watcher) = crate::dir_watch::spawn_dir_watcher(
+    let (raw_rx, watcher) = crate::watchers::dir::spawn_dir_watcher(
         &anchors,
         RecursiveMode::NonRecursive,
         classify,
         || vec![()],
     );
 
-    let debounced_rx = crate::dir_watch::debounce(raw_rx, DEBOUNCE);
+    let debounced_rx = crate::watchers::dir::debounce(raw_rx, DEBOUNCE);
     (debounced_rx, watcher)
 }

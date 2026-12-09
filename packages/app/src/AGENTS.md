@@ -74,7 +74,7 @@ Enforced by `scripts/lint-inline-literals.sh`. When porting from reference imple
 ```
 main.rs → menus.rs, windows.rs → workspace/
   → title_bar/ → ui/, surface/
-  → runs/, agent/, project/, lane/, surface/, config_watcher.rs
+  → runs/, agent/, project/, lane/, surface/, watchers/
 
 runs/ → daruda_store, daruda_flow, daruda_agent, daruda_terminal::pty,
         daruda_control_types::agent_text

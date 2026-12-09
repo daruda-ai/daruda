@@ -3,8 +3,8 @@
 //! `<lane>/.mcp.json` (Project scope).
 //!
 //! Layout:
-//! 1. **`dir_watch`** — owns the `notify::Watcher` (via the [`McpWatcherHandle`]'s
-//!    [`crate::dir_watch::DirWatcher`]); classifies events to a [`WatchedFile`]
+//! 1. **`watchers::dir`** — owns the `notify::Watcher` (via the [`McpWatcherHandle`]'s
+//!    [`crate::watchers::dir::DirWatcher`]); classifies events to a [`WatchedFile`]
 //!    and recovers FSEvents drops (sleep/wake) by reloading every scope.
 //! 2. **Debounce thread** — collapses event bursts (atomic-rename
 //!    saves emit ≥3 events per file) into one [`McpEvent`] per scope
@@ -44,12 +44,12 @@ enum WatchedFile {
     Project,
 }
 
-/// Caller-side handle. Dropping it drops the [`crate::dir_watch::DirWatcher`]
+/// Caller-side handle. Dropping it drops the [`crate::watchers::dir::DirWatcher`]
 /// (stops the watch), which disconnects the raw channel and ends the debounce
 /// thread. Re-spawned on lane / cwd changes — dropping the old handle releases
 /// the old watcher, so re-anchoring never leaks.
 pub struct McpWatcherHandle {
-    pub(super) _watcher: crate::dir_watch::DirWatcher,
+    pub(super) _watcher: crate::watchers::dir::DirWatcher,
 }
 
 /// Spawn the watcher.
@@ -130,7 +130,7 @@ pub fn spawn(
     }
     let rescan = move || watched.clone();
 
-    let (raw_rx, watcher) = crate::dir_watch::spawn_dir_watcher(
+    let (raw_rx, watcher) = crate::watchers::dir::spawn_dir_watcher(
         &anchors,
         RecursiveMode::NonRecursive,
         classify,

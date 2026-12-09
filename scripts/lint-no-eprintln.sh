@@ -11,7 +11,7 @@
 # A small allow-list covers four legitimate `eprintln!` callers (do
 # not extend this list without updating AGENTS.md):
 #   - bootstrap.rs panic-hook stderr fallback (must survive a dead LogWriter)
-#   - watcher_pumps.rs pump-exit log (normal-shutdown signal, not an error)
+#   - watchers/pumps.rs pump-exit log (normal-shutdown signal, not an error)
 #   - hooks/handler.rs external hook subprocess stderr (boundary)
 #   - daruda_store/src/observability/log_writer.rs bootstrap fallbacks
 #     (LogWriter cannot log to itself)
@@ -28,7 +28,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-ALLOW='\bpackages/app/src/bootstrap\.rs|\bpackages/app/src/watcher_pumps\.rs|\bpackages/agent/src/hooks/handler\.rs|\bpackages/store/src/observability/log_writer\.rs'
+ALLOW='\bpackages/app/src/bootstrap\.rs|\bpackages/app/src/watchers/pumps\.rs|\bpackages/agent/src/hooks/handler\.rs|\bpackages/store/src/observability/log_writer\.rs'
 
 # Scan only first-party crates. Vendored gpui_component is excluded —
 # it is upstream code with its own logging conventions.

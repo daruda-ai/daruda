@@ -1,4 +1,4 @@
-//! Background-pump helpers for watcher loops registered by `watchers_lifecycle`.
+//! Background-pump helpers for watcher loops registered by `watchers::lifecycle`.
 //!
 //! Covers burst-drained unit signals, per-event workspace fanout, and periodic
 //! ticks. All are detached tasks; app shutdown cancels them at the next

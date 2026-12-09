@@ -29,7 +29,7 @@ pub(super) fn install(cx: &mut gpui::App) {
         return;
     }
     super::report(identity::register_identity());
-    crate::watcher_pumps::spawn_periodic_pump(
+    crate::watchers::pumps::spawn_periodic_pump(
         std::time::Duration::from_millis(100),
         move |cx| {
             for target in receiver.try_iter() {
