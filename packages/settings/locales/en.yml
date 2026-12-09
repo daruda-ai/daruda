@@ -1,7 +1,3 @@
-common:
-  btn_copy: "Copy"
-  btn_copied: "Copied"
-
 agent_chat:
   config_default_model: "Default (%{model})"
   use_built_in: "Use built-in defaults"
@@ -58,7 +54,6 @@ settings:
   label_notify_skip_focused: "Skip the pane you are looking at"
   hint_notify_skip_focused: "Only while daruda is the active app."
   err_long_running_threshold: "Enter whole seconds from 1 to 86400."
-  hint_only_when_away: "Forward only when you are away from daruda. Advanced sets what counts as away."
   dependent_off: "%{parent} is off."
   daruda_link_label: "/daruda → Orchestrator: %{state}"
   daruda_link_hint: "Messages sent with /daruda are answered by the orchestrator."
@@ -298,36 +293,15 @@ settings:
   err_clipboard: "Streaming cap must be a number between 4 096 and 67 108 864 (4 KiB – 64 MiB)."
   err_grid_columns: "Macro grid columns must be a whole number between 1 and 16."
   # Settings-window banner for an action that could not be carried out. Each
-  # wraps the raw diagnostic (a `daruda_config` persistence message, an OS
-  # credential-store stderr line, an `io::Error`) in a sentence aimed at the
-  # user, since those diagnostics are English-only developer text.
+  # wraps the raw diagnostic (a `daruda_config` persistence message, an
+  # `io::Error`) in a sentence aimed at the user, since those diagnostics are
+  # English-only developer text.
   err_save_settings: "Could not save your settings: %{error}"
-  err_telegram_unpair: "Could not clear the Telegram pairing: %{error}"
   err_open_config: "Could not reach the config file: %{error}"
-  err_telegram_token_save: "Could not save the bot token to the system credential store: %{error}"
-  err_telegram_token_clear: "Could not remove the bot token from the system credential store: %{error}"
   err_accounts_save_default: "Could not save the default account: %{error}"
   err_accounts_remove: "Could not remove the account: %{error}"
   open_config_file: "Open Config File"
   placeholder_keymap: "Keymap GUI editor coming soon. For now, edit the [keybindings] section of your config file directly."
-  telegram_heading: "Telegram"
-  telegram_enabled_label: "Enable Telegram bridge"
-  telegram_token_label: "Bot Token"
-  telegram_token_placeholder: "Paste token from @BotFather"
-  telegram_save_token: "Save Token"
-  telegram_token_configured: "● Token configured"
-  # Status shown when another running daruda holds this bot's claim, so this
-  # one neither polls it nor sends through it.
-  # Shown under the Telegram heading in Settings when another running daruda
-  # holds the bot, so an otherwise "enabled and paired" relay that sends
-  # nothing has a reason on screen.
-  telegram_held_elsewhere: "Another daruda is using this bot — this window sends and receives nothing until it quits"
-  confirm_remove_telegram_token_title: "Remove the Telegram bot token?"
-  confirm_remove_token_body: "The token is deleted from the system credential store. The bot stops until you add a token again."
-  confirm_ok_remove_token: "Remove token"
-  confirm_unpair_telegram_title: "Unpair Telegram?"
-  confirm_unpair_body: "The paired chat can no longer reach daruda. Pairing again needs a new code."
-  confirm_ok_unpair: "Unpair"
   confirm_remove_named: "Remove “%{name}”?"
   confirm_remove_session_host_title: "Remove this session host?"
   confirm_remove_from_config_body: "Its entry is removed from config.toml."
@@ -335,22 +309,12 @@ settings:
   confirm_uninstall_plugin_title: "Uninstall “%{id}”?"
   confirm_uninstall_plugin_body: "Its files are removed from the Claude plugin directory. Its skills stop being offered until you install it again."
   confirm_remove_agent_title: "Remove this agent from the catalog?"
-  telegram_clear_token: "Remove token…"
-  telegram_not_paired: "Not paired"
-  telegram_paired: "Paired (chat ID: %{chat_id})"
-  telegram_generate_code: "Generate Pairing Code"
-  telegram_pair_instructions: "Send /pair %{code} to the bot from your phone"
-  telegram_unpair: "Unpair…"
   orchestrator_enabled_label: "Enable the orchestrator"
   orchestrator_agent_label: "Agent"
   orchestrator_account_label: "Account"
   orchestrator_agent_default: "First agent in the catalog"
   orchestrator_account_system: "System (ambient environment)"
   orchestrator_account_option: "%{domain} — %{identity}"
-  # Label above the copyable `/setcommands` block.
-  telegram_botfather_label: "Bot command list"
-  # What to do with that block.
-  telegram_botfather_help: "Send /setcommands to @BotFather, pick this bot, and paste:"
   label_agent_use_modifier_to_send: "Use modifier key to send"
   agent_use_modifier_to_send_description: "When on, Enter inserts a newline and Cmd+Enter sends the message. When off (default), Enter sends and Shift+Enter inserts a newline. Applies to the input while an agent chat pane is focused."
   section_agent_catalog: "AGENT CATALOG"
@@ -664,4 +628,3 @@ control:
 remote_channel:
   slack: "Slack"
   discord: "Discord"
-  only_when_away: "Only while away"

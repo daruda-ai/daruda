@@ -61,7 +61,7 @@ cd "$ROOT"
 # Two credential gates have different ownership contracts:
 #   - `app/src/remote_channel/keychain.rs`: daruda's own secrets. Takes the
 #     service name as a parameter, so it is already the single door for
-#     everything in `app` (`telegram/keychain.rs` delegates to it).
+#     everything in `app`.
 #   - `daruda_agent/src/accounts/credentials.rs`: reads an entry *another
 #     program* owns (Claude Code's), whose location is that CLI's choice.
 #

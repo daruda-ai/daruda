@@ -11,34 +11,6 @@ use crate::strings as s;
 use daruda_ui::dialog::confirm_destructive;
 
 impl SettingsView {
-    pub(super) fn request_clear_telegram_token(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        confirm_destructive(
-            cx.weak_entity(),
-            s::settings::confirm_remove_telegram_token_title(),
-            s::settings::confirm_remove_token_body(),
-            s::settings::confirm_ok_remove_token(),
-            |this, _window, cx| this.clear_telegram_token(cx),
-            window,
-            cx,
-        );
-    }
-
-    pub(super) fn request_unpair_telegram(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        confirm_destructive(
-            cx.weak_entity(),
-            s::settings::confirm_unpair_telegram_title(),
-            s::settings::confirm_unpair_body(),
-            s::settings::confirm_ok_unpair(),
-            |this, _window, cx| this.unpair_telegram(cx),
-            window,
-            cx,
-        );
-    }
-
     /// A row the user has never saved goes at once: nothing outside the
     /// window knows it yet, so there is nothing to confirm.
     pub(super) fn request_remove_session_host_row(

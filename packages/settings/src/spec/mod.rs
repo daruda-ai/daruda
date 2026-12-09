@@ -424,13 +424,6 @@ pub(super) const BOOL_SETTINGS: &[BoolSpec] = &[
         show: |c| c.notifications.agent_waiting_enabled,
     },
     BoolSpec {
-        setting: BoolSetting::TelegramOnlyWhenAway,
-        get: |w| w.telegram_only_when_away,
-        set: |w, v| w.telegram_only_when_away = v,
-        patch: SettingsPatch::TelegramOnlyWhenAway,
-        show: |c| c.telegram.only_when_away,
-    },
-    BoolSpec {
         setting: BoolSetting::ClaudeStatusEnabled,
         get: |w| w.claude_status_enable,
         set: |w, v| w.claude_status_enable = v,
@@ -443,13 +436,6 @@ pub(super) const BOOL_SETTINGS: &[BoolSpec] = &[
         set: |w, v| w.agent_hooks_installed = v,
         patch: SettingsPatch::AgentHooksInstalled,
         show: |c| c.claude_status.install_hooks,
-    },
-    BoolSpec {
-        setting: BoolSetting::TelegramEnabled,
-        get: |w| w.telegram_enabled,
-        set: |w, v| w.telegram_enabled = v,
-        patch: SettingsPatch::TelegramEnabled,
-        show: |c| c.telegram.enabled,
     },
     BoolSpec {
         setting: BoolSetting::OrchestratorEnabled,

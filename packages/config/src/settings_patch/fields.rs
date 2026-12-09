@@ -71,7 +71,6 @@ macro_rules! with_settings_fields {
             NotifyHook: notifications.hook_notification_enabled, "notifications.hook_notification_enabled", copy, |value: bool| value;
             NotifyAgentCompletion: notifications.agent_completion_enabled, "notifications.agent_completion_enabled", copy, |value: bool| value;
             NotifyAgentWaiting: notifications.agent_waiting_enabled, "notifications.agent_waiting_enabled", copy, |value: bool| value;
-            TelegramOnlyWhenAway: telegram.only_when_away, "telegram.only_when_away", copy, |value: bool| value;
             NotifyLongRunningThresholdSecs: notifications.long_running_threshold_secs, "notifications.long_running_threshold_secs", copy, |value: u64| value as i64;
             SyntaxTheme: file_viewer.syntax_theme, "file_viewer.syntax_theme", clone, |value: String| value;
             ClipboardStreamingMaxBytes: clipboard.streaming_max_bytes, "clipboard.streaming_max_bytes", copy, |value: usize| value as i64;
@@ -79,7 +78,6 @@ macro_rules! with_settings_fields {
             PanelsGridColumns: panels.grid_columns, "panels.grid_columns", copy, |value: u8| i64::from(value);
             ClaudeStatusEnabled: claude_status.enable, "claude_status.enable", copy, |value: bool| value;
             AgentHooksInstalled: claude_status.install_hooks, "claude_status.install_hooks", copy, |value: bool| value;
-            TelegramEnabled: telegram.enabled, "telegram.enabled", copy, |value: bool| value;
             OrchestratorEnabled: orchestrator.enabled, "orchestrator.enabled", copy, |value: bool| value;
         }
     };

@@ -8,7 +8,6 @@ use gpui::{Context, Window};
 
 use super::layout::Target;
 use super::{SettingsView, spec};
-use crate::strings as s;
 
 /// Built once: every visible row asks on every render.
 static DEFAULTS: std::sync::LazyLock<Config> = std::sync::LazyLock::new(Config::default);
@@ -67,12 +66,7 @@ impl SettingsView {
                 cx.notify();
             }
             Err(daruda_config::SettingsPatchApplyError::Persistence(message)) => {
-                self.report_save_failure(
-                    default.field(),
-                    &message,
-                    |e| s::settings::err_save_settings(e),
-                    cx,
-                );
+                self.report_save_failure(default.field(), &message, cx);
             }
         }
     }

@@ -8,7 +8,6 @@ use daruda_config::remote::*;
 fn legacy_config_leaves_new_channels_inert() {
     let cfg: daruda_config::Config =
         toml::from_str("[telegram]\nenabled = true\nauthorized_chat_id = 42\n").unwrap();
-    assert!(cfg.telegram.enabled);
     assert!(cfg.remote.channels.is_empty());
 }
 
@@ -229,5 +228,4 @@ fn migrated_telegram_channel_survives_saves() {
     let channels = telegram_channels(&config);
     assert_eq!(channels.len(), 1);
     assert_eq!(channels[0].recipient.as_ref().unwrap().user_id, "7");
-    assert_eq!(config.telegram.authorized_chat_id, Some(8));
 }

@@ -166,7 +166,6 @@ fn coverage_of(patch: &SettingsPatch) -> Coverage {
         | SettingsPatch::NotifyHook(_)
         | SettingsPatch::NotifyAgentCompletion(_)
         | SettingsPatch::NotifyAgentWaiting(_)
-        | SettingsPatch::TelegramOnlyWhenAway(_)
         | SettingsPatch::NotifyLongRunningThresholdSecs(_)
         | SettingsPatch::SyntaxTheme(_)
         | SettingsPatch::ClipboardStreamingMaxBytes(_)
@@ -177,7 +176,6 @@ fn coverage_of(patch: &SettingsPatch) -> Coverage {
         | SettingsPatch::PanelsGridColumns(_)
         | SettingsPatch::ClaudeStatusEnabled(_)
         | SettingsPatch::AgentHooksInstalled(_)
-        | SettingsPatch::TelegramEnabled(_)
         | SettingsPatch::OrchestratorEnabled(_)
         | SettingsPatch::OrchestratorAgentId(_)
         | SettingsPatch::OrchestratorAccountId(_)
@@ -187,15 +185,10 @@ fn coverage_of(patch: &SettingsPatch) -> Coverage {
         | SettingsPatch::SessionHosts { .. }
         | SettingsPatch::RemoteChannels(_)
         | SettingsPatch::StatusBarHiddenItems(_) => Coverage::ByHand,
-        // Neither is a *field* of this window. The toggle is the status
-        // bar's own menu gesture; Settings writes the same list through
-        // `StatusBarHiddenItems`. The Telegram chat id is owned by pairing:
-        // Remote Control writes it (Unpair) and renders it from
-        // `telegram_authorized_chat_id`, which `adopt_external_settings`
-        // mirrors — not from this reload table.
-        SettingsPatch::ToggleStatusBarItem(_) | SettingsPatch::TelegramAuthorizedChatId(_) => {
-            Coverage::NotShown
-        }
+        // Not a *field* of this window: the toggle is the status bar's own
+        // menu gesture; Settings writes the same list through
+        // `StatusBarHiddenItems`.
+        SettingsPatch::ToggleStatusBarItem(_) => Coverage::NotShown,
     }
 }
 

@@ -376,27 +376,6 @@ pub fn patch_config_file_to(config: &Config, path: &std::path::Path) -> Result<(
         );
     });
 
-    patch_section(&mut doc, "telegram", |t| {
-        t.insert("enabled", toml_edit::value(config.telegram.enabled));
-        t.insert(
-            "only_when_away",
-            toml_edit::value(config.telegram.only_when_away),
-        );
-        // Superseded by `only_when_away` + the `[presence]` section; leaving
-        // them behind would let a stale value read as live configuration.
-        for legacy in ["defer_while_active", "active_idle_secs", "away_grace_secs"] {
-            t.remove(legacy);
-        }
-        match config.telegram.authorized_chat_id {
-            Some(id) => {
-                t.insert("authorized_chat_id", toml_edit::value(id));
-            }
-            None => {
-                t.remove("authorized_chat_id");
-            }
-        }
-    });
-
     if doc.contains_key("remote") || !config.remote.channels.is_empty() {
         remote::patch_document(&mut doc, &config.remote);
     }
@@ -425,12 +404,17 @@ fn read_config_text(path: &std::path::Path) -> Result<String, String> {
 pub(crate) fn deserialize_config(text: &str) -> Result<Config, toml::de::Error> {
     let mut document = toml::from_str::<toml::Table>(text)?;
     telegram::migrate_legacy_timing(&mut document);
-    let legacy_telegram = document.contains_key("telegram");
+    // Read here and nowhere else: no save writes `[telegram]`, so the table
+    // stays on disk as the user left it and older builds can still read it.
+    let legacy_telegram = document
+        .remove("telegram")
+        .map(toml::Value::try_into::<telegram::LegacyTelegramConfig>)
+        .transpose()?;
     let mut config: Config = document.try_into()?;
     // Synthesized on every load while `[telegram]` remains, so a save that
     // does not write `[remote]` loses nothing; any save that does persists it.
-    if legacy_telegram {
-        config.remote.adopt_legacy_telegram(&config.telegram);
+    if let Some(legacy) = legacy_telegram {
+        config.remote.adopt_legacy_telegram(&legacy);
     }
     Ok(config)
 }

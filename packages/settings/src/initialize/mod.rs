@@ -171,22 +171,6 @@ impl SettingsView {
             cx,
             &mut input_subscriptions,
         );
-        // Never pre-filled with the real token (`default_value`) — a stored
-        // secret is never re-displayed in a text field, so this field can't
-        // go through `new_text_field` (which always sets a default value).
-        // The "Token configured" status line covers presence instead.
-        let telegram_token_input = cx.new(|cx_state| {
-            InputState::new(window, cx_state)
-                .placeholder(s::settings::telegram_token_placeholder())
-                .masked(true)
-        });
-        input_subscriptions.push(Self::subscribe_draft_input(
-            &telegram_token_input,
-            window,
-            cx,
-        ));
-        let telegram_token_configured = services.telegram_token_stored();
-
         let BehaviorSelects {
             keep_awake_mode_select,
             cursor_style_select,
@@ -408,7 +392,6 @@ impl SettingsView {
             notify_hook: config.notifications.hook_notification_enabled,
             notify_agent_completion: config.notifications.agent_completion_enabled,
             notify_agent_waiting: config.notifications.agent_waiting_enabled,
-            telegram_only_when_away: config.telegram.only_when_away,
             notify_long_running_threshold_input,
             syntax_theme_select,
             clipboard_streaming_input,
@@ -420,14 +403,7 @@ impl SettingsView {
             panels_grid_columns_input,
             claude_status_enable: config.claude_status.enable,
             agent_hooks_installed: config.claude_status.install_hooks,
-            telegram_enabled: config.telegram.enabled,
             remote_integrations,
-            telegram_token_input,
-            telegram_token_configured,
-            telegram_authorized_chat_id: config.telegram.authorized_chat_id,
-            telegram_pair_code: None,
-            telegram_pair_command_copy: CopyFeedback::default(),
-            telegram_botfather_copy: CopyFeedback::default(),
             scroll_handle: gpui::ScrollHandle::new(),
             sidebar_scroll_handle: gpui::ScrollHandle::new(),
             _input_subscriptions: input_subscriptions,
@@ -441,7 +417,7 @@ impl SettingsView {
             _settings_global_subscription: cx.observe_global_in::<crate::store::SettingsStore>(
                 window,
                 |this, window, cx| {
-                    this.adopt_external_settings(window, cx);
+                    this.sync_external_settings(window, cx);
                 },
             ),
             update_state,

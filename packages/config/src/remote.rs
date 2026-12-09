@@ -172,7 +172,7 @@ impl RemoteConfig {
     /// Carry a legacy `[telegram]` table over as a Telegram channel, unless
     /// one already exists: once written, the channel is the source of truth
     /// and later legacy values are ignored.
-    pub(crate) fn adopt_legacy_telegram(&mut self, legacy: &crate::telegram::TelegramConfig) {
+    pub(crate) fn adopt_legacy_telegram(&mut self, legacy: &crate::telegram::LegacyTelegramConfig) {
         if self
             .channels
             .iter()
@@ -249,7 +249,7 @@ mod tests {
         patch_document(&mut doc, &config);
         let round_trip: crate::Config = toml::from_str(&doc.to_string()).unwrap();
         assert_eq!(round_trip.remote, config);
-        assert_eq!(round_trip.telegram.authorized_chat_id, Some(42));
+        assert!(doc.to_string().contains("authorized_chat_id = 42"));
         assert!(doc.to_string().contains("extra = 7"));
         config.channels[0].recipient = None;
         patch_document(&mut doc, &config);

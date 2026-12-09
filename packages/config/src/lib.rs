@@ -38,7 +38,7 @@ mod settings_patch;
 pub mod settings_section;
 pub mod shell;
 pub mod status_bar;
-pub mod telegram;
+mod telegram;
 pub mod theme_presets;
 mod ui_size;
 pub mod ui_theme_presets;
@@ -112,7 +112,6 @@ pub use settings_patch::{SettingsFieldId, SettingsPatch};
 pub use settings_section::{BuiltinSection, SettingsSection};
 pub use shell::ShellConfig;
 pub use status_bar::{StatusBarConfig, StatusBarItem};
-pub use telegram::TelegramConfig;
 pub use theme_presets::{PRESETS as THEME_PRESETS, ThemePreset};
 pub use ui_theme_presets::{PRESETS as UI_THEME_PRESETS, UiThemePreset};
 pub use update::UpdateConfig;
@@ -205,7 +204,6 @@ pub struct Config {
     pub session_host_tombstones: Vec<SessionHostTombstone>,
     pub update: UpdateConfig,
     pub presence: PresenceConfig,
-    pub telegram: TelegramConfig,
     pub remote: remote::RemoteConfig,
     pub orchestrator: OrchestratorConfig,
 }
@@ -254,7 +252,6 @@ impl Default for Config {
             session_host_tombstones: Vec::new(),
             update: Default::default(),
             presence: Default::default(),
-            telegram: Default::default(),
             remote: Default::default(),
             orchestrator: Default::default(),
         }

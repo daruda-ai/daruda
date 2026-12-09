@@ -17,7 +17,6 @@ macro_rules! impl_settings_fields {
                     Self::FileIconColorMode => "left_dock.file_icon_color_mode",
                     Self::ShellProgram => "shell.program",
                     Self::StatusBarHiddenItems => "status_bar.hidden_items",
-                    Self::TelegramAuthorizedChatId => "telegram.authorized_chat_id",
                     Self::RemoteChannels => "remote.channels",
                     Self::OrchestratorAgentId => "orchestrator.agent_id",
                     Self::OrchestratorAccountId => "orchestrator.account_id",
@@ -37,7 +36,6 @@ macro_rules! impl_settings_fields {
                     Self::StatusBarHiddenItems(_) => SettingsFieldId::StatusBarHiddenItems,
                     Self::ShellProgram(_) => SettingsFieldId::ShellProgram,
                     Self::ToggleStatusBarItem(_) => SettingsFieldId::StatusBarHiddenItems,
-                    Self::TelegramAuthorizedChatId(_) => SettingsFieldId::TelegramAuthorizedChatId,
                     Self::RemoteChannels(_) => SettingsFieldId::RemoteChannels,
                     Self::OrchestratorAgentId(_) => SettingsFieldId::OrchestratorAgentId,
                     Self::OrchestratorAccountId(_) => SettingsFieldId::OrchestratorAccountId,
@@ -64,7 +62,6 @@ macro_rules! impl_settings_fields {
                     Self::StatusBarHiddenItems(value) => config.status_bar.hidden_items = value.clone(),
                     Self::ShellProgram(value) => config.shell.program = value.clone(),
                     Self::ToggleStatusBarItem(value) => config.status_bar.toggle(*value),
-                    Self::TelegramAuthorizedChatId(value) => config.telegram.authorized_chat_id = *value,
                     Self::RemoteChannels(value) => config.remote.channels = value.clone(),
                     Self::OrchestratorAgentId(value) => config.orchestrator.agent_id = value.clone(),
                     Self::OrchestratorAccountId(value) => config.orchestrator.account_id = *value,
@@ -93,9 +90,6 @@ macro_rules! impl_settings_fields {
                     Self::ShellProgram(_) => left.shell.program != right.shell.program,
                     Self::ToggleStatusBarItem(_) => {
                         left.status_bar.hidden_items != right.status_bar.hidden_items
-                    },
-                    Self::TelegramAuthorizedChatId(_) => {
-                        left.telegram.authorized_chat_id != right.telegram.authorized_chat_id
                     },
                     Self::OrchestratorAgentId(_) => {
                         left.orchestrator.agent_id != right.orchestrator.agent_id

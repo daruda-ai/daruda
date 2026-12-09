@@ -75,13 +75,6 @@ macro_rules! impl_document_patch {
                     };
                     t.insert("file_icon_color_mode", toml_edit::value(mode));
                 }),
-                SettingsPatch::TelegramAuthorizedChatId(_) => patch_section(doc, "telegram", |t| {
-                    if let Some(id) = config.telegram.authorized_chat_id {
-                        t.insert("authorized_chat_id", toml_edit::value(id));
-                    } else {
-                        t.remove("authorized_chat_id");
-                    }
-                }),
                 // Each `None` removes its key rather than writing a null: absent is
                 // what the deserializer reads as "follow the default", and a written
                 // empty string would be a real agent id that resolves to nothing.

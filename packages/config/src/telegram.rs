@@ -1,32 +1,21 @@
-use serde::{Deserialize, Serialize};
+//! The legacy `[telegram]` table, read only to seed a Telegram remote channel
+//! (`remote::RemoteConfig::adopt_legacy_telegram`). Nothing writes it, so the
+//! table stays on disk as the user left it.
 
-/// Telegram bot bridge settings. The bot token itself is a secret and
-/// never lives here — it is stored in the OS credential store (see
-/// `daruda`'s `remote_channel::keychain` module). This struct only holds
-/// non-secret configuration: whether the bridge is active, and the
-/// chat id captured during pairing.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+use serde::Deserialize;
+
+/// What the retired Telegram bridge stored in `[telegram]`. The bot token was
+/// never here; it lives in the OS credential store.
+#[derive(Debug, Deserialize)]
 #[serde(default)]
-pub struct TelegramConfig {
-    /// Master switch for the Telegram bridge. Defaults to false so the
-    /// bridge stays fully inert (no polling, no keychain reads) until
-    /// the user opts in via Settings.
-    pub enabled: bool,
-    /// Chat id authorized to receive pings and send replies, captured
-    /// during pairing. Not a secret — Telegram chat ids are opaque
-    /// numeric identifiers, not credentials.
-    pub authorized_chat_id: Option<i64>,
-    /// Treat Telegram as the stand-in for being away: an agent ping goes to
-    /// the phone only when [`crate::PresenceConfig`] says the user is absent,
-    /// and is dropped otherwise (the desktop notification already covered the
-    /// present case). False sends every ping regardless of presence.
-    ///
-    /// The decision is made once, when the ping fires, and never revisited —
-    /// nothing is queued, so a ping's send time is its settle time.
-    pub only_when_away: bool,
+pub(crate) struct LegacyTelegramConfig {
+    pub(crate) enabled: bool,
+    /// The paired chat, which becomes the channel's recipient.
+    pub(crate) authorized_chat_id: Option<i64>,
+    pub(crate) only_when_away: bool,
 }
 
-impl Default for TelegramConfig {
+impl Default for LegacyTelegramConfig {
     fn default() -> Self {
         Self {
             enabled: false,

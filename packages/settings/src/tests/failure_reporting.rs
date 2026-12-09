@@ -2,20 +2,11 @@
 //!
 //! Every case here used to write only to the NDJSON log: the button did
 //! nothing, the row kept its old value, and the window stayed silent. The
-//! assertions are all the same shape — drive the action against a store or a
-//! credential path that refuses the write, then require `error` to be set and
-//! the underlying state to be unchanged.
+//! assertions are all the same shape — drive the action against a store that
+//! refuses the write, then require `error` to be set and the underlying state
+//! to be unchanged.
 
 use super::*;
-
-fn refusing_keychain(
-    cx: &mut TestAppContext,
-) -> (WindowHandle<daruda_ui::Root>, Entity<SettingsView>) {
-    let services = FakeServices {
-        refuse_keychain: true,
-    };
-    build_window_with(cx, daruda_config::Config::default(), services)
-}
 
 /// Corrupt the temp `config.toml` the test store writes through, so the next
 /// patch fails in `daruda_config` rather than in the UI layer under test.
@@ -44,140 +35,6 @@ fn a_switch_keeps_its_visible_state_when_saving_fails(cx: &mut TestAppContext) {
         assert_eq!(
             crate::store::SettingsStore::global(cx).user().window.blur,
             before,
-        );
-    });
-}
-
-/// Fill the token field and let the resulting `InputEvent::Change` land before
-/// returning. Typing and clicking Save are two separate turns for a real user,
-/// and `subscribe_draft_input` clears the banner on every change — folding both
-/// into one update block would wipe the very banner under test.
-fn type_token(
-    wh: &WindowHandle<daruda_ui::Root>,
-    win: &Entity<SettingsView>,
-    token: &str,
-    cx: &mut TestAppContext,
-) {
-    let token = token.to_owned();
-    wh.update(cx, |_root, window, cx| {
-        win.update(cx, |w, cx| {
-            w.telegram_token_input
-                .update(cx, |input, cx| input.set_value(token, window, cx));
-        });
-    })
-    .unwrap();
-    cx.run_until_parked();
-}
-
-fn paired_config(chat_id: i64) -> daruda_config::Config {
-    let mut config = daruda_config::Config::default();
-    config.telegram.authorized_chat_id = Some(chat_id);
-    config
-}
-
-#[gpui::test]
-fn unpair_clears_the_pairing(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window_with_config(cx, paired_config(42));
-
-    win.update(cx, |w, cx| w.unpair_telegram(cx));
-
-    win.read_with(cx, |w, cx| {
-        assert!(w.error.is_none(), "a successful unpair explains nothing");
-        assert_eq!(
-            crate::store::SettingsStore::global(cx)
-                .user()
-                .telegram
-                .authorized_chat_id,
-            None,
-        );
-    });
-}
-
-#[gpui::test]
-fn unpair_that_cannot_be_saved_is_reported(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window_with_config(cx, paired_config(42));
-    break_settings_persistence(cx);
-
-    win.update(cx, |w, cx| w.unpair_telegram(cx));
-
-    win.read_with(cx, |w, cx| {
-        assert!(
-            w.error.is_some(),
-            "an unpair that did not land must be visible, not only logged"
-        );
-        assert_eq!(
-            crate::store::SettingsStore::global(cx)
-                .user()
-                .telegram
-                .authorized_chat_id,
-            Some(42),
-            "the pairing still stands, so the window must keep showing it"
-        );
-    });
-}
-
-/// The credential store is the host's, so a test drives both outcomes through
-/// a fake one without touching the developer's real Keychain.
-#[gpui::test]
-fn saving_a_token_that_the_credential_store_rejects_is_reported(cx: &mut TestAppContext) {
-    let (wh, win) = refusing_keychain(cx);
-    type_token(&wh, &win, "123:abc", cx);
-
-    wh.update(cx, |_root, window, cx| {
-        win.update(cx, |w, cx| w.save_telegram_token(window, cx));
-    })
-    .unwrap();
-
-    win.read_with(cx, |w, cx| {
-        assert!(
-            w.error.is_some(),
-            "a rejected token write must be explained"
-        );
-        assert!(
-            !w.telegram_token_configured,
-            "nothing was stored, so the row must not claim a token is configured"
-        );
-        assert_eq!(
-            w.telegram_token_input.read(cx).value(),
-            "123:abc",
-            "the typed token stays in the field so the user can retry"
-        );
-    });
-}
-
-#[gpui::test]
-fn saving_a_token_that_lands_clears_the_field(cx: &mut TestAppContext) {
-    let (wh, win) = build_window(cx);
-    type_token(&wh, &win, "123:abc", cx);
-
-    wh.update(cx, |_root, window, cx| {
-        win.update(cx, |w, cx| w.save_telegram_token(window, cx));
-    })
-    .unwrap();
-
-    win.read_with(cx, |w, cx| {
-        assert!(w.error.is_none());
-        assert!(w.telegram_token_configured);
-        assert_eq!(w.telegram_token_input.read(cx).value(), "");
-    });
-}
-
-#[gpui::test]
-fn clearing_a_token_that_the_credential_store_rejects_is_reported(cx: &mut TestAppContext) {
-    let (_wh, win) = refusing_keychain(cx);
-    win.update(cx, |w, cx| {
-        w.telegram_token_configured = true;
-        w.clear_telegram_token(cx);
-    });
-
-    win.read_with(cx, |w, _| {
-        assert!(
-            w.error.is_some(),
-            "a rejected token delete must be explained"
-        );
-        assert!(
-            w.telegram_token_configured,
-            "the token is still there, so the row must keep saying so"
         );
     });
 }
@@ -304,49 +161,6 @@ mod accounts {
     }
 }
 
-/// The bridge's poll loop pairs a phone while Settings is open. The window has
-/// to catch up on its own: `authorized_chat_id` is deliberately absent from
-/// `settings_ui_patches` (pairing is not a field this window edits), so the
-/// external-change diff finds nothing and the section would keep rendering the
-/// pairing state it was opened with.
-#[gpui::test]
-fn a_background_pairing_reaches_the_open_window(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window(cx);
-    win.read_with(cx, |w, _| assert_eq!(w.telegram_authorized_chat_id, None));
-
-    cx.update(|cx| {
-        cx.update_global::<crate::store::SettingsStore, _>(|store, _| {
-            let mut cfg = (*store.user_arc()).clone();
-            cfg.telegram.authorized_chat_id = Some(42);
-            store.set_user_for_testing(cfg);
-        });
-    });
-    cx.run_until_parked();
-
-    win.read_with(cx, |w, _| {
-        assert_eq!(
-            w.telegram_authorized_chat_id,
-            Some(42),
-            "a pairing completed elsewhere must reach the open window unprompted"
-        );
-    });
-}
-
-/// The other half: unpairing from this window leaves the same mirror empty,
-/// so the status line does not keep claiming a pairing the config no longer has.
-#[gpui::test]
-fn unpairing_empties_the_mirrored_pairing(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window_with_config(cx, paired_config(42));
-    win.read_with(cx, |w, _| {
-        assert_eq!(w.telegram_authorized_chat_id, Some(42))
-    });
-
-    win.update(cx, |w, cx| w.unpair_telegram(cx));
-    cx.run_until_parked();
-
-    win.read_with(cx, |w, _| assert_eq!(w.telegram_authorized_chat_id, None));
-}
-
 /// A plugin op reported into its own second banner field, which meant it never
 /// reached the NDJSON log and rendered as bare coloured text rather than the
 /// alert every other Settings failure uses. One channel now.
@@ -402,7 +216,7 @@ fn a_plugin_op_that_lands_leaves_no_banner(cx: &mut TestAppContext) {
 /// log only.
 #[gpui::test]
 fn a_failure_and_a_pending_conflict_are_both_live(cx: &mut TestAppContext) {
-    let (wh, win) = build_window_with_config(cx, paired_config(42));
+    let (wh, win) = build_window(cx);
 
     // A local draft on a field, then the same field edited underneath it.
     set_input(
@@ -429,13 +243,16 @@ fn a_failure_and_a_pending_conflict_are_both_live(cx: &mut TestAppContext) {
 
     // Now an unrelated action fails while that choice is still outstanding.
     break_settings_persistence(cx);
-    win.update(cx, |w, cx| w.unpair_telegram(cx));
+    win.update(cx, |w, cx| {
+        let blur = w.window_blur;
+        w.set_bool_setting(BoolSetting::WindowBlur, !blur, cx)
+    });
 
     win.read_with(cx, |w, _| {
         assert!(w.conflict.is_some(), "the choice is still outstanding");
         assert!(
             w.error.is_some(),
-            "and the failed unpair must be reported alongside it"
+            "and the failed toggle must be reported alongside it"
         );
     });
 }

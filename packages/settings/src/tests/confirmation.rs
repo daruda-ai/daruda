@@ -89,32 +89,6 @@ fn a_confirmed_removal_follows_the_host_not_its_position(cx: &mut TestAppContext
     });
 }
 
-#[gpui::test]
-fn removing_the_telegram_token_waits_for_confirmation(cx: &mut TestAppContext) {
-    let (wh, win) = build_window(cx);
-    win.update(cx, |w, _| w.telegram_token_configured = true);
-
-    assert!(opens_a_dialog(cx, wh, &win, |view, window, cx| {
-        view.request_clear_telegram_token(window, cx)
-    }));
-    assert!(win.read_with(cx, |w, _| w.telegram_token_configured));
-}
-
-#[gpui::test]
-fn unpairing_telegram_waits_for_confirmation(cx: &mut TestAppContext) {
-    let mut config = daruda_config::Config::default();
-    config.telegram.authorized_chat_id = Some(42);
-    let (wh, win) = build_window_with_config(cx, config);
-
-    assert!(opens_a_dialog(cx, wh, &win, |view, window, cx| {
-        view.request_unpair_telegram(window, cx)
-    }));
-    assert_eq!(
-        win.read_with(cx, |w, _| w.telegram_authorized_chat_id),
-        Some(42)
-    );
-}
-
 /// The dialog's OK is what removes the entry. Two agents, since the catalog
 /// refuses to save empty.
 #[gpui::test]

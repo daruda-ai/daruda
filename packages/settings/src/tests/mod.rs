@@ -44,46 +44,12 @@ impl gpui::Render for DialogHost {
     }
 }
 
-/// A host with no accounts in use and an empty credential store; with
-/// `refuse_keychain`, a store that rejects every write.
-#[derive(Default)]
-struct FakeServices {
-    refuse_keychain: bool,
-}
+/// A host with no accounts in use.
+struct FakeServices;
 
 impl SettingsServices for FakeServices {
     fn account_usage(&self, _: daruda_store::accounts::AccountId, _: &mut gpui::App) -> usize {
         0
-    }
-
-    fn telegram_token_stored(&self) -> bool {
-        false
-    }
-
-    fn store_telegram_token(&self, _: &str) -> std::io::Result<()> {
-        self.keychain()
-    }
-
-    fn forget_telegram_token(&self) -> std::io::Result<()> {
-        self.keychain()
-    }
-
-    fn telegram_bot_held_elsewhere(&self, _: &gpui::App) -> bool {
-        false
-    }
-
-    fn new_telegram_pair_code(&self, _: &mut gpui::App) -> String {
-        "PAIRCODE".to_string()
-    }
-}
-
-impl FakeServices {
-    fn keychain(&self) -> std::io::Result<()> {
-        if self.refuse_keychain {
-            Err(std::io::Error::other("keychain said no"))
-        } else {
-            Ok(())
-        }
     }
 }
 
@@ -100,10 +66,9 @@ impl gpui::Render for NoIntegrations {
     }
 }
 
-/// A view on `section` with nothing shared yet, over `services`.
+/// A view on `section` with nothing shared yet.
 fn new_test_view(
     section: BuiltinSection,
-    services: FakeServices,
     window: &mut gpui::Window,
     cx: &mut gpui::Context<SettingsView>,
 ) -> SettingsView {
@@ -111,7 +76,7 @@ fn new_test_view(
     SettingsView::new_with_section(
         section,
         SharedSnapshot::default(),
-        std::rc::Rc::new(services),
+        std::rc::Rc::new(FakeServices),
         remote_integrations,
         window,
         cx,
@@ -134,14 +99,6 @@ fn build_window_with_config(
     cx: &mut TestAppContext,
     config: daruda_config::Config,
 ) -> (WindowHandle<daruda_ui::Root>, Entity<SettingsView>) {
-    build_window_with(cx, config, FakeServices::default())
-}
-
-fn build_window_with(
-    cx: &mut TestAppContext,
-    config: daruda_config::Config,
-    services: FakeServices,
-) -> (WindowHandle<daruda_ui::Root>, Entity<SettingsView>) {
     init_gpui_component(cx);
     cx.update(|cx| {
         crate::store::SettingsStore::init(cx);
@@ -151,7 +108,7 @@ fn build_window_with(
     });
     let settings_for_root = std::cell::RefCell::new(None);
     let wh = cx.add_window(|window, cx| {
-        let settings = cx.new(|cx| new_test_view(BuiltinSection::default(), services, window, cx));
+        let settings = cx.new(|cx| new_test_view(BuiltinSection::default(), window, cx));
         *settings_for_root.borrow_mut() = Some(settings.clone());
         let host = cx.new(|_| DialogHost { view: settings });
         daruda_ui::Root::new(host, window, cx)

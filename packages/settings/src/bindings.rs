@@ -3,26 +3,6 @@
 use super::*;
 
 impl SettingsView {
-    pub(super) fn subscribe_draft_input(
-        state: &Entity<InputState>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Subscription {
-        cx.subscribe_in(
-            state,
-            window,
-            |this, _, ev: &InputEvent, _window, cx| match ev {
-                InputEvent::Change => {
-                    if this.error.is_some() {
-                        this.error = None;
-                        cx.notify();
-                    }
-                }
-                InputEvent::PressEnter { .. } | InputEvent::Focus | InputEvent::Blur => {}
-            },
-        )
-    }
-
     pub(super) fn subscribe_sidebar_search(
         state: &Entity<InputState>,
         window: &mut Window,

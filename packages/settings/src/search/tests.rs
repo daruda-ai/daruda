@@ -48,22 +48,6 @@ fn a_matched_child_brings_its_parent_switch_first() {
     assert!(parent < child);
 }
 
-/// The standalone Telegram card is not drawn, so nothing finds it; Telegram
-/// is found in the integrations card.
-#[test]
-fn a_hidden_card_is_not_searchable() {
-    let found = targets("telegram");
-    for hidden in [
-        BoolSetting::TelegramEnabled,
-        BoolSetting::TelegramOnlyWhenAway,
-    ] {
-        assert!(
-            !found.contains(&Hit::Setting(Target::Bool(hidden))),
-            "{found:?}"
-        );
-    }
-}
-
 #[test]
 fn a_retired_page_name_finds_the_page_that_absorbed_it() {
     for (word, section) in [
@@ -143,11 +127,11 @@ fn a_hand_drawn_block_links_to_the_page_that_draws_it() {
 #[test]
 fn a_parent_switch_is_found_from_the_layout() {
     assert_eq!(
-        layout::parent_of(Target::Bool(BoolSetting::TelegramOnlyWhenAway)),
-        Some(BoolSetting::TelegramEnabled)
+        layout::parent_of(Target::Text(TextSetting::NotifyLongRunningThresholdSecs)),
+        Some(BoolSetting::NotifyLongRunning)
     );
     assert_eq!(
-        layout::parent_of(Target::Bool(BoolSetting::TelegramEnabled)),
+        layout::parent_of(Target::Bool(BoolSetting::NotifyLongRunning)),
         None
     );
 }

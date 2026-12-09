@@ -84,12 +84,7 @@ impl SettingsView {
                 false
             }
             Err(daruda_config::SettingsPatchApplyError::Persistence(message)) => {
-                self.report_save_failure(
-                    committed_patch.field(),
-                    &message,
-                    |e| s::settings::err_save_settings(e),
-                    cx,
-                );
+                self.report_save_failure(committed_patch.field(), &message, cx);
                 false
             }
         }
@@ -98,18 +93,6 @@ impl SettingsView {
     pub(super) fn apply_settings_patch_force(
         &mut self,
         patch: daruda_config::SettingsPatch,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        self.apply_settings_patch_force_as(patch, |e| s::settings::err_save_settings(e), cx)
-    }
-
-    /// [`Self::apply_settings_patch_force`] with the banner sentence chosen by
-    /// the caller. A button that means one concrete thing to the user ("Unpair")
-    /// says so when it fails, instead of reporting a generic failed save.
-    pub(super) fn apply_settings_patch_force_as(
-        &mut self,
-        patch: daruda_config::SettingsPatch,
-        describe: fn(&str) -> String,
         cx: &mut Context<Self>,
     ) -> bool {
         use gpui::BorrowAppContext as _;
@@ -125,7 +108,7 @@ impl SettingsView {
                 true
             }
             Err(message) => {
-                self.report_save_failure(committed_patch.field(), &message, describe, cx);
+                self.report_save_failure(committed_patch.field(), &message, cx);
                 false
             }
         }
@@ -138,11 +121,10 @@ impl SettingsView {
         &mut self,
         field: daruda_config::SettingsFieldId,
         message: &str,
-        describe: fn(&str) -> String,
         cx: &mut Context<Self>,
     ) {
         self.report_section_error(
-            describe(message),
+            s::settings::err_save_settings(message),
             ErrorReport::new("Settings write failed")
                 .severity(ErrorSeverity::Warning)
                 .message(message)
@@ -272,11 +254,8 @@ impl SettingsView {
                 }
             }
             // No editor row to reload: a toggle is the status bar menu's own
-            // gesture (Settings writes the list through `StatusBarHiddenItems`),
-            // and the Telegram chat id is owned by pairing —
-            // `adopt_external_settings` mirrors that one instead.
-            daruda_config::SettingsPatch::ToggleStatusBarItem(_)
-            | daruda_config::SettingsPatch::TelegramAuthorizedChatId(_) => {}
+            // gesture (Settings writes the list through `StatusBarHiddenItems`).
+            daruda_config::SettingsPatch::ToggleStatusBarItem(_) => {}
             // Every remaining variant is covered by a `spec` row above.
             _ => {}
         }
@@ -287,9 +266,7 @@ impl SettingsView {
     /// changed underneath the window.
     ///
     /// Three entries are not `spec` rows because their editors are whole
-    /// sub-forms rather than a single widget. `TelegramAuthorizedChatId` is
-    /// absent because pairing owns it and there is no editor to reload into;
-    /// [`Self::adopt_external_settings`] mirrors it instead.
+    /// sub-forms rather than a single widget.
     pub(super) fn settings_ui_patches(
         config: &daruda_config::Config,
     ) -> Vec<daruda_config::SettingsPatch> {
@@ -322,22 +299,6 @@ impl SettingsView {
             tombstones: config.session_host_tombstones.clone(),
         });
         patches
-    }
-
-    /// Catch up with a settings change made outside this window.
-    ///
-    /// The pairing is mirrored separately because the field-diff below only
-    /// walks [`Self::settings_ui_patches`], which it is not part of.
-    pub(super) fn adopt_external_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let live_chat_id = crate::store::SettingsStore::global(cx)
-            .user()
-            .telegram
-            .authorized_chat_id;
-        if self.telegram_authorized_chat_id != live_chat_id {
-            self.telegram_authorized_chat_id = live_chat_id;
-            cx.notify();
-        }
-        self.sync_external_settings(window, cx);
     }
 
     pub(super) fn sync_external_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -435,7 +396,7 @@ impl SettingsView {
     /// `persist_*_setting` uses for a live edit — so the draft and the live edit
     /// enforce one set of bounds and produce one set of values. Collected by
     /// hand below: the two sub-form editors, whose validation the row shape
-    /// cannot express, and `telegram.authorized_chat_id`, which pairing owns.
+    /// cannot express, and `remote`, which the channel settings own.
     pub(super) fn validate(&self, cx: &gpui::App) -> Result<daruda_config::Config, SharedString> {
         // Start from the snapshot taken at window-open time so fields not
         // exposed in the UI (e.g. [colors], [keybindings]) are preserved.
@@ -480,13 +441,6 @@ impl SettingsView {
         );
         config.session_hosts = session_hosts;
 
-        // `authorized_chat_id` is managed asynchronously by pairing/unpairing.
-        // Re-read it here so draft detection never treats a completed pairing
-        // as a local form edit.
-        config.telegram.authorized_chat_id = crate::store::SettingsStore::global(cx)
-            .user_arc()
-            .telegram
-            .authorized_chat_id;
         config.remote = crate::store::SettingsStore::global(cx)
             .user()
             .remote

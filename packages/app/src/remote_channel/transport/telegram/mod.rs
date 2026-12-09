@@ -1,8 +1,5 @@
 //! Telegram Bot API adapter: a `getUpdates` long-poll session, HTML sends
 //! with a plain-text fallback, message edits, and answered button taps.
-//!
-//! The legacy `crate::telegram` bridge calls the same [`client`] and body
-//! composition, so both paths speak to Telegram identically.
 
 use super::{Credentials, Message, Result, SentPart, TransportError};
 use crate::remote_channel::bridge::{InlineKeyboard, MessageTail, PreparedPing};

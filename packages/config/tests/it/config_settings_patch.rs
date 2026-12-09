@@ -377,7 +377,7 @@ fn resetting_a_field_removes_only_its_key() {
 fn resetting_reaches_the_default_through_legacy_spellings() {
     use daruda_config::SettingsPatch as P;
     let d = Config::default();
-    let cases: [(&str, P); 6] = [
+    let cases: [(&str, P); 5] = [
         (
             "[theme]\npreset = \"dracula\"\n",
             P::TerminalPreset(d.theme.terminal_preset.clone()),
@@ -389,10 +389,6 @@ fn resetting_reaches_the_default_through_legacy_spellings() {
         (
             "[font]\nsize = 18.0\n\n[font.terminal]\nsize = 20.0\n",
             P::TerminalFontSize(d.font.terminal.size),
-        ),
-        (
-            "[telegram]\ndefer_while_active = false\n",
-            P::TelegramOnlyWhenAway(d.telegram.only_when_away),
         ),
         (
             "[telegram]\naway_grace_secs = 99\n",
@@ -549,7 +545,6 @@ fn settings_patch_round_trips_every_notification_key() {
         P::NotifyAgentCompletion(false),
         P::NotifyAgentWaiting(false),
         P::NotifyLongRunningThresholdSecs(45),
-        P::TelegramOnlyWhenAway(false),
     ] {
         daruda_config::apply_settings_patch_to(&patch, &path).expect("notification patch");
     }
@@ -564,7 +559,6 @@ fn settings_patch_round_trips_every_notification_key() {
     assert!(!n.agent_completion_enabled);
     assert!(!n.agent_waiting_enabled);
     assert_eq!(n.long_running_threshold_secs, 45);
-    assert!(!Config::load_from(&path).telegram.only_when_away);
 }
 
 /// Each of the three orchestrator keys through the real `toml_edit` writer.

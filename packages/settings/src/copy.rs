@@ -351,14 +351,6 @@ pub(super) fn bool(setting: BoolSetting) -> RowCopy {
             label: s::settings::label_notify_agent_waiting,
             hint: String::new,
         },
-        BoolSetting::TelegramOnlyWhenAway => RowCopy {
-            label: s::remote_channel::only_when_away,
-            hint: s::settings::hint_only_when_away,
-        },
-        BoolSetting::TelegramEnabled => RowCopy {
-            label: s::settings::telegram_enabled_label,
-            hint: String::new,
-        },
         BoolSetting::OrchestratorEnabled => RowCopy {
             label: s::settings::orchestrator_enabled_label,
             hint: String::new,

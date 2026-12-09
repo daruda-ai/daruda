@@ -144,13 +144,6 @@ pub(super) fn migrate_legacy_keys(doc: &mut toml_edit::DocumentMut, field: Setti
     use SettingsFieldId as F;
     match field {
         F::TerminalPreset => move_key(doc, "theme", "preset", &["theme"], "terminal_preset"),
-        F::TelegramOnlyWhenAway => move_key(
-            doc,
-            "telegram",
-            "defer_while_active",
-            &["telegram"],
-            "only_when_away",
-        ),
         F::PresenceIdleSecs => move_key(
             doc,
             "telegram",

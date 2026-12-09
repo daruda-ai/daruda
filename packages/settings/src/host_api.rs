@@ -256,7 +256,7 @@ impl SettingsView {
     /// actually attempted; a capture must not depend on a write failing.
     #[cfg(feature = "screenshot")]
     pub fn seed_error_for_shot(&mut self, cx: &mut Context<Self>) {
-        self.error = Some(SharedString::from(s::settings::err_telegram_unpair(
+        self.error = Some(SharedString::from(s::settings::err_save_settings(
             "Permission denied (os error 13)",
         )));
         cx.notify();

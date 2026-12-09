@@ -30,9 +30,9 @@ impl Default for ConfigWriter {
     fn default() -> Self {
         // In a test process, never the developer's own `config.toml`. A
         // fixture that read it would inherit whichever switches that person
-        // happens to have on — the approval-card tests need Telegram *off*,
-        // and a real user has it on — and one that patched it would rewrite
-        // their settings. [`SettingsStore::set_user_for_testing`] replaces
+        // happens to have on, such as a remote channel, and one that patched
+        // it would rewrite their settings.
+        // [`SettingsStore::set_user_for_testing`] replaces
         // this with a directory it seeds itself.
         #[cfg(any(test, feature = "test-support"))]
         if daruda_core::isolation::isolated() {

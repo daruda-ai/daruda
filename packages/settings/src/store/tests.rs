@@ -22,11 +22,7 @@ fn a_test_store_never_addresses_the_developers_config(cx: &mut TestAppContext) {
         // switches a real user turns on and a fixture must not see.
         let user = store.user();
         let default = Config::default();
-        assert_eq!(user.telegram.enabled, default.telegram.enabled);
-        assert_eq!(
-            user.telegram.authorized_chat_id,
-            default.telegram.authorized_chat_id
-        );
+        assert_eq!(user.remote, default.remote);
         assert_eq!(
             user.orchestrator.enabled, default.orchestrator.enabled,
             "a fixture must not inherit whichever switches they have on"

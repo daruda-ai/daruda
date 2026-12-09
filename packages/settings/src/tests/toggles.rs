@@ -33,8 +33,7 @@ fn basic_toggles_and_section_focus(cx: &mut TestAppContext) {
 
     let settings_for_root = std::cell::RefCell::new(None);
     let _wh = cx.add_window(|window, cx| {
-        let settings =
-            cx.new(|cx| new_test_view(BuiltinSection::Keymap, FakeServices::default(), window, cx));
+        let settings = cx.new(|cx| new_test_view(BuiltinSection::Keymap, window, cx));
         *settings_for_root.borrow_mut() = Some(settings.clone());
         daruda_ui::Root::new(settings, window, cx)
     });
@@ -44,29 +43,23 @@ fn basic_toggles_and_section_focus(cx: &mut TestAppContext) {
     });
 }
 
-/// Regression: `validate()` must never let clicking Save revert a
-/// Telegram pairing written to the live config while the Settings window
-/// was still open. `base_config` is a snapshot taken at window-open time,
-/// so the fix re-reads `authorized_chat_id` live from `SettingsStore`
-/// instead of trusting that stale snapshot.
+/// `validate()` must never let clicking Save revert a remote channel change
+/// (a pairing, a new channel) written to the live config while the Settings
+/// window was open. `base_config` is a snapshot taken at window-open time, so
+/// `remote` is re-read live from `SettingsStore` instead.
 #[gpui::test]
-fn validate_does_not_revert_background_pairing(cx: &mut TestAppContext) {
+fn validate_does_not_revert_background_channel_changes(cx: &mut TestAppContext) {
+    use daruda_config::remote::{ChannelConfig, ChannelKind};
     let (_wh, win) = build_window(cx);
+    let channels = vec![ChannelConfig::new("work".into(), ChannelKind::Slack)];
 
-    // Simulate a pairing persisted outside this window: it mutates
-    // `SettingsStore`'s live config directly, bypassing this window
-    // entirely. Uses `set_user_for_testing` (in-memory only), NOT the real
-    // `patch_user` — `patch_user` calls `daruda_config::patch_config_file`,
-    // which writes to the actual `config_path()` on disk regardless of
-    // test context (there is no test-mode redirect), so calling it here
-    // would silently overwrite the developer's real `~/Library/Application
-    // Support/daruda/config.toml` on every test run. This bug shipped and
-    // was caught by a live user report of a repeatedly-clobbered config file.
+    // In-memory only: the channel settings write through the same store, but
+    // this window never sees that write.
     cx.update(|cx| {
         use gpui::BorrowAppContext as _;
         cx.update_global::<crate::store::SettingsStore, _>(|store, _| {
             let mut cfg = (*store.user_arc()).clone();
-            cfg.telegram.authorized_chat_id = Some(42);
+            cfg.remote.channels = channels.clone();
             store.set_user_for_testing(cfg);
         });
     });
@@ -74,29 +67,11 @@ fn validate_does_not_revert_background_pairing(cx: &mut TestAppContext) {
     win.read_with(cx, |w, cx| {
         let cfg = w
             .validate(cx)
-            .expect("defaults plus a live pairing must still validate");
+            .expect("defaults plus a live channel must still validate");
         assert_eq!(
-            cfg.telegram.authorized_chat_id,
-            Some(42),
-            "Save must not revert a pairing that completed while Settings was open"
+            cfg.remote.channels, channels,
+            "Save must not revert a channel change made while Settings was open"
         );
-    });
-}
-
-#[gpui::test]
-fn telegram_enabled_toggle_round_trips_through_validate(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window(cx);
-    win.read_with(cx, |w, cx| {
-        assert!(!w.validate(cx).unwrap().telegram.enabled);
-    });
-
-    win.update(cx, |w, cx| {
-        w.telegram_enabled = true;
-        cx.notify();
-    });
-
-    win.read_with(cx, |w, cx| {
-        assert!(w.validate(cx).unwrap().telegram.enabled);
     });
 }
 
@@ -177,70 +152,6 @@ async fn the_orchestrator_pickers_follow_a_change_made_while_settings_is_open(
         can_pick(&added, |w| &w.orchestrator_agent_select, cx),
         "an added agent has to become selectable"
     );
-}
-
-#[gpui::test]
-async fn copy_botfather_commands_writes_the_registration_block(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window(cx);
-
-    cx.update(|cx| {
-        win.update(cx, |w, cx| w.copy_botfather_commands_for_test(cx));
-    });
-
-    let text = cx
-        .read_from_clipboard()
-        .expect("clipboard populated")
-        .text()
-        .expect("clipboard item is text");
-    // That the block names every command is
-    // `control::spec::tests::the_botfather_registration_lists_every_command_name`'s
-    // invariant. This test owns the copy itself — asserted exactly, so a
-    // truncated or doubled paste fails rather than passing a shape check.
-    assert_eq!(text, s::control::botfather_commands());
-    for line in text.lines() {
-        assert!(line.contains(" - "), "not a BotFather row: {line}");
-    }
-    win.read_with(cx, |w, _cx| assert!(w.telegram_botfather_copied()));
-}
-
-#[gpui::test]
-async fn copy_telegram_pair_command_writes_clipboard_and_reverts_label(cx: &mut TestAppContext) {
-    let (_wh, win) = build_window(cx);
-
-    // Write something else first so we can verify the copy overwrites it.
-    cx.update(|cx| {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string("sentinel".to_string()));
-    });
-
-    cx.update(|cx| {
-        win.update(cx, |w, cx| {
-            w.copy_telegram_pair_command_for_test("AB12CD", cx)
-        });
-    });
-
-    let actual = cx.read_from_clipboard().expect("clipboard populated");
-    let text = actual.text().expect("clipboard item is text");
-    assert_eq!(text, "/pair AB12CD");
-
-    win.read_with(cx, |w, _cx| {
-        assert!(
-            w.telegram_pair_command_copied(),
-            "Copied confirmation should be active"
-        );
-    });
-
-    // Past the 1 s revert window — virtual clock so the test is
-    // deterministic.
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(1500));
-    cx.run_until_parked();
-
-    win.read_with(cx, |w, _cx| {
-        assert!(
-            !w.telegram_pair_command_copied(),
-            "Copied label should have reverted to Copy"
-        );
-    });
 }
 
 #[gpui::test]

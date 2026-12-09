@@ -306,29 +306,6 @@ impl SettingsServices for HostServices {
         });
         referencing
     }
-
-    // The legacy Telegram card these serve is not shown: Telegram is a remote
-    // channel, with its token and pairing on its own row. The legacy
-    // credential is read only by the channel's fallback, never written here.
-    fn telegram_token_stored(&self) -> bool {
-        false
-    }
-
-    fn store_telegram_token(&self, _token: &str) -> std::io::Result<()> {
-        Err(std::io::ErrorKind::Unsupported.into())
-    }
-
-    fn forget_telegram_token(&self) -> std::io::Result<()> {
-        Err(std::io::ErrorKind::Unsupported.into())
-    }
-
-    fn telegram_bot_held_elsewhere(&self, _cx: &App) -> bool {
-        false
-    }
-
-    fn new_telegram_pair_code(&self, _cx: &mut App) -> String {
-        String::new()
-    }
 }
 
 fn plugin_skills(cx: &App) -> Vec<crate::agent::skills::Skill> {

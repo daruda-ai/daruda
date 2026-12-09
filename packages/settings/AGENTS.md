@@ -15,7 +15,7 @@ runtimes. Everything crosses in one of four ways:
 |---|---|
 | Host → view, at construction | `SettingsView::new_with_section`: a `SharedSnapshot` (accounts, login busy, sign-in readings, agent vocabulary, plugin skills, update state), an `Rc<dyn SettingsServices>`, and the remote channels' own settings as an `AnyView` |
 | Host → view, later | pushes from the host's observers: `set_accounts` / `set_auth_statuses` / `set_agent_vocabulary` / `set_plugin_skills` / `set_update_state` / `set_project_open` |
-| View asks, needs the answer now | `SettingsServices` — pane counts across windows, the legacy Telegram card's credential and pairing |
+| View asks, needs the answer now | `SettingsServices` — pane counts across windows |
 | View → host, anything that changes windows | `SettingsEvent` — close, login, accounts written, plugins changed, an update step |
 
 A new need picks the narrowest row: state that changes under Settings is a

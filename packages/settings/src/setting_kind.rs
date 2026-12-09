@@ -106,14 +106,12 @@ pub(crate) enum BoolSetting {
     NotifyHook,
     NotifyAgentCompletion,
     NotifyAgentWaiting,
-    TelegramOnlyWhenAway,
     ClipboardCopyOnSelect,
     GitConfirmCommit,
     GitConfirmPush,
     GitDefaultCommitMessage,
     GithubEnabled,
     BrowserEnabled,
-    TelegramEnabled,
     OrchestratorEnabled,
     StopOnOverage,
 }
@@ -259,7 +257,7 @@ impl SelectSetting {
 
 impl BoolSetting {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 32] = [
+    pub(crate) const ALL: [Self; 30] = [
         Self::AgentUseModifierToSend,
         Self::AgentUseReadingWidth,
         Self::AgentToolSummaryLabels,
@@ -280,7 +278,6 @@ impl BoolSetting {
         Self::NotifyHook,
         Self::NotifyAgentCompletion,
         Self::NotifyAgentWaiting,
-        Self::TelegramOnlyWhenAway,
         Self::ClipboardCopyOnSelect,
         Self::GitConfirmCommit,
         Self::GitConfirmPush,
@@ -289,7 +286,6 @@ impl BoolSetting {
         Self::BrowserEnabled,
         Self::ClaudeStatusEnabled,
         Self::AgentHooksInstalled,
-        Self::TelegramEnabled,
         Self::OrchestratorEnabled,
         Self::StopOnOverage,
     ];
@@ -319,7 +315,6 @@ impl BoolSetting {
             Self::NotifyHook => (),
             Self::NotifyAgentCompletion => (),
             Self::NotifyAgentWaiting => (),
-            Self::TelegramOnlyWhenAway => (),
             Self::ClipboardCopyOnSelect => (),
             Self::GitConfirmCommit => (),
             Self::GitConfirmPush => (),
@@ -328,7 +323,6 @@ impl BoolSetting {
             Self::BrowserEnabled => (),
             Self::ClaudeStatusEnabled => (),
             Self::AgentHooksInstalled => (),
-            Self::TelegramEnabled => (),
             Self::OrchestratorEnabled => (),
             Self::StopOnOverage => (),
         }

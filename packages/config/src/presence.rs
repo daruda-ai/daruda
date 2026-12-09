@@ -1,9 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-/// What "the user is away from daruda" means. Its own section rather than a
-/// corner of `[telegram]`: a channel decides whether it cares about absence
-/// (`telegram.only_when_away`); this decides what absence *is*, once, for
-/// every channel that asks.
+/// What "the user is away from daruda" means. A remote channel decides whether
+/// it cares about absence (`remote.channels[].only_when_away`); this decides
+/// what absence *is*, once, for every channel that asks.
 ///
 /// Two signals are available — whether daruda is frontmost, and how long
 /// system input has been silent — and they cannot, on their own, tell

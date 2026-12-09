@@ -33,7 +33,6 @@ mod session_host;
 mod settings_section;
 mod shell;
 mod status_bar;
-mod telegram;
 mod theme_presets;
 mod update;
 mod usage;

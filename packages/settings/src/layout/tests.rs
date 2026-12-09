@@ -11,24 +11,10 @@ fn placements() -> Vec<Target> {
         .collect()
 }
 
-/// Every spec row, and every status-bar item, is placed on exactly one page,
-/// except the rows of a hidden card.
+/// Every spec row, and every status-bar item, is placed on exactly one page.
 #[test]
 fn every_setting_is_placed_exactly_once() {
     let placed = placements();
-    let hidden: Vec<Target> = Section::ALL
-        .iter()
-        .filter_map(|section| page(*section))
-        .flatten()
-        .filter(|card| card.hidden())
-        .flat_map(Card::rows)
-        .flat_map(|row| match row {
-            Row::Setting(target) => std::slice::from_ref(target),
-            Row::Under(_, children) => children,
-            Row::Custom(_) => &[],
-        })
-        .copied()
-        .collect();
     let mut expected: Vec<Target> = spec::TEXT_SETTINGS
         .iter()
         .map(|r| Target::Text(r.setting))
@@ -39,7 +25,6 @@ fn every_setting_is_placed_exactly_once() {
         )
         .chain(spec::BOOL_SETTINGS.iter().map(|r| Target::Bool(r.setting)))
         .chain(Item::ALL.iter().map(|i| Target::StatusBarItem(*i)))
-        .filter(|target| !hidden.contains(target))
         .collect();
     for target in &expected {
         let n = placed.iter().filter(|p| *p == target).count();

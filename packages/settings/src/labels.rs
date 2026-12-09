@@ -37,7 +37,7 @@ pub fn host_error(err: SessionHostError) -> String {
 }
 
 /// The `/setcommands` block BotFather registers for a Telegram bot, shown by
-/// both the Settings Telegram section and the remote channel row.
+/// the Telegram remote channel row.
 pub fn telegram_botfather_commands() -> String {
     s::control::botfather_commands()
 }

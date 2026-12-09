@@ -62,25 +62,29 @@ fn resolve_section_replace_drops_user_subkeys() {
     assert!(effective.shell.close_pane_on_exit);
 }
 
-// ---- telegram round-trip ----
+// ---- legacy [telegram] table ----
+
+/// `only_when_away` of the Telegram channel a legacy `[telegram]` table seeds.
+fn legacy_only_when_away(cfg: &Config) -> bool {
+    cfg.remote
+        .channels
+        .iter()
+        .find(|channel| channel.kind == remote::ChannelKind::Telegram)
+        .expect("the legacy table seeds a Telegram channel")
+        .only_when_away
+}
 
 #[test]
-fn patch_config_file_round_trips_telegram_enabled_and_chat_id() {
+fn patch_config_file_round_trips_presence() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
     let mut cfg = Config::default();
-    cfg.telegram.enabled = true;
-    cfg.telegram.authorized_chat_id = Some(999888777);
-    cfg.telegram.only_when_away = false;
     cfg.presence.away_grace_secs = 30;
     cfg.presence.away_idle_secs = 5;
     daruda_config::patch_config_file_to(&cfg, &path).unwrap();
 
     let reloaded = Config::load_from(&path);
-    assert!(reloaded.telegram.enabled);
-    assert_eq!(reloaded.telegram.authorized_chat_id, Some(999888777));
-    assert!(!reloaded.telegram.only_when_away);
     assert_eq!(reloaded.presence.away_grace_secs, 30);
     assert_eq!(reloaded.presence.away_idle_secs, 5);
 
@@ -89,36 +93,37 @@ fn patch_config_file_round_trips_telegram_enabled_and_chat_id() {
     assert_eq!(Config::load_from(&path).presence.away_grace_secs, 0);
 }
 
-/// The absence thresholds moved out of `[telegram]` into `[presence]`. A
-/// config still carrying the old keys must not keep them beside the new ones,
-/// where a stale value would read as live configuration.
+/// `[telegram]` is a migration source only: a save never creates it, and an
+/// existing one is left exactly as written, retired timing keys included.
+/// Those cannot read as live configuration, because every save writes the
+/// `[presence]` keys they would otherwise fill.
 #[test]
-fn patch_config_file_drops_the_superseded_telegram_timing_keys() {
+fn saves_leave_the_legacy_telegram_table_as_written() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    std::fs::write(
-        &path,
-        "[telegram]\nenabled = true\ndefer_while_active = true\nactive_idle_secs = 60\naway_grace_secs = 15\n",
-    )
-    .unwrap();
+    daruda_config::patch_config_file_to(&Config::default(), &path).unwrap();
+    let doc: toml_edit::DocumentMut = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+    assert!(!doc.contains_key("telegram"), "a save created it:\n{doc}");
+
+    let legacy = "enabled = true\nauthorized_chat_id = 7\ndefer_while_active = true\nactive_idle_secs = 60\naway_grace_secs = 15\n";
+    std::fs::write(&path, format!("[telegram]\n{legacy}")).unwrap();
 
     let mut cfg = Config::load_from(&path);
     cfg.presence.away_idle_secs = 90;
     daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::ShellClosePaneOnExit(false), &path).unwrap();
 
-    // Assert against the parsed `[telegram]` table, not the raw text: the new
-    // `[presence]` section contains `away_grace_secs` as a substring, so a
-    // text scan cannot tell the retired key from its successor.
     let doc: toml_edit::DocumentMut = std::fs::read_to_string(&path).unwrap().parse().unwrap();
-    let telegram = doc["telegram"].as_table().expect("[telegram] table");
-    for legacy in ["defer_while_active", "active_idle_secs", "away_grace_secs"] {
-        assert!(
-            !telegram.contains_key(legacy),
-            "[telegram].{legacy} should be gone:\n{doc}"
-        );
-    }
-    assert!(telegram.contains_key("only_when_away"));
-    assert_eq!(Config::load_from(&path).presence.away_idle_secs, 90);
+    assert_eq!(
+        doc["telegram"]
+            .as_table()
+            .expect("[telegram] table")
+            .to_string(),
+        legacy
+    );
+    let reloaded = Config::load_from(&path);
+    assert_eq!(reloaded.presence.away_idle_secs, 90);
+    assert_eq!(reloaded.presence.away_grace_secs, 15);
 }
 
 /// The retired keys must be *migrated*, not merely stripped: they stop having
@@ -136,16 +141,16 @@ fn loading_migrates_the_retired_telegram_timing_keys_into_their_new_homes() {
 
     let cfg = Config::load_from(&path);
     assert!(
-        !cfg.telegram.only_when_away,
+        !legacy_only_when_away(&cfg),
         "defer_while_active = false meant send-always"
     );
     assert_eq!(cfg.presence.away_grace_secs, 30);
     assert_eq!(cfg.presence.away_idle_secs, 90);
 
-    // Round-tripping keeps the migrated values and drops the old spellings.
+    // Round-tripping keeps the migrated values in their new homes.
     daruda_config::patch_config_file_to(&cfg, &path).unwrap();
     let reloaded = Config::load_from(&path);
-    assert!(!reloaded.telegram.only_when_away);
+    assert!(!legacy_only_when_away(&reloaded));
     assert_eq!(reloaded.presence.away_grace_secs, 30);
     assert_eq!(reloaded.presence.away_idle_secs, 90);
 }
@@ -164,7 +169,7 @@ fn a_new_presence_key_outranks_the_retired_telegram_one() {
 
     let cfg = Config::load_from(&path);
     assert_eq!(cfg.presence.away_grace_secs, 45);
-    assert!(cfg.telegram.only_when_away);
+    assert!(legacy_only_when_away(&cfg));
 }
 
 #[test]
@@ -177,15 +182,15 @@ fn explicit_presence_defaults_outrank_legacy_telegram_keys_across_save_paths() {
         let path = dir.path().join("config.toml");
         std::fs::write(&path, source).unwrap();
         let assert_defaults = |cfg: &Config| {
-            assert!(cfg.telegram.only_when_away);
+            assert!(legacy_only_when_away(cfg));
             assert_eq!(cfg.presence.away_grace_secs, 10);
             assert_eq!(cfg.presence.away_idle_secs, 30);
         };
 
         assert_defaults(&Config::load_from(&path));
-        let patched = apply_settings_patch_to(&SettingsPatch::TelegramEnabled(false), &path)
+        let patched = apply_settings_patch_to(&SettingsPatch::ShellClosePaneOnExit(false), &path)
             .expect("incremental settings save");
-        assert!(!patched.telegram.enabled);
+        assert!(!patched.shell.close_pane_on_exit);
         assert_defaults(&patched);
         assert_defaults(&Config::load_from(&path));
 
@@ -205,28 +210,10 @@ fn partial_presence_migration_fills_only_missing_keys() {
     .unwrap();
 
     let cfg = Config::load_from(&path);
-    assert!(!cfg.telegram.only_when_away);
+    assert!(!legacy_only_when_away(&cfg));
     assert_eq!(cfg.presence.away_grace_secs, 30);
     assert_eq!(cfg.presence.away_idle_secs, 60);
     assert_eq!(cfg.presence.away_idle_foreground_secs, 180);
-}
-
-#[test]
-fn patch_config_file_clears_telegram_chat_id_when_none() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("config.toml");
-
-    let mut cfg = Config::default();
-    cfg.telegram.enabled = true;
-    cfg.telegram.authorized_chat_id = Some(111);
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
-
-    // Unpair: authorized_chat_id goes back to None.
-    cfg.telegram.authorized_chat_id = None;
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
-
-    let reloaded = Config::load_from(&path);
-    assert_eq!(reloaded.telegram.authorized_chat_id, None);
 }
 
 // ---- general.language round-trip ----
