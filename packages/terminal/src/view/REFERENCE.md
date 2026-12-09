@@ -301,10 +301,13 @@ section methods, and assemble the returned state.
 | `build_prompt_marks(bounds, line_height, cx)` | `Vec<PaintQuad>` | `session.prompt_marks` + `focused_*_row` |
 | `build_hover_underline(bounds, line_height, shaped_lines, run_color, cx)` | `Option<PaintQuad>` | `hovered_url` + `shaped_pixel_range` |
 
-The inline-only prepaint sections (selection, cursor, scrollbar,
-box_drawing, marked_text, bell_flash, prompt_jump_flash) rely on state
-beyond grid coordinates, so they are not yet factored into methods.
-Apply the same `build_*` pattern when a change motivates extraction.
+`element/prepaint.rs` reads the paint-scope metrics once
+(`prepaint_metrics` -> `PrepaintMetrics`) and holds the sections that
+read view state beyond grid coordinates: `build_selection_quads`,
+`build_box_drawing_quads`, `build_cursor`, and `build_scrollbar`.
+`element/prepaint_shaping.rs` owns text shaping: `shape_viewport_lines`
+(the `line_layouts` cache) and `build_marked_text` (IME preedit and its
+post-caret shift). The flash overlays stay inline in `do_prepaint`.
 
 ---
 
@@ -512,9 +515,6 @@ Likely future splits:
   `selection.rs`.
 - **`jamo.rs` gaining Japanese / Chinese fallback** → `ime_fallback/`
   directory.
-- **Inline prepaint sections (selection / cursor / scrollbar / box /
-  marked_text) gaining their own change drivers** → extract with the same
-  `build_*` pattern, and split into `element/prepaint.rs` if needed.
 
 ---
 

@@ -1,6 +1,7 @@
 mod paint;
 mod prepaint;
 mod prepaint_helpers;
+mod prepaint_shaping;
 
 use gpui::{
     App, Bounds, Element, ElementId, GlobalElementId, LayoutId, PaintQuad, Pixels, Style, Window,

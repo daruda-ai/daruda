@@ -105,7 +105,7 @@ Two places legitimately do, and only those:
 | File | Why it's allowed |
 |---|---|
 | `text_metrics.rs::cell_metrics_at` (and siblings) | the primitive that consults the GPUI text system once per measurement |
-| `element/prepaint.rs::prepaint` | runs inside the paint walk, where `window.text_style()` returns the real per-pane font |
+| `element/prepaint.rs::prepaint_metrics` | runs inside the paint walk, where `window.text_style()` returns the real per-pane font |
 
 Every other site — mouse, IME, resize, keyboard, viewport refresh —
 goes through `TerminalView::cell_layout(window)`. That method reads
