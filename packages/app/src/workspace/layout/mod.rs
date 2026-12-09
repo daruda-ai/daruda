@@ -188,7 +188,6 @@ impl Dock {
         self.is_open = true;
     }
 
-    #[allow(dead_code)]
     pub fn resize(&mut self, new_size: f32) {
         self.size = new_size.clamp(self.min_size, self.max_size);
     }

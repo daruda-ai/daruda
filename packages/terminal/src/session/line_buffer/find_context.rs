@@ -26,8 +26,6 @@
 //! DWC wraps never split a logical line in this buffer (they extend in
 //! place), so cross-line matching is meaningful only across Hard breaks.
 
-#![allow(dead_code)]
-
 use regex::{Regex, RegexBuilder};
 
 use super::LineBuffer;

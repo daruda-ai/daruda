@@ -43,7 +43,6 @@ pub(in crate::workspace) struct ProjectSnapshot {
     pub group_id: Option<daruda_store::project::GroupId>,
     /// Per-project tint surfaced by the upcoming group/project chrome.
     /// Render layer does not consume it yet.
-    #[allow(dead_code)]
     pub color: Option<gpui::SharedString>,
     pub tab_order: u32,
     /// Mirror of the runtime project's detected default branch (e.g.

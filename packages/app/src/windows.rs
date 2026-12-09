@@ -673,15 +673,7 @@ fn open_chooser_modal(
             move |choice, dont_ask, picked_path, window, app_cx| {
                 if dont_ask && let Some(ws) = weak_for_modal.upgrade() {
                     ws.update(app_cx, |ws, cx| {
-                        let policy = match choice {
-                            crate::workspace::open_project_modal::OpenProjectChoice::AddHere => {
-                                daruda_store::project::WindowOpenPolicy::AddHere
-                            }
-                            crate::workspace::open_project_modal::OpenProjectChoice::NewWindow => {
-                                daruda_store::project::WindowOpenPolicy::NewWindow
-                            }
-                        };
-                        ws.set_window_open_policy(policy, cx);
+                        ws.set_window_open_policy(choice.as_policy(), cx);
                     });
                 }
                 match choice {

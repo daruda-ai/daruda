@@ -27,7 +27,6 @@ fn synthetic_report() -> ErrorReport {
 async fn modal_captures_copies_and_resets_copied_state(cx: &mut TestAppContext) {
     let (window_handle, _workspace) = build_workspace(cx);
     let report = synthetic_report();
-    let original_title = report.title.clone();
     let expected_body = report.to_plain_text();
 
     let modal = cx
@@ -37,7 +36,6 @@ async fn modal_captures_copies_and_resets_copied_state(cx: &mut TestAppContext) 
         .unwrap();
 
     modal.read_with(cx, |m, _cx| {
-        assert_eq!(m.report().title, original_title);
         let body = m.body_text().as_ref();
         assert!(
             body.contains("[daruda] PTY died"),

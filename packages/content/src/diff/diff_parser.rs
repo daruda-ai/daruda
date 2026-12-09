@@ -12,9 +12,7 @@ pub struct DiffHunk {
     /// Trailing context text after the closing `@@` (e.g. `fn foo() {`).
     /// Empty when the hunk header has no trailing context.
     pub header_context: String,
-    #[allow(dead_code)]
     pub old_start: usize,
-    #[allow(dead_code)]
     pub new_start: usize,
     pub lines: Vec<DiffLine>,
 }

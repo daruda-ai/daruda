@@ -347,8 +347,3 @@ pub(crate) const DEFAULT_USER_INVOCABLE: bool = true;
 pub fn extra_keys(fm: &SkillFrontmatter) -> Vec<String> {
     fm.extra.keys().cloned().collect()
 }
-
-#[allow(dead_code)]
-fn _ensure_btreemap_in_use() {
-    let _: BTreeMap<String, yaml_serde::Value> = BTreeMap::new();
-}

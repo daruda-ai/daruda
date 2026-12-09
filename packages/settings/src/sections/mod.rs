@@ -487,7 +487,6 @@ impl SettingsView {
 }
 
 #[cfg(test)]
-#[allow(dead_code)] // exposed for tests that exercise the section without rendering it.
 impl SettingsView {
     pub(crate) fn telegram_pair_command_copied(&self) -> bool {
         self.telegram_pair_command_copy.copied()

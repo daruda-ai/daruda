@@ -31,12 +31,6 @@ use crate::workspace::ModalView;
 const COPIED_LABEL_DURATION: Duration = Duration::from_secs(1);
 
 pub(in crate::workspace) struct ErrorReportModal {
-    /// Captured at open time so the modal stays consistent if the
-    /// source toast auto-expires before dismissal. Currently read only
-    /// by tests (`#[cfg(test)] fn report()`); kept for future
-    /// severity-driven styling / inline source-location surfacing.
-    #[allow(dead_code)]
-    report: ErrorReport,
     /// Cached plain-text rendering. Computed once at construction so
     /// the same string flows into both the body element and the
     /// clipboard write — no risk of the two diverging after a future
@@ -59,7 +53,6 @@ impl ErrorReportModal {
     ) -> Self {
         let body_text = report.to_plain_text().into();
         Self {
-            report,
             body_text,
             focus_handle: cx.focus_handle(),
             copied: false,
@@ -185,12 +178,7 @@ impl Render for ErrorReportModal {
 }
 
 #[cfg(test)]
-#[allow(dead_code)] // exposed for tests that exercise the modal without rendering it.
 impl ErrorReportModal {
-    pub(in crate::workspace) fn report(&self) -> &ErrorReport {
-        &self.report
-    }
-
     pub(in crate::workspace) fn body_text(&self) -> &SharedString {
         &self.body_text
     }

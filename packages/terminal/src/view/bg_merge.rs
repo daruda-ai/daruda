@@ -72,7 +72,6 @@ pub(super) fn merge_bg_runs(runs: &[StyleRun], default_bg: Rgb) -> Vec<BgSpan> {
 //
 // Slated for transparent-mode background painting; not wired yet.
 // Kept here so the algorithm + invariants survive between then and now.
-#[allow(dead_code)]
 pub(super) fn merge_bg_runs_transparent(
     runs: &[StyleRun],
     total_cols: u16,

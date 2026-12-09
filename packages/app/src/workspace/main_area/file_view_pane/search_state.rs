@@ -42,24 +42,6 @@ impl PaneFileView {
         self.search_recompute();
     }
 
-    /// Append a character to the search query and recompute matches.
-    #[allow(dead_code)]
-    pub(super) fn search_insert_char(&mut self, ch: char) {
-        if let Some(s) = &mut self.search {
-            s.query.push(ch);
-        }
-        self.search_recompute();
-    }
-
-    /// Remove the last character from the search query and recompute matches.
-    #[allow(dead_code)]
-    pub(super) fn search_backspace(&mut self) {
-        if let Some(s) = &mut self.search {
-            s.query.pop();
-        }
-        self.search_recompute();
-    }
-
     /// Advance the focused match to the next one (wraps around).
     pub(in crate::workspace) fn search_next_match(&mut self) {
         if let Some(s) = &mut self.search {
@@ -84,16 +66,6 @@ impl PaneFileView {
                 Some(0) => s.matches.len() - 1,
                 Some(i) => i - 1,
             });
-        }
-    }
-
-    /// Clear the search query and all match state without closing the panel.
-    #[allow(dead_code)]
-    pub(super) fn search_clear(&mut self) {
-        if let Some(s) = &mut self.search {
-            s.query.clear();
-            s.matches.clear();
-            s.focused = None;
         }
     }
 
@@ -242,38 +214,33 @@ mod tests {
 
         let mut fv = diff_viewer(&["hello world", "foo bar"]);
         fv.search_open();
-        "hello".chars().for_each(|c| fv.search_insert_char(c));
+        fv.search_update_query("hello");
         {
             let s = fv.search.as_ref().unwrap();
             assert_eq!(s.query, "hello");
             assert!(!s.matches.is_empty());
         }
-        fv.search_clear();
+        fv.search_update_query("");
         let s = fv.search.as_ref().unwrap();
         assert_eq!(s.query, "");
         assert!(s.matches.is_empty());
         assert!(s.focused.is_none());
-        // Panel remains open after clear.
+        // Panel remains open after clearing the query.
         assert!(fv.search.is_some());
 
         let mut fv = raw_viewer(&["hello world", "foo bar"]);
         fv.search_open();
-        fv.search_insert_char('h');
-        fv.search_insert_char('e');
+        fv.search_update_query("he");
         assert_eq!(fv.search.as_ref().unwrap().query, "he");
-        fv.search_backspace();
+        fv.search_update_query("h");
         assert_eq!(fv.search.as_ref().unwrap().query, "h");
-        fv.search_backspace();
-        assert_eq!(fv.search.as_ref().unwrap().query, "");
-        fv.search_backspace(); // no-op on empty
-        assert_eq!(fv.search.as_ref().unwrap().query, "");
     }
 
     #[test]
     fn search_matching_cases() {
         let mut fv = diff_viewer(&["hello world", "nothing here", "hello again"]);
         fv.search_open();
-        "hello".chars().for_each(|c| fv.search_insert_char(c));
+        fv.search_update_query("hello");
         let s = fv.search.as_ref().unwrap();
         // rows 0 and 2 contain "hello"; row 1 does not
         assert_eq!(s.matches, vec![0, 2]);
@@ -281,24 +248,22 @@ mod tests {
 
         let mut fv = raw_viewer(&["alpha", "beta"]);
         fv.search_open();
-        "zzz".chars().for_each(|c| fv.search_insert_char(c));
+        fv.search_update_query("zzz");
         let s = fv.search.as_ref().unwrap();
         assert!(s.matches.is_empty());
         assert!(s.focused.is_none());
 
         let mut fv = diff_viewer(&["Hello", "world", "HELLO"]);
         fv.search_open();
-        "hello".chars().for_each(|c| fv.search_insert_char(c));
+        fv.search_update_query("hello");
         let s = fv.search.as_ref().unwrap();
         assert_eq!(s.matches, vec![0, 2]);
 
         let mut fv = diff_viewer(&["hello", "world"]);
         fv.search_open();
-        "hello".chars().for_each(|c| fv.search_insert_char(c));
+        fv.search_update_query("hello");
         assert_eq!(fv.search.as_ref().unwrap().matches, vec![0]);
-        for _ in 0.."hello".len() {
-            fv.search_backspace();
-        }
+        fv.search_update_query("");
         assert!(fv.search.as_ref().unwrap().matches.is_empty());
         assert!(fv.search.as_ref().unwrap().focused.is_none());
 
@@ -312,7 +277,7 @@ mod tests {
     fn search_focus_navigation_cases() {
         let mut fv = diff_viewer(&["aaa", "bbb", "aaa", "aaa"]);
         fv.search_open();
-        fv.search_insert_char('a');
+        fv.search_update_query("a");
         // matches: [0, 2, 3], focused = Some(0)
         fv.search_next_match();
         assert_eq!(fv.search.as_ref().unwrap().focused, Some(1));
@@ -325,7 +290,7 @@ mod tests {
 
         let mut fv = diff_viewer(&["aaa", "bbb", "aaa"]);
         fv.search_open();
-        fv.search_insert_char('a');
+        fv.search_update_query("a");
         // matches = [0, 2], focused = Some(0) → row 0
         assert_eq!(fv.search_focused_row(), Some(0));
         fv.search_next_match();

@@ -71,7 +71,6 @@ pub struct EditSkillModal {
     /// Snapshot kept around so future revisions can validate name
     /// collisions inside `submit` without going through the live
     /// workspace entity.
-    #[allow(dead_code)]
     state_snapshot: SkillsSnapshot,
 
     error: Option<SharedString>,

@@ -111,20 +111,6 @@ pub trait MarkRecordSink: Send {
     fn append(&mut self, record: &MarkRecord) -> std::io::Result<()>;
 }
 
-/// Test-only sink that just stores everything it sees.
-#[cfg(test)]
-#[allow(dead_code)]
-#[derive(Debug, Default)]
-pub struct VecSink(pub Vec<MarkRecord>);
-
-#[cfg(test)]
-impl MarkRecordSink for VecSink {
-    fn append(&mut self, record: &MarkRecord) -> std::io::Result<()> {
-        self.0.push(record.clone());
-        Ok(())
-    }
-}
-
 /// Per-replay accounting. Useful for diagnostics and for surfacing partial
 /// writes (crash mid-flush) at the boundary between "data we trust" and
 /// "data we threw away".

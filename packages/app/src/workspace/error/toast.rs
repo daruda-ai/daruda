@@ -138,7 +138,7 @@ impl ErrorToastQueue {
         self.toasts.is_empty()
     }
 
-    #[allow(dead_code)] // Reserved for future test / palette surfaces; kept for symmetry with iter().
+    #[cfg(test)]
     pub(in crate::workspace) fn len(&self) -> usize {
         self.toasts.len()
     }

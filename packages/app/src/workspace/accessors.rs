@@ -97,13 +97,6 @@ impl Workspace {
         self.active_project()?.lane(id)
     }
 
-    /// Mutably borrow the active lane.
-    #[allow(dead_code)]
-    pub(in crate::workspace) fn active_lane_mut(&mut self) -> Option<&mut crate::lane::Lane> {
-        let id = self.active.lane;
-        self.active_project_mut()?.lane_mut(id)
-    }
-
     /// `true` when the active lane exists *and* its `LaneAvailability` is
     /// not `Present` (i.e. `Missing` or `AccessDenied`). Such a lane renders
     /// the empty-state and must reject pane-spawning actions (new tab /
@@ -291,13 +284,5 @@ impl Workspace {
         self.projects
             .iter()
             .any(|p| daruda_core::path::same_path(&p.root, root))
-    }
-
-    /// Read-only slice of every runtime project currently in this
-    /// workspace. Used by menu / palette code that needs to list project
-    /// metadata without going through `WorkspaceState`.
-    #[allow(dead_code)]
-    pub(crate) fn projects(&self) -> &[crate::project::Project] {
-        &self.projects
     }
 }

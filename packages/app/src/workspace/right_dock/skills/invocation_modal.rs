@@ -19,7 +19,6 @@ use gpui::{
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 
-use crate::agent::skills::SkillScope;
 use crate::surface::strings;
 use crate::ui::Disableable as _;
 use crate::ui::WindowExt as _;
@@ -43,11 +42,6 @@ pub struct SkillInvocationLabel {
     /// Frontmatter `argument-hint` if present. Used as the Input
     /// placeholder so the user sees what input the skill expects.
     pub argument_hint: Option<String>,
-    /// Unused today (`#[allow(dead_code)]`) — reserved for a future
-    /// picker that surfaces a per-scope chip; keeping the carrier
-    /// scope-agnostic now avoids reshaping it later.
-    #[allow(dead_code)]
-    pub scope: SkillScope,
     /// Captured at open time so the submit handler sends to the same
     /// pane the user was looking at when they clicked, even if focus
     /// moves while the modal is up.

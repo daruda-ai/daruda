@@ -31,7 +31,6 @@ pub(crate) enum OpenProjectChoice {
 impl OpenProjectChoice {
     /// Map the modal's pick onto its persisted [`WindowOpenPolicy`]
     /// counterpart. Used when "Don't ask again" is ticked.
-    #[allow(dead_code)]
     pub(crate) fn as_policy(self) -> WindowOpenPolicy {
         match self {
             Self::AddHere => WindowOpenPolicy::AddHere,

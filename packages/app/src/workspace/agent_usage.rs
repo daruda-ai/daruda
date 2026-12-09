@@ -167,7 +167,6 @@ pub(in crate::workspace) struct AgentUsageState {
     /// so live config edits flow without restart. Dropping the tasks (when
     /// Workspace is dropped) cancels the loops; held in one field so the set
     /// grows with the domain list rather than the struct.
-    #[allow(dead_code)]
     pub(in crate::workspace) _limits_pumps: Vec<Task<()>>,
 
     /// Sticky per-domain focus: the last [`FocusedAccount`] observed while a

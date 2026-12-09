@@ -79,7 +79,6 @@ pub(in crate::workspace) enum MdBlock {
     Paragraph(Vec<MdSpan>),
     /// Pre-highlighted code block rows (one `VisualRow` per source line).
     CodeBlock {
-        #[allow(dead_code)]
         lang: Option<String>,
         rows: Vec<VisualRow>,
     },

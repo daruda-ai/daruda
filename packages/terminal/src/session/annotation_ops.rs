@@ -34,7 +34,6 @@ pub enum AnnotationError {
     NotFound,
     /// The persistence sink returned an io error. Reserved for future
     /// use — not constructed today.
-    #[allow(dead_code)] // reserved for when sink errors propagate
     PersistenceFailed(io::Error),
 }
 

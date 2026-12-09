@@ -274,7 +274,11 @@ async fn open_with_agent_guards_before_recording_last_id(cx: &mut TestAppContext
         workspace.update(cx, |ws, cx| {
             // Force the active lane inaccessible → the empty-state; the open must
             // be rejected before it mutates `last_agent_id`.
-            ws.active_lane_mut().expect("active lane").availability = LaneAvailability::Missing;
+            let lane = ws.active.lane;
+            ws.active_project_mut()
+                .and_then(|project| project.lane_mut(lane))
+                .expect("active lane")
+                .availability = LaneAvailability::Missing;
             assert!(ws.active_lane_is_inaccessible());
             assert_eq!(ws.last_agent_id, None, "no prior choice recorded");
             let panes_before = ws.active_runtime().panes.len();
