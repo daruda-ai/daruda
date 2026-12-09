@@ -69,7 +69,8 @@ pub use clipboard::ClipboardConfig;
 pub use colors::{AnsiPalette, ColorConfig, HexColor};
 pub use config_file::{
     ConfigFileError, SettingsPatchApplyError, apply_settings_patch, apply_settings_patch_to,
-    apply_settings_patch_to_if_unchanged, config_path, reset_settings_field_to_if_unchanged,
+    apply_settings_patch_to_if_unchanged, config_path, load_strict,
+    reset_settings_field_to_if_unchanged,
 };
 use config_file::{deserialize_config, patch_section};
 pub use git::GitConfig;

@@ -191,6 +191,13 @@ pub(crate) fn deserialize_config(text: &str) -> Result<Config, toml::de::Error> 
     Ok(config)
 }
 
+/// Load `path` as a save would read it: a missing file is the defaults, but
+/// a file that does not parse is an error rather than silently the defaults
+/// as [`Config::load_from`] makes it.
+pub fn load_strict(path: &std::path::Path) -> Result<Config, ConfigFileError> {
+    parse_config_text(&read_config_text(path)?)
+}
+
 fn parse_config_text(text: &str) -> Result<Config, ConfigFileError> {
     let mut config = if text.trim().is_empty() {
         Config::default()

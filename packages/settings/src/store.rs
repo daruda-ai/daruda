@@ -202,7 +202,9 @@ impl SettingsStore {
         // The catalog is read back: load promotes a custom entry that matches a
         // preset into a reference, and a live store only ever holds the loaded
         // form — kept as given, it would conflict with its own file.
-        let agents = Config::load_from(&path).agents;
+        let agents = daruda_config::load_strict(&path)
+            .expect("settings test config reads back")
+            .agents;
         self.user = Arc::new(Config { agents, ..cfg });
         self.writer.path = path;
         self.writer._temp_dir = Some(temp_dir);
