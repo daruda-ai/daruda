@@ -39,24 +39,6 @@ pub fn current(cx: &gpui::App) -> &DarudaTheme {
     cx.global::<DarudaTheme>()
 }
 
-/// Dim RGB toward gray while preserving alpha; unlike a scrim, this keeps
-/// translucent panes translucent.
-pub fn dim_toward_gray(color: gpui::Hsla, amount: f32) -> gpui::Hsla {
-    if amount <= 0.0 {
-        return color;
-    }
-    let amount = amount.min(1.0);
-    let rgba = gpui::Rgba::from(color);
-    let g = palette::DIM_GRAY_LEVEL;
-    gpui::Rgba {
-        r: rgba.r * (1.0 - amount) + g * amount,
-        g: rgba.g * (1.0 - amount) + g * amount,
-        b: rgba.b * (1.0 - amount) + g * amount,
-        a: rgba.a,
-    }
-    .into()
-}
-
 /// JSON body for a built-in UI theme preset. Bundled with the binary
 /// via `include_str!` so the loader cannot fail with a missing file
 /// on a fresh install.

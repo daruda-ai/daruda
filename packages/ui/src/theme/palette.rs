@@ -163,7 +163,6 @@ pub const PANE_HEADER_CWD_FONT_SIZE: f32 = FONT_SIZE_XS;
 pub const PANE_HEADER_PAD_X: f32 = PAD_STANDARD;
 pub const PANE_HEADER_GAP: f32 = GAP_SM;
 pub const PANE_HEADER_INNER_GAP: f32 = GAP_STANDARD;
-pub const DIM_GRAY_LEVEL: f32 = 0.3; // = daruda_terminal's, so panes gray alike
 
 // ── Status bar ──────────────────────────────────────────────────────────────
 // Chips must fit the 24px bar without growing it. PAD_X is wider than PAD_LG

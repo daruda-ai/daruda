@@ -9,6 +9,7 @@ use ghostty_vt::Rgb;
 use gpui::{TextRun, UnderlineStyle, px};
 
 use crate::ux::theme;
+use crate::ux::theme::dim_toward_gray;
 
 pub(super) const CELL_STYLE_FLAG_BOLD: u8 = 0x02;
 pub(super) const CELL_STYLE_FLAG_ITALIC: u8 = 0x04;
@@ -22,31 +23,6 @@ pub(super) const CELL_STYLE_FLAG_STRIKETHROUGH: u8 = 0x40;
 pub(super) struct TextRunKey {
     pub(super) fg: Rgb,
     pub(super) flags: u8,
-}
-
-/// Gray level the dim blend targets. iTerm2 uses the midpoint (0.5),
-/// which washes a dark theme *lighter*; daruda targets a darker neutral
-/// so an inactive pane recedes (reads as darkened) rather than washed.
-const DIM_GRAY_LEVEL: f32 = 0.3;
-
-/// Blend an `Hsla` toward [`DIM_GRAY_LEVEL`] by `amount` in sRGB space,
-/// preserving alpha (so a transparent background stays equally
-/// transparent — just dimmer). Same shape as iTerm2's
-/// `colorDimmedBy:towardsGrayLevel:` with a darker target.
-/// `amount <= 0.0` returns the color unchanged.
-pub(super) fn dim_toward_gray(color: gpui::Hsla, amount: f32) -> gpui::Hsla {
-    if amount <= 0.0 {
-        return color;
-    }
-    let rgba = gpui::Rgba::from(color);
-    let g = DIM_GRAY_LEVEL;
-    gpui::Rgba {
-        r: rgba.r * (1.0 - amount) + g * amount,
-        g: rgba.g * (1.0 - amount) + g * amount,
-        b: rgba.b * (1.0 - amount) + g * amount,
-        a: rgba.a, // alpha preserved
-    }
-    .into()
 }
 
 pub(super) fn hsla_from_rgb(rgb: Rgb) -> gpui::Hsla {
@@ -165,7 +141,7 @@ mod tests {
 
         // Blend toward DIM_GRAY_LEVEL by 0.4:
         //   black → g*0.4,   white → 0.6 + g*0.4.
-        let g = DIM_GRAY_LEVEL;
+        let g = theme::DIM_GRAY_LEVEL;
         let expected_black = g * 0.4;
         let expected_white = 0.6 + g * 0.4;
         let dimmed_black = rgba_of(dim_toward_gray(black, 0.4));

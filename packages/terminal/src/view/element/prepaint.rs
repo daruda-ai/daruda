@@ -10,7 +10,7 @@ use super::super::state::MouseDragState;
 use super::super::style::{
     CELL_STYLE_FLAG_BOLD, CELL_STYLE_FLAG_FAINT, CELL_STYLE_FLAG_ITALIC,
     CELL_STYLE_FLAG_STRIKETHROUGH, CELL_STYLE_FLAG_UNDERLINE, TextRunKey, color_for_key,
-    cursor_color_for_background, dim_toward_gray, hsla_from_rgb, text_run_for_key,
+    cursor_color_for_background, hsla_from_rgb, text_run_for_key,
 };
 use super::super::text_metrics::{
     byte_index_for_column_in_line, cell_left_x_for_col, cursor_width_for_col, cursor_x_for_col,
@@ -18,6 +18,7 @@ use super::super::text_metrics::{
 };
 use super::{PreeditPostShift, TerminalPrepaintState, TerminalTextElement};
 use crate::ux::theme;
+use crate::ux::theme::dim_toward_gray;
 use gpui::{
     App, Bounds, PaintQuad, Pixels, SharedString, TextRun, UnderlineStyle, Window, fill, point, px,
     rgba, size,

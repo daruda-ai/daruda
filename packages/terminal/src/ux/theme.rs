@@ -8,6 +8,31 @@
 
 use gpui::Hsla;
 
+/// Gray level the dim blend targets. iTerm2 uses the midpoint (0.5),
+/// which washes a dark theme *lighter*; daruda targets a darker neutral
+/// so an inactive pane recedes (reads as darkened) rather than washed.
+/// Shared with the UI theme so terminal and chat panes gray alike.
+pub const DIM_GRAY_LEVEL: f32 = 0.3;
+
+/// Blend `color` toward [`DIM_GRAY_LEVEL`] by `amount` (clamped to 1) in
+/// sRGB space, preserving alpha so a translucent pane stays translucent,
+/// unlike a scrim. `amount <= 0.0` returns the color unchanged.
+pub fn dim_toward_gray(color: Hsla, amount: f32) -> Hsla {
+    if amount <= 0.0 {
+        return color;
+    }
+    let amount = amount.min(1.0);
+    let rgba = gpui::Rgba::from(color);
+    let g = DIM_GRAY_LEVEL;
+    gpui::Rgba {
+        r: rgba.r * (1.0 - amount) + g * amount,
+        g: rgba.g * (1.0 - amount) + g * amount,
+        b: rgba.b * (1.0 - amount) + g * amount,
+        a: rgba.a,
+    }
+    .into()
+}
+
 pub const ORCHESTRATOR_NOT_STARTED_GLYPH: &str = "\u{25cc}";
 pub const ORCHESTRATOR_IDLE_GLYPH: &str = "\u{25cb}";
 pub const ORCHESTRATOR_WORKING_GLYPH: &str = "\u{25d0}";

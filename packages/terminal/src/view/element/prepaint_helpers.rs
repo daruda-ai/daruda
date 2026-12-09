@@ -15,10 +15,10 @@ use ghostty_vt::Rgb;
 use gpui::{App, Bounds, PaintQuad, Pixels, fill, point, px, size};
 
 use super::super::overlay::screen_row_to_visible;
-use super::super::style::dim_toward_gray;
 use super::super::text_metrics::shaped_pixel_range_for_cols;
 use super::TerminalTextElement;
 use crate::ux::theme;
+use crate::ux::theme::dim_toward_gray;
 
 /// Pack an `Rgb` plus an 8-bit alpha into a GPUI `Rgba`, blending the
 /// color toward mid-gray by `dim_amount` first. Alpha is carried through
