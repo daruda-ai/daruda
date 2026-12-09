@@ -25,6 +25,11 @@ pub mod runner;
 pub mod schedule;
 pub mod session;
 
+// What an editor of flow files asks: graph edits on the file as written, and
+// which pinned outputs still hold across them.
+pub mod authoring;
+pub mod pin;
+
 // Reachable because `load`'s return type and `RunRequest`'s fields name
 // them, not because a host is meant to build them.
 pub mod graph;

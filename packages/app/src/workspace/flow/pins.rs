@@ -11,13 +11,10 @@
 //! everything the one before it held. Reaching further back would be reading a
 //! file the flow has since moved past, with nothing on screen saying so.
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use daruda_flow::NodeId;
-
-/// The resolved spec every run directory holds — what says which flow it was.
-const RUN_SPEC: &str = "run.yaml";
+use daruda_flow::pin::ResolvedPins;
 use daruda_flow::request::PinnedOutput;
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::Context;
@@ -25,31 +22,12 @@ use gpui::Context;
 use crate::surface::strings as s;
 use crate::workspace::Workspace;
 
-/// What each pin turned into: a file to copy, or nothing.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(in crate::workspace) struct ResolvedPins {
-    pub reuse: Vec<PinnedOutput>,
-    /// Pins with nowhere to read from. Kept apart rather than dropped inside
-    /// the loop because sending one of these would have `validate_request`
-    /// refuse the *whole* run, and swallowing it silently would charge for a
-    /// node the person had said not to charge for without saying why.
-    pub unavailable: Vec<NodeId>,
-}
-
-/// Resolve `pinned` against `run_dir`, the run expected to hold their outputs.
+/// Resolve `pinned` against `run_dir`, the run expected to hold their outputs,
+/// for the flow `flow_text` as this lane's include scopes resolve it.
 ///
-/// A pin resolves only when the run's own spec still describes that node the
-/// way this flow does. Matching on the id and the output path alone was wrong
-/// and quietly so: two flows in one lane can both declare `design ->
-/// design.md`, and the newest run in the lane is not necessarily a run of
-/// *this* flow — so a pin would copy an unrelated output in and skip the node
-/// with nothing said.
-///
-/// `run.yaml` is that spec, and it is resolved, so both sides go through
-/// `load` and the comparison is of resolved nodes. Deliberately the whole
-/// node and not just its prompt: the pane clears a pin on any change to its
-/// node's definition (`pages::flows::graph::pins::surviving`), and one rule that
-/// both places share beats two that nearly agree.
+/// The rule — the run passed the node and its spec describes it the way this
+/// flow does — is `daruda_flow::pin::resolve_in_run`; this only loads the flow
+/// the way the run will.
 pub(in crate::workspace) fn resolve_in(
     pinned: &[NodeId],
     flow_text: &str,
@@ -57,67 +35,13 @@ pub(in crate::workspace) fn resolve_in(
     sources: Option<&super::paths::FlowSources>,
     run_dir: Option<&Path>,
 ) -> ResolvedPins {
-    let unavailable = || ResolvedPins {
-        reuse: Vec::new(),
-        unavailable: pinned.to_vec(),
-    };
     let Some(run_dir) = run_dir else {
-        return unavailable();
+        return ResolvedPins::none_of(pinned);
     };
-    // The run's spec, read the way the run itself was: `run.yaml` records the
-    // resolved flow, so it takes no profile of its own.
-    let Ok(spec) = std::fs::read_to_string(run_dir.join(RUN_SPEC)) else {
-        return unavailable();
+    let Ok(now) = super::include::load_flow(flow_text, profile, sources) else {
+        return ResolvedPins::none_of(pinned);
     };
-    let (Ok(then), Ok(now)) = (
-        daruda_flow::load(&spec, None),
-        super::include::load_flow(flow_text, profile, sources),
-    ) else {
-        return unavailable();
-    };
-    let passed: HashSet<NodeId> = daruda_flow::run_log::reader::read(run_dir)
-        .passed
-        .into_iter()
-        .collect();
-
-    let mut resolved = ResolvedPins::default();
-    for id in pinned {
-        match reusable_output(then.flow(), now.flow(), id) {
-            Some(relative) if passed.contains(id) => {
-                let from = run_dir.join(relative);
-                if from.is_file() {
-                    resolved.reuse.push(PinnedOutput {
-                        node: id.clone(),
-                        from,
-                    });
-                    continue;
-                }
-                resolved.unavailable.push(id.clone());
-            }
-            _ => resolved.unavailable.push(id.clone()),
-        }
-    }
-    resolved
-}
-
-/// The output `id` owes, when the run that produced it described the node the
-/// way this flow does. `None` the moment the two disagree — including when
-/// either side has no such node at all.
-fn reusable_output(
-    then: &daruda_flow::model::Flow,
-    now: &daruda_flow::model::Flow,
-    id: &NodeId,
-) -> Option<PathBuf> {
-    let find =
-        |flow: &daruda_flow::model::Flow| flow.nodes.iter().find(|node| &node.id == id).cloned();
-    let (then, now) = (find(then)?, find(now)?);
-    if then != now {
-        return None;
-    }
-    match now.kind {
-        daruda_flow::model::NodeKind::Agent(body) => Some(body.output),
-        daruda_flow::model::NodeKind::Command { .. } => None,
-    }
+    daruda_flow::pin::resolve_in_run(pinned, now.flow(), run_dir)
 }
 
 impl Workspace {

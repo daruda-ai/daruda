@@ -1,10 +1,9 @@
 //! Running part of a flow: how far, and what not to pay for twice.
 //!
-//! `pages/flows/graph/pins.rs` decides when a pin stops holding and
-//! `workspace/flow/pins.rs` decides where a reused output comes from, both
-//! without a window. These check that the two reach the screen — a badge that
-//! says which cards are pinned, and a glyph that is only live when there is one
-//! node to stop at.
+//! `daruda_flow::pin` decides when a pin stops holding and where a reused
+//! output comes from, both without a window. These check that the two reach
+//! the screen — a badge that says which cards are pinned, and a glyph that is
+//! only live when there is one node to stop at.
 
 use super::*;
 

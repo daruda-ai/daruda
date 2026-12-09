@@ -9,8 +9,8 @@ fn edge(from: &str, to: &str) -> GraphEdge {
 
 /// The one assertion this module exists for. `design`'s output into
 /// `build`'s input means `build` has `deps: [design]` — **not** the other
-/// way round. `inspector::apply::connect` writes the `GraphEdge` this returns,
-/// and `apply`'s own test carries the same claim through to the file.
+/// way round. `daruda_flow::authoring::connect` writes the `GraphEdge` this
+/// returns, and that crate's own test carries the same claim to the file.
 #[test]
 fn a_line_out_of_one_card_and_into_another_is_the_second_ones_dep() {
     let dep = dep_from_edge(&"design".into(), &"build".into());

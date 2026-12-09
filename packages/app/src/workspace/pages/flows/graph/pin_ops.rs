@@ -12,7 +12,7 @@ use super::{FlowGraphState, FlowGraphView, pins};
 impl FlowGraphView {
     /// What one press of the pin button would do, given what is selected.
     pub(in crate::workspace) fn pin_action(&self, cx: &App) -> pins::PinAction {
-        self.pins.action_for(self.reusable_selection(cx))
+        pins::action_for(&self.pins, self.reusable_selection(cx))
     }
 
     /// Every pinned node, for the run about to be submitted.

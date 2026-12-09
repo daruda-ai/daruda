@@ -87,3 +87,11 @@ by a crash or a quit spends none (`NodeState::crashed`).
 hold the scheduler's long-standing invariants. A change may switch how one
 reads a run directory, but must not change an expected value. A behavior
 change belongs in a new or clearly named test.
+
+## Authoring
+
+`authoring` and `pin` serve a host that edits flow files, not a run. They
+work on the pre-resolve `parse::FlowFile` and must accept text that does not
+load yet: walk `deps` with a visited set rather than building `FlowGraph`.
+Turning a mutation into comment-preserving text edits is `daruda_flow_edit`'s
+job. Their tests use only the public API and live in `tests/it/`.

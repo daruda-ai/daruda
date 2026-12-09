@@ -176,8 +176,7 @@ impl Workspace {
             path,
             &base,
             move |file| {
-                *record.borrow_mut() =
-                    super::graph::inspector::apply::new_node(file, after.as_ref())
+                *record.borrow_mut() = daruda_flow::authoring::new_node(file, after.as_ref())
             },
             window,
             cx,
@@ -220,7 +219,7 @@ impl Workspace {
             lane,
             path,
             &base,
-            move |file| super::graph::inspector::apply::connect(file, &out_of, &into),
+            move |file| daruda_flow::authoring::connect(file, &out_of, &into),
             window,
             cx,
         );
@@ -258,7 +257,7 @@ impl Workspace {
             lane,
             path,
             &base,
-            move |file| super::graph::inspector::apply::disconnect(file, &out_of, &into),
+            move |file| daruda_flow::authoring::disconnect(file, &out_of, &into),
             window,
             cx,
         );
@@ -321,7 +320,7 @@ impl Workspace {
             &base,
             move |file| {
                 for node in &targets {
-                    super::graph::inspector::apply::remove_node(file, node);
+                    daruda_flow::authoring::remove_node(file, node);
                 }
             },
             window,
@@ -384,7 +383,7 @@ impl Workspace {
         view.read(cx)
             .text()
             .and_then(|text| daruda_flow::parse::parse_flow_file(text).ok())
-            .map(|file| super::graph::inspector::apply::dependents_outside(&file, going))
+            .map(|file| daruda_flow::authoring::dependents_outside(&file, going))
             .unwrap_or(0)
     }
 
