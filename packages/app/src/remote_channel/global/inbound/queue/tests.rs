@@ -209,6 +209,7 @@ async fn a_healthy_channels_approval_and_reconnect_do_not_wait_for_another_claim
                     data: prompt.buttons[0].1.clone(),
                     message_id: "approval-message".into(),
                     original: prompt.summary,
+                    receipt: None,
                 },
             }),
         })

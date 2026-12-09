@@ -2,6 +2,7 @@
 
 use super::bridge::{InlineKeyboard, MessageTail, PreparedPing};
 use daruda_config::remote::{ChannelKind, RemoteRecipient};
+use daruda_store::inbox::InboxId;
 
 pub(crate) mod discord;
 mod format;
@@ -33,6 +34,9 @@ pub enum IncomingKind {
         /// taken off it.
         message_id: String,
         original: String,
+        /// What answering the tap itself names, on channels that answer a tap
+        /// apart from the conversation ([`answer_tap`]). `None` elsewhere.
+        receipt: Option<String>,
     },
 }
 
@@ -116,6 +120,52 @@ pub fn send_recording(
     match kind {
         ChannelKind::Slack => slack::send(credentials, recipient, message, on_sent),
         ChannelKind::Discord => discord::send(credentials, recipient, message, on_sent),
+        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+        ChannelKind::Telegram => Err(TransportError::Message(TELEGRAM_UNAVAILABLE.into())),
+    }
+}
+
+/// The inbox identity of event `event_id` on `kind`. Telegram's update ids
+/// count up and are claimed as such, under the same identity an older daruda
+/// sharing the bot claims them with, so neither runs a command the other ran.
+pub(crate) fn inbox_id(
+    kind: ChannelKind,
+    event_id: &str,
+) -> std::result::Result<InboxId, InvalidEventId> {
+    match kind {
+        ChannelKind::Slack | ChannelKind::Discord => Ok(InboxId::Opaque(event_id.into())),
+        ChannelKind::Telegram => event_id
+            .parse()
+            .map(InboxId::Monotonic)
+            .map_err(|_| InvalidEventId { kind }),
+    }
+}
+
+/// An event id a channel's inbox cannot be claimed under.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct InvalidEventId {
+    kind: ChannelKind,
+}
+
+impl std::fmt::Display for InvalidEventId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?} event id is not a valid inbox id", self.kind)
+    }
+}
+
+impl std::error::Error for InvalidEventId {}
+
+/// Answer the tap `receipt` names with `label`, shown briefly to the person
+/// without a message in the conversation. Whether `kind` answers taps this
+/// way at all: on `false` nothing was sent and the label is still owed.
+pub(crate) fn answer_tap(
+    kind: ChannelKind,
+    _credentials: &Credentials,
+    _receipt: &str,
+    _label: &str,
+) -> Result<bool> {
+    match kind {
+        ChannelKind::Slack | ChannelKind::Discord => Ok(false),
         // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
         ChannelKind::Telegram => Err(TransportError::Message(TELEGRAM_UNAVAILABLE.into())),
     }

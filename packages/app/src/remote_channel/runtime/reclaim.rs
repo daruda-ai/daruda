@@ -1,123 +1,77 @@
-//! Which writer this worker let go of, so taking its bot back waits out the
-//! worker's own lease instead of reporting it as another daruda's.
+//! Which writer a connection's workers last opened, so taking its bot back
+//! waits out that writer's lease instead of reporting it as another daruda's.
+//!
+//! The record is shared by a worker and every worker that replaces it for
+//! the same connection: a replaced worker keeps its lease until its blocking
+//! transport call returns, and its successor would otherwise read that lease
+//! as foreign and idle a whole retry delay.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use daruda_store::inbox::InboxReleased;
 
 use super::super::lock;
-use super::SessionOwner;
 
-/// The writer this worker gave up, and the bot it served.
-pub(super) struct Retiring {
+/// The writer a connection's workers last opened, and the bot it served.
+struct Opened {
     bot: String,
     released: InboxReleased,
 }
 
-/// Stop serving, remembering when the old writer's lease will really be free.
-pub(super) fn retire(serving: &mut Option<SessionOwner>, retiring: &mut Option<Retiring>) {
-    if let Some(owner) = serving.take() {
-        *retiring = Some(Retiring {
-            bot: owner.0.credentials.bot.clone(),
-            released: owner.0.inbox.released(),
-        });
+/// One connection's claims, passed from each worker to its replacement.
+#[derive(Clone, Default)]
+pub(crate) struct Handoff(Arc<Mutex<Option<Opened>>>);
+
+impl Handoff {
+    /// Take the connection's turn to claim and open a writer. Held from the
+    /// claim until the writer is recorded, so a replacement asks only once
+    /// its predecessor's writer is either known or never opened.
+    ///
+    /// A worker asks only after letting go of its own writer, and a writer's
+    /// release never waits on this turn, so the wait inside cannot deadlock.
+    pub(super) fn turn(&self) -> Turn<'_> {
+        Turn(self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
-/// Claim `bot`, first waiting out this worker's own retired lease on it.
-/// `None` when `stop` was raised during the wait.
-pub(super) fn claim(
-    lock_root: &std::path::Path,
-    bot: &str,
-    retiring: &mut Option<Retiring>,
-    stop: &AtomicBool,
-) -> Option<lock::Claim> {
-    match retiring.take_if(|retiring| retiring.bot == bot) {
-        Some(own) => lock::reclaim(lock_root, bot, &own.released, || {
+pub(super) struct Turn<'a>(MutexGuard<'a, Option<Opened>>);
+
+impl Turn<'_> {
+    /// Claim `bot`, first waiting out the connection's own last writer on it.
+    /// `None` when `stop` was raised during the wait; the writer is then still
+    /// owed to whoever asks next.
+    pub(super) fn claim(
+        &mut self,
+        lock_root: &std::path::Path,
+        bot: &str,
+        stop: &AtomicBool,
+    ) -> Option<lock::Claim> {
+        let Some(own) = self.0.take_if(|opened| opened.bot == bot) else {
+            return Some(lock::claim(lock_root, bot));
+        };
+        let claim = lock::reclaim(lock_root, bot, &own.released, || {
             !stop.load(Ordering::Relaxed)
-        }),
-        None => Some(lock::claim(lock_root, bot)),
+        });
+        if claim.is_none() {
+            *self.0 = Some(own);
+        }
+        claim
+    }
+
+    /// Record the writer just opened for `bot` as the one to wait out next.
+    pub(super) fn opened(&mut self, bot: &str, released: InboxReleased) {
+        *self.0 = Some(Opened {
+            bot: bot.to_owned(),
+            released,
+        });
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::remote_channel::runtime::BotSession;
-    use crate::remote_channel::transport::Credentials;
-    use daruda_store::inbox::{InboxSeed, InboxStore};
-    use std::sync::Arc;
-    use std::time::{Duration, Instant};
-
-    fn serve(root: &std::path::Path, bot: &str) -> SessionOwner {
-        let lock::Claim::Ours { _lock: lease } = crate::test_support::once_released(
-            || lock::claim(root, bot),
-            |claim| matches!(claim, lock::Claim::Theirs),
-        ) else {
-            panic!("a free bot is ours to take");
-        };
-        let inbox = InboxStore::open(lease, "test", || Ok(InboxSeed::default())).unwrap();
-        SessionOwner(Arc::new(BotSession::new(
-            Arc::new(Credentials {
-                bot: bot.into(),
-                app: None,
-            }),
-            Arc::new(inbox),
-            Default::default(),
-        )))
-    }
-
-    /// The defect this guards: reopening while an in-flight claim still held
-    /// the old writer answered `Theirs`, and the worker reported its own bot
-    /// as held by another daruda for a whole retry delay.
-    #[test]
-    fn a_reopen_waits_for_its_own_retired_writer_instead_of_calling_it_foreign() {
-        let root = tempfile::tempdir().unwrap();
-        let mut serving = Some(serve(root.path(), "bot"));
-        let in_flight = serving.as_ref().unwrap().0.clone();
-        let mut retiring = None;
-        retire(&mut serving, &mut retiring);
-        assert!(
-            matches!(lock::claim(root.path(), "bot"), lock::Claim::Theirs),
-            "a clone of the retired writer still holds the lease"
-        );
-
-        let releasing = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(100));
-            drop(in_flight);
-        });
-        let claim = claim(root.path(), "bot", &mut retiring, &AtomicBool::new(false));
-        releasing.join().unwrap();
-        assert!(matches!(claim, Some(lock::Claim::Ours { .. })));
-        assert!(retiring.is_none());
-    }
-
-    /// Only this worker's own lease is waited out; another holder is still
-    /// reported at once, and a retired writer for a different bot is no reason
-    /// to wait.
-    #[test]
-    fn a_lease_this_worker_never_retired_is_still_someone_elses() {
-        let root = tempfile::tempdir().unwrap();
-        let _other = serve(root.path(), "bot");
-        let mut serving = Some(serve(root.path(), "previous-bot"));
-        let _in_flight = serving.as_ref().unwrap().0.clone();
-        let mut retiring = None;
-        retire(&mut serving, &mut retiring);
-
-        let started = Instant::now();
-        let claim = claim(root.path(), "bot", &mut retiring, &AtomicBool::new(false));
-        assert!(matches!(claim, Some(lock::Claim::Theirs)));
-        assert!(started.elapsed() < Duration::from_secs(1));
-        assert!(retiring.is_some(), "the other bot's release is still owed");
-    }
-
-    #[test]
-    fn stopping_ends_the_wait_for_a_retired_writer() {
-        let root = tempfile::tempdir().unwrap();
-        let mut serving = Some(serve(root.path(), "bot"));
-        let _in_flight = serving.as_ref().unwrap().0.clone();
-        let mut retiring = None;
-        retire(&mut serving, &mut retiring);
-        assert!(claim(root.path(), "bot", &mut retiring, &AtomicBool::new(true)).is_none());
-    }
-}
+mod tests;

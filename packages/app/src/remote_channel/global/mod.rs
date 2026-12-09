@@ -4,7 +4,7 @@ use super::backoff::ErrorBackoff;
 use super::bridge::{ApprovalPrompt, BridgePing, MessageTail, Outbound, PaneRef, RoutingCore};
 use super::cards::CardDesk;
 use super::pairing::Pairing;
-use super::runtime::{self, BotSession, Status, Worker, WorkerEvent};
+use super::runtime::{self, BotSession, Handoff, Status, Worker, WorkerEvent};
 use crate::settings_store::SettingsStore;
 use crate::surface::strings as s;
 use daruda_config::remote::{ChannelConfig, ChannelKind, RemoteRecipient};
@@ -43,6 +43,10 @@ pub struct RemoteChannels {
     events: UnboundedSender<WorkerEvent>,
     outbound: UnboundedSender<Pending>,
     applied: Option<Vec<ChannelConfig>>,
+    /// Each configured connection's claims, handed from a worker to the one
+    /// replacing it. Kept apart from `connections` because a credential
+    /// restart drops the connection before its replacement starts.
+    handoffs: HashMap<String, Handoff>,
     pub(crate) threads: super::threads::state::Threads,
     pub(crate) home: super::home::Home,
 }
@@ -651,6 +655,7 @@ pub fn install(cx: &mut App) {
         events,
         outbound,
         applied: None,
+        handoffs: HashMap::new(),
         threads: super::threads::state::Threads::load(),
         home: super::home::Home::default(),
     });
@@ -694,6 +699,9 @@ pub(crate) fn reconcile(cx: &mut App) {
         matches!(connection.worker, WorkerState::UpdatingCredential { .. })
             || served().any(|c| c.id == *id)
     });
+    bridge
+        .handoffs
+        .retain(|id, _| bridge.connections.contains_key(id) || served().any(|c| c.id == *id));
     for config in served() {
         if let Some(connection) = bridge.connections.get_mut(&config.id)
             && matches!(connection.worker, WorkerState::UpdatingCredential { .. })
@@ -716,9 +724,12 @@ pub(crate) fn reconcile(cx: &mut App) {
         {
             continue;
         }
+        // Dropping the old connection stops its worker; the replacement waits
+        // out the lease that worker still holds through their shared handoff.
         bridge.connections.remove(&config.id);
         let generation = uuid::Uuid::new_v4();
-        let worker = start_worker(config, generation, &bridge.events);
+        let handoff = bridge.handoffs.entry(config.id.clone()).or_default();
+        let worker = start_worker(config, generation, &bridge.events, handoff);
         let status = if config.enabled {
             Status::Connecting
         } else {
@@ -745,11 +756,12 @@ fn start_worker(
     config: &ChannelConfig,
     generation: uuid::Uuid,
     events: &UnboundedSender<WorkerEvent>,
+    handoff: &Handoff,
 ) -> WorkerState {
     if !config.enabled || cfg!(test) {
         return WorkerState::Idle;
     }
-    match runtime::start(config.clone(), generation, events.clone()) {
+    match runtime::start(config.clone(), generation, events.clone(), handoff.clone()) {
         Ok(worker) => WorkerState::Running { worker },
         Err(error) => {
             super::log_error(

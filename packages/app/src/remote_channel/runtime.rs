@@ -14,8 +14,9 @@ use std::time::Duration;
 
 mod reclaim;
 mod session;
+pub(crate) use reclaim::Handoff;
 use session::SessionOwner;
-pub(crate) use session::{BotSession, channel_key};
+pub(crate) use session::{BotSession, channel_key, pre_claim_seed};
 
 const RETRY_DELAY: Duration = Duration::from_secs(30);
 const CANCEL_CHECK: Duration = Duration::from_millis(250);
@@ -94,10 +95,14 @@ impl Drop for Worker {
     }
 }
 
+/// Start serving `config`. `handoff` is the connection's, shared with the
+/// worker this one replaces, so its predecessor's lease is waited out rather
+/// than reported as another daruda's.
 pub fn start(
     config: ChannelConfig,
     generation: uuid::Uuid,
     tx: UnboundedSender<WorkerEvent>,
+    handoff: Handoff,
 ) -> std::io::Result<Worker> {
     let signals = Arc::new(Signals::default());
     let worker = signals.clone();
@@ -118,8 +123,9 @@ pub fn start(
             };
             let lock_root = daruda_store::persistence::remote_lock_root();
             let data = daruda_store::persistence::default_data_dir();
+            // Dropping the owner revokes its session; `handoff` keeps the
+            // writer's release for the next claim of the same bot.
             let mut serving: Option<SessionOwner> = None;
-            let mut retiring = None;
             let mut gateway = transport::discord::Gateway::default();
             loop {
                 interrupt.store(false, Ordering::SeqCst);
@@ -127,7 +133,7 @@ pub fn start(
                     return;
                 }
                 if signals.reopen.swap(false, Ordering::SeqCst) {
-                    reclaim::retire(&mut serving, &mut retiring);
+                    serving = None;
                 }
                 let service = keychain::channel_service(&config.id);
                 let bot = keychain::read(&service, "bot_token");
@@ -139,7 +145,7 @@ pub fn start(
                         Arc::new(Credentials { bot, app })
                     }
                     _ => {
-                        reclaim::retire(&mut serving, &mut retiring);
+                        serving = None;
                         if !emit(WorkerPayload::Status(Status::MissingCredentials)) {
                             return;
                         }
@@ -162,42 +168,67 @@ pub fn start(
                     let inbox = match inbox {
                         Some(inbox) => inbox,
                         None => {
-                            reclaim::retire(&mut serving, &mut retiring);
-                            let Some(claim) =
-                                reclaim::claim(&lock_root, &credentials.bot, &mut retiring, stop)
-                            else {
-                                return;
-                            };
-                            match claim {
-                                lock::Claim::Ours { _lock: lease, .. } => {
-                                    let seed = || {
-                                        daruda_store::inbox::migrate::remote(
-                                            &data,
-                                            &config.id,
-                                            channel_key(config.kind),
-                                        )
-                                    };
-                                    match daruda_store::inbox::InboxStore::open(
-                                        lease,
-                                        env!("CARGO_PKG_VERSION"),
-                                        seed,
-                                    ) {
-                                        Ok(inbox) => Arc::new(inbox),
-                                        Err(error) => {
-                                            super::log_error(
-                                                "Remote inbox could not open",
-                                                &error,
-                                                "remote.inbox.open",
-                                            );
-                                            if !emit(WorkerPayload::Status(Status::Failed)) {
-                                                return;
-                                            }
-                                            wait(interrupt);
-                                            continue;
-                                        }
+                            serving = None;
+                            let seed = match pre_claim_seed(config.kind, &data, &credentials.bot) {
+                                Ok(seed) => seed,
+                                Err(error) => {
+                                    super::log_error(
+                                        "Remote inbox history could not be read",
+                                        &error,
+                                        "remote.inbox.seed",
+                                    );
+                                    if !emit(WorkerPayload::Status(Status::Failed)) {
+                                        return;
                                     }
+                                    wait(interrupt);
+                                    continue;
                                 }
-                                claim => {
+                            };
+                            let seed = || match seed {
+                                Some(seed) => Ok(seed),
+                                None => daruda_store::inbox::migrate::remote(
+                                    &data,
+                                    &config.id,
+                                    channel_key(config.kind),
+                                ),
+                            };
+                            // The turn ends with this block, before any retry wait.
+                            let opened = {
+                                let mut turn = handoff.turn();
+                                let Some(claim) = turn.claim(&lock_root, &credentials.bot, stop)
+                                else {
+                                    return;
+                                };
+                                match claim {
+                                    lock::Claim::Ours { _lock: lease } => {
+                                        let inbox = daruda_store::inbox::InboxStore::open(
+                                            lease,
+                                            env!("CARGO_PKG_VERSION"),
+                                            seed,
+                                        );
+                                        if let Ok(inbox) = &inbox {
+                                            turn.opened(&credentials.bot, inbox.released());
+                                        }
+                                        Ok(inbox)
+                                    }
+                                    claim => Err(claim),
+                                }
+                            };
+                            match opened {
+                                Ok(Ok(inbox)) => Arc::new(inbox),
+                                Ok(Err(error)) => {
+                                    super::log_error(
+                                        "Remote inbox could not open",
+                                        &error,
+                                        "remote.inbox.open",
+                                    );
+                                    if !emit(WorkerPayload::Status(Status::Failed)) {
+                                        return;
+                                    }
+                                    wait(interrupt);
+                                    continue;
+                                }
+                                Err(claim) => {
                                     let status = if matches!(claim, lock::Claim::Theirs) {
                                         Status::HeldElsewhere
                                     } else {

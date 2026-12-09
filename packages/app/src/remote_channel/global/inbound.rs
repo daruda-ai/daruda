@@ -62,11 +62,20 @@ async fn claim_incoming<F: Future<Output = ClaimResult>>(
     }) else {
         return Claimed::Skip;
     };
-    let claimed = claim(
-        &bot.inbox,
-        channel_key(config.kind),
-        InboxId::Opaque(event_id.into()),
-    );
+    // A malformed id cannot be deduplicated; acting on it could run a
+    // redelivered command twice, so it is dropped with a record.
+    let id_in_inbox = match transport::inbox_id(config.kind, event_id) {
+        Ok(id_in_inbox) => id_in_inbox,
+        Err(error) => {
+            remote_channel::log_error(
+                "Remote command has an unclaimable event id",
+                &error,
+                "remote.inbox.event_id",
+            );
+            return Claimed::Skip;
+        }
+    };
+    let claimed = claim(&bot.inbox, channel_key(config.kind), id_in_inbox);
     finish_claim(id, generation, bot, claimed, cx).await
 }
 
@@ -349,28 +358,50 @@ async fn serve<F: Future<Output = ClaimResult>>(
     let result = cx
         .background_executor()
         .spawn(async move {
-            match feedback_for(effect, incoming.kind, tap) {
-                Feedback::Nothing => Ok(()),
-                Feedback::Send(message) => route::send_reply(
+            let send = |message| {
+                route::send_reply(
                     kind,
                     &bot.credentials,
                     &recipient,
                     thread.as_deref(),
                     message,
+                )
+            };
+            match feedback_for(effect, incoming.kind, tap) {
+                Feedback::Nothing => Ok(()),
+                Feedback::Send(message) => send(message),
+                Feedback::Answer { receipt, label } => answered_or(
+                    transport::answer_tap(kind, &bot.credentials, &receipt, &label),
+                    || send(Message::plain(label.clone(), None)),
                 ),
                 Feedback::Edit {
                     message_id,
                     original,
                     label,
-                } => transport::edit(
-                    kind,
-                    &bot.credentials,
-                    &recipient,
-                    &message_id,
-                    &original,
-                    &label,
-                )
-                .map_err(|failure| transport::TransportError::Message(failure.to_string())),
+                    receipt,
+                } => {
+                    // The tap is answered first, as the edit can be slow; its
+                    // failure must not keep the dead buttons on the message.
+                    if let Some(receipt) = receipt
+                        && let Err(error) =
+                            transport::answer_tap(kind, &bot.credentials, &receipt, &label)
+                    {
+                        remote_channel::log_error(
+                            "Remote tap answer failed",
+                            &error,
+                            "remote.feedback.answer",
+                        );
+                    }
+                    transport::edit(
+                        kind,
+                        &bot.credentials,
+                        &recipient,
+                        &message_id,
+                        &original,
+                        &label,
+                    )
+                    .map_err(|failure| transport::TransportError::Message(failure.to_string()))
+                }
             }
         })
         .await;
@@ -389,11 +420,19 @@ async fn serve<F: Future<Output = ClaimResult>>(
 enum Feedback {
     Nothing,
     Send(Message),
-    /// Take the dead buttons off the tapped message and say why.
+    /// Answer the tap `receipt` names with `label`, outside the conversation.
+    /// A channel without such answers gets `label` as a message instead.
+    Answer {
+        receipt: String,
+        label: String,
+    },
+    /// Take the dead buttons off the tapped message and say why, answering
+    /// the tap first when it carries a receipt.
     Edit {
         message_id: String,
         original: String,
         label: String,
+        receipt: Option<String>,
     },
 }
 
@@ -412,13 +451,24 @@ enum Tap {
 }
 
 /// Live cards settle through their shared ledger; feedback rewrites only a
-/// tapped card the ledger does not own.
+/// tapped card the ledger does not own. A tap with a receipt is answered on
+/// it rather than with a message, and every such tap is answered, even one a
+/// card settlement owns, so the person's button stops waiting.
 fn feedback_for(effect: Effect, kind: IncomingKind, tap: Tap) -> Feedback {
+    let receipt = match &kind {
+        IncomingKind::Callback { receipt, .. } => receipt.clone(),
+        IncomingKind::Message { .. } => None,
+    };
+    let say = |label: String| match receipt.clone() {
+        Some(receipt) => Feedback::Answer { receipt, label },
+        None => Feedback::Send(Message::plain(label, None)),
+    };
     let stale = |label: String| match (kind, tap) {
         (
             IncomingKind::Callback {
                 message_id,
                 original,
+                receipt,
                 ..
             },
             Tap::Untracked,
@@ -426,15 +476,19 @@ fn feedback_for(effect: Effect, kind: IncomingKind, tap: Tap) -> Feedback {
             message_id,
             original,
             label,
+            receipt,
         },
-        _ => Feedback::Send(Message::plain(label, None)),
+        _ => say(label),
     };
     match effect {
         Effect::Reply(reply) => Feedback::Send(Message::plain(reply.text, reply.keyboard)),
         Effect::Feedback {
+            label,
             edit: Edit::ManagedCard,
-            ..
-        } => Feedback::Nothing,
+        } => match receipt.clone() {
+            Some(receipt) => Feedback::Answer { receipt, label },
+            None => Feedback::Nothing,
+        },
         Effect::Feedback {
             label,
             edit: Edit::StaleCard,
@@ -442,12 +496,25 @@ fn feedback_for(effect: Effect, kind: IncomingKind, tap: Tap) -> Feedback {
         Effect::Feedback {
             label,
             edit: Edit::KeepButtons,
-        } => Feedback::Send(Message::plain(label, None)),
+        } => say(label),
         Effect::None if tap != Tap::Absent => stale(s::remote_channel::stale_callback()),
         Effect::None => Feedback::Nothing,
         // The loop settles an effect before asking what it is owed; one that
         // is still waiting has nothing to send yet.
         Effect::Later(_) => Feedback::Nothing,
+    }
+}
+
+/// The outcome of answering a tap, falling back to `send` when the channel
+/// answers taps only in the conversation.
+fn answered_or(
+    answered: transport::Result<bool>,
+    send: impl FnOnce() -> transport::Result<()>,
+) -> transport::Result<()> {
+    match answered {
+        Ok(true) => Ok(()),
+        Ok(false) => send(),
+        Err(error) => Err(error),
     }
 }
 

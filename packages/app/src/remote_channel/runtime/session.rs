@@ -6,7 +6,7 @@ use std::sync::{
 };
 
 use daruda_config::remote::ChannelKind;
-use daruda_store::inbox::{ChannelKey, InboxStore};
+use daruda_store::inbox::{ChannelKey, InboxSeed, InboxStore};
 
 use super::super::transport::Credentials;
 
@@ -56,5 +56,26 @@ pub(crate) fn channel_key(kind: ChannelKind) -> ChannelKey {
     })
 }
 
+/// The history a new writer for `kind`'s bot `bot` starts from, when it must
+/// be read before the bot's claim: Telegram attributes the legacy bridge's
+/// cursor to the first bot that asks, in a journal the claim does not guard,
+/// exactly as the legacy bridge does. `None` when the history is imported
+/// inside the open instead, under the claim.
+pub(crate) fn pre_claim_seed(
+    kind: ChannelKind,
+    data: &std::path::Path,
+    bot: &str,
+) -> std::io::Result<Option<InboxSeed>> {
+    match kind {
+        ChannelKind::Slack | ChannelKind::Discord => Ok(None),
+        ChannelKind::Telegram => daruda_store::inbox::migrate::telegram_for_bot(
+            data,
+            &super::super::lock::digest_of(bot),
+            env!("CARGO_PKG_VERSION"),
+        )
+        .map(Some),
+    }
+}
+
 #[cfg(test)]
-mod tests {}
+mod tests;

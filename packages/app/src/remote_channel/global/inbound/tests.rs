@@ -258,6 +258,7 @@ fn install_connection_with_queue(
         events,
         outbound,
         applied: None,
+        handoffs: std::collections::HashMap::new(),
         threads: crate::remote_channel::threads::state::Threads::load(),
         home: Default::default(),
     });
@@ -411,6 +412,7 @@ fn callback() -> IncomingKind {
         data: "token".into(),
         message_id: "12.34".into(),
         original: "Allow write?".into(),
+        receipt: None,
     }
 }
 
@@ -424,6 +426,7 @@ fn a_dead_tap_on_an_untracked_card_loses_its_buttons() {
             message_id: "12.34".into(),
             original: "Allow write?".into(),
             label: s::remote_channel::stale_callback(),
+            receipt: None,
         }
     );
     assert_eq!(
@@ -439,6 +442,7 @@ fn a_dead_tap_on_an_untracked_card_loses_its_buttons() {
             message_id: "12.34".into(),
             original: "Allow write?".into(),
             label: s::control::approval_already_answered(),
+            receipt: None,
         }
     );
 }
@@ -506,6 +510,154 @@ fn a_plain_message_is_never_edited() {
         ),
         Feedback::Send(Message::plain("done".into(), None)),
     );
+}
+
+fn callback_with(receipt: &str) -> IncomingKind {
+    IncomingKind::Callback {
+        data: "token".into(),
+        message_id: "12.34".into(),
+        original: "Allow write?".into(),
+        receipt: Some(receipt.into()),
+    }
+}
+
+/// A tap carrying a receipt is answered on the receipt rather than with a
+/// message, and every such tap is answered, even one the ledger settles; a
+/// dead tap on an untracked card is answered and still loses its buttons.
+/// Without a receipt (Slack, Discord) the feedback is what it always was.
+#[test]
+fn a_tap_with_a_receipt_is_answered_on_it_instead_of_with_a_message() {
+    let answer = |label: String| Feedback::Answer {
+        receipt: "cbq".into(),
+        label,
+    };
+    let edit = |receipt: Option<&str>| Feedback::Edit {
+        message_id: "12.34".into(),
+        original: "Allow write?".into(),
+        label: s::remote_channel::stale_callback(),
+        receipt: receipt.map(str::to_owned),
+    };
+    // What a tap's effect and its card come to, with a receipt and without.
+    type Case = (&'static str, fn() -> Effect, Tap, Feedback, Feedback);
+    let cases: [Case; 4] = [
+        (
+            "selection",
+            || Effect::Feedback {
+                label: "Now talking to lane 2".into(),
+                edit: Edit::KeepButtons,
+            },
+            Tap::Untracked,
+            answer("Now talking to lane 2".into()),
+            Feedback::Send(Message::plain("Now talking to lane 2".into(), None)),
+        ),
+        (
+            "dead tap racing a settlement",
+            || Effect::None,
+            Tap::Settled,
+            answer(s::remote_channel::stale_callback()),
+            Feedback::Send(Message::plain(s::remote_channel::stale_callback(), None)),
+        ),
+        (
+            "managed card",
+            || Effect::Feedback {
+                label: "Allowed".into(),
+                edit: Edit::ManagedCard,
+            },
+            Tap::Settled,
+            answer("Allowed".into()),
+            Feedback::Nothing,
+        ),
+        (
+            "dead tap on an untracked card",
+            || Effect::None,
+            Tap::Untracked,
+            edit(Some("cbq")),
+            edit(None),
+        ),
+    ];
+    for (case, effect, tap, with_receipt, without_receipt) in cases {
+        assert_eq!(
+            feedback_for(effect(), callback_with("cbq"), tap),
+            with_receipt,
+            "{case}, with a receipt"
+        );
+        assert_eq!(
+            feedback_for(effect(), callback(), tap),
+            without_receipt,
+            "{case}, without a receipt"
+        );
+    }
+}
+
+/// A channel that does not answer taps on their own still owes the label,
+/// so it goes out as a message; an answered tap sends nothing more, and a
+/// failed answer is reported rather than repeated as a message.
+#[test]
+fn an_unanswerable_tap_falls_back_to_a_message() {
+    for kind in [ChannelKind::Slack, ChannelKind::Discord] {
+        let credentials = Credentials {
+            bot: "bot".into(),
+            app: None,
+        };
+        assert!(
+            !transport::answer_tap(kind, &credentials, "cbq", "Allowed").unwrap(),
+            "{kind:?} answers no taps on their own"
+        );
+    }
+    for (case, answered, sends) in [
+        ("answered", Ok(true), false),
+        ("not answerable", Ok(false), true),
+        (
+            "answer failed",
+            Err(transport::TransportError::Message("gone".into())),
+            false,
+        ),
+    ] {
+        let sent = std::cell::Cell::new(false);
+        let failed = answered.is_err();
+        let result = answered_or(answered, || {
+            sent.set(true);
+            Ok(())
+        });
+        assert_eq!(sent.get(), sends, "{case}");
+        assert_eq!(result.is_err(), failed, "{case}");
+    }
+}
+
+/// Slack and Discord events are claimed by their opaque ids as before;
+/// Telegram's update ids are claimed as the counter an older daruda sharing
+/// the bot claims them by, and one that is not a number cannot be claimed.
+#[test]
+fn each_channel_claims_its_events_under_its_own_inbox_identity() {
+    use daruda_store::inbox::InboxId;
+    for (kind, event_id, expected) in [
+        (
+            ChannelKind::Slack,
+            "Ev01",
+            Some(InboxId::Opaque("Ev01".into())),
+        ),
+        (
+            ChannelKind::Discord,
+            "123",
+            Some(InboxId::Opaque("123".into())),
+        ),
+        (ChannelKind::Telegram, "42", Some(InboxId::Monotonic(42))),
+        (
+            ChannelKind::Telegram,
+            "9007199254740993",
+            Some(InboxId::Monotonic(9_007_199_254_740_993)),
+        ),
+        (ChannelKind::Telegram, "", None),
+        (ChannelKind::Telegram, "update-42", None),
+        (ChannelKind::Telegram, "4.2", None),
+        (ChannelKind::Telegram, "99999999999999999999", None),
+    ] {
+        assert_eq!(
+            transport::inbox_id(kind, event_id).ok(),
+            expected,
+            "{kind:?} {event_id:?}"
+        );
+    }
 }
 
 fn from(user: &str, event_id: &str, generation: uuid::Uuid) -> WorkerEvent {
@@ -640,6 +792,7 @@ fn callbacks_before_send_completion_cannot_schedule_a_stale_edit(cx: &mut TestAp
                     data: token.clone(),
                     message_id: "early-message".into(),
                     original: prompt.summary.clone(),
+                    receipt: None,
                 },
             };
             let effect =
@@ -768,6 +921,7 @@ fn tap_card(
             data: token.into(),
             message_id: message_id.into(),
             original: "Create worktree".into(),
+            receipt: None,
         },
     };
     let effect =
@@ -865,6 +1019,7 @@ fn settling_a_remote_card_without_a_receipt_leaves_its_buttons_to_a_stale_tap(
                 message_id: "unconfirmed".into(),
                 original: "Create worktree".into(),
                 label: s::control::approval_already_answered(),
+                receipt: None,
             }
         );
         assert!(cx.global::<EditCapture>().edits.is_empty());
@@ -1074,6 +1229,7 @@ fn a_root_stop_tap_reaches_the_threads_pane_and_answers_in_the_thread(cx: &mut T
                     data,
                     message_id: "100.1".into(),
                     original: String::new(),
+                    receipt: None,
                 },
             };
             let thread = route::reply_thread(ChannelKind::Slack, &incoming.kind);
@@ -1119,6 +1275,7 @@ fn callback_on_root() -> IncomingKind {
         data: crate::remote_channel::threads::stop::token("t1"),
         message_id: "100.1".into(),
         original: String::new(),
+        receipt: None,
     }
 }
 

@@ -193,6 +193,7 @@ fn parse(event: &Value) -> Option<Incoming> {
                     .as_str()
                     .unwrap_or_default()
                     .to_owned(),
+                receipt: None,
             },
         ),
         _ => return None,

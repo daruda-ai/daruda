@@ -54,6 +54,7 @@ pub(crate) fn setup(cx: &mut App) -> futures::channel::mpsc::UnboundedReceiver<P
         events,
         outbound,
         applied: None,
+        handoffs: HashMap::new(),
         threads: crate::remote_channel::threads::state::Threads::load(),
         home: Default::default(),
     });
@@ -211,6 +212,45 @@ fn a_telegram_channel_gets_no_connection(cx: &mut gpui::TestAppContext) {
         assert!(!connections.contains_key("telegram-main"));
         assert!(connections.contains_key("work") && connections.contains_key("personal"));
     });
+}
+
+/// Every way a connection's worker is replaced hands the replacement the
+/// same claims record, so it waits out the old worker's lease instead of
+/// reporting this process's own bot as held elsewhere. The record outlives a
+/// credential restart, which drops the connection before reconciling, and
+/// goes with the channel's removal.
+#[gpui::test]
+fn a_replaced_worker_hands_its_claims_to_the_replacement(cx: &mut gpui::TestAppContext) {
+    for lapse in [
+        Lapse::Repaired,
+        Lapse::Unpaired,
+        Lapse::Disabled,
+        Lapse::CredentialRewrite,
+    ] {
+        cx.update(|cx| {
+            let _outgoing = setup(cx);
+            let bridge = cx.global::<RemoteChannels>();
+            let generation = bridge.connections["work"].generation;
+            let handoff = bridge.handoffs["work"].clone();
+            self::lapse("work", lapse, cx);
+            let bridge = cx.global::<RemoteChannels>();
+            assert_ne!(
+                bridge.connections["work"].generation, generation,
+                "{lapse:?} replaces the worker"
+            );
+            assert!(bridge.handoffs["work"].same(&handoff), "{lapse:?}");
+            assert!(
+                !bridge.handoffs["personal"].same(&handoff),
+                "each connection has its own"
+            );
+
+            let mut user = SettingsStore::global(cx).user().clone();
+            user.remote.channels.retain(|channel| channel.id != "work");
+            cx.global_mut::<SettingsStore>().set_user_for_testing(user);
+            reconcile(cx);
+            assert!(!cx.global::<RemoteChannels>().handoffs.contains_key("work"));
+        });
+    }
 }
 
 #[gpui::test]
@@ -523,6 +563,7 @@ fn disabled_or_revoked_connections_cannot_deliver(cx: &mut gpui::TestAppContext)
             events,
             outbound,
             applied: None,
+            handoffs: HashMap::new(),
             threads: crate::remote_channel::threads::state::Threads::load(),
             home: Default::default(),
         });
