@@ -70,7 +70,9 @@ if [ -z "$build" ]; then
 fi
 # The frame body build_frame delegates to lives in these files, all build side.
 BUILD_FILES=(
-    "packages/app/src/workspace/render/workspace_frame.rs"
+    "packages/app/src/workspace/render/workspace_frame/mod.rs"
+    "packages/app/src/workspace/render/workspace_frame/body.rs"
+    "packages/app/src/workspace/render/workspace_frame/listeners.rs"
     "packages/app/src/workspace/render/tab_bar.rs"
 )
 for f in "${BUILD_FILES[@]}"; do
