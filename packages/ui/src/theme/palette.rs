@@ -87,7 +87,6 @@ pub const AGENT_EDITING_LIGHT: Hsla = with_lightness(AGENT_EDITING, 0.43);
 pub const GIT_STAGED: Hsla = SUCCESS; // #4aaf78
 pub const GIT_MODIFIED: Hsla = WARNING; // #d4a853
 pub const GIT_UNTRACKED: Hsla = TEXT_MUTE; // #8a8f98
-pub const GIT_RENAMED: Hsla = hsla(215.6, 0.509, 0.657, 1.0); // #7b9fd4
 pub const DIFF_ADD_BG: Hsla = with_alpha(SUCCESS, 0.12);
 pub const DIFF_ADD_FG: Hsla = SUCCESS;
 pub const DIFF_DEL_BG: Hsla = with_alpha(ERROR, 0.12);
@@ -213,7 +212,6 @@ pub const DOCK_SECTION_CHEVRON_SIZE: f32 = 12.0;
 pub const DOCK_LIBRARY_ROW_PAD_Y: f32 = 10.0;
 pub const DOCK_LIBRARY_ROW_GAP: f32 = PAD_STANDARD;
 pub const DOCK_LIBRARY_ICON_SIZE: f32 = 14.0;
-pub const DOCK_LIBRARY_ICON_MT: f32 = 3.0;
 pub const DOCK_LIBRARY_DESC_MT: f32 = GAP_XS;
 pub const DOCK_PANEL_FOOTER_HEIGHT: f32 = 36.0;
 pub const DOCK_PANEL_FOOTER_PAD_X: f32 = 14.0;
@@ -232,7 +230,6 @@ pub const PANEL_BODY_GAP: f32 = GAP_STANDARD;
 // N*BUTTON_WIDGET_HEIGHT + (N-1)*PANEL_BODY_GAP`, one per macro row count.
 pub const DOCK_LEFT_RAIL_W: f32 = 48.0;
 pub const DOCK_RAIL_ROW_H: f32 = 36.0;
-pub const DOCK_RAIL_INITIAL_SIZE: f32 = 26.0;
 pub const DOCK_RAIL_INITIAL_BORDER_ALPHA: f32 = 0.75;
 pub const DOCK_RAIL_PANE_ROW_H: f32 = 28.0;
 pub const DOCK_RAIL_GROUP_LINE_H: f32 = 2.0;
@@ -307,7 +304,6 @@ pub const DRAG_PILL_CURSOR_OFFSET: f32 = 4.0;
 // header decodes them without a lookup.
 
 pub const LANE_ROW_PAD_X: f32 = PAD_LG;
-pub const LANE_ROW_GAP: f32 = GAP_SM;
 pub const LANE_ROW_RADIUS: f32 = RADIUS_SM;
 pub const LANE_ROOT_GAP: f32 = GAP_STANDARD;
 pub const LANE_TREE_MARGIN_X: f32 = PAD_STANDARD;
@@ -322,8 +318,6 @@ pub const LANE_SECTION_PAD_Y: f32 = PAD_SM;
 pub const LANE_PLACEHOLDER_PAD: f32 = 12.0;
 pub const LANE_PLACEHOLDER_GIT_INIT_MT: f32 = PAD_XS;
 pub const LANE_PLACEHOLDER_LINE_GAP: f32 = GAP_STANDARD;
-pub const LANE_UNREAD_DOT_SIZE: f32 = 6.0;
-pub const LANE_UNREAD_DOT_RADIUS: f32 = RADIUS_XS;
 pub const LANE_BRANCH_CHIP_PAD_X: f32 = PAD_XS;
 pub const LANE_GROUP_LABEL_FONT_SIZE: f32 = FONT_SIZE_SM;
 pub const LANE_GROUP_COLOR_DOT_SIZE: f32 = 8.0;
@@ -356,7 +350,6 @@ pub const STATUS_INDICATOR_TICK_MS: u64 = 250;
 pub const STATUS_INDICATOR_RING_CENTER_ALPHA: f32 = 0.15;
 pub const STATUS_INDICATOR_PULSE_OPACITY_MIN: f32 = 0.4;
 pub const STATUS_INDICATOR_DOT_GRID_RATIO: f32 = 0.6;
-pub const STATUS_INDICATOR_DOT_GRID_TAIL_ALPHA_MIN: f32 = 0.18;
 pub const STATUS_WORKING_LIGHT: Hsla = hsla(210.0, 1.0, 0.61, 1.0);
 pub const STATUS_EXECUTING_TOOL_LIGHT: Hsla = hsla(32.0, 0.95, 0.44, 1.0);
 pub const STATUS_NEEDS_ATTENTION_LIGHT: Hsla = hsla(0.0, 0.72, 0.51, 1.0);
@@ -373,12 +366,8 @@ pub const STATUS_ICON_TOOL_DARK: Hsla = hsla(197.027, 0.6607143, 0.7803922, 1.0)
 pub const STATUS_ICON_TOOL_LIGHT: Hsla = hsla(196.04651, 0.4526316, 0.372549, 1.0);
 pub const STATUS_ICON_ATTENTION_LIGHT: Hsla = hsla(40.15748, 0.8300654, 0.3, 1.0);
 pub const STATUS_BADGES_ROW_GAP: f32 = 5.0;
-pub const STATUS_BADGES_ROW_TOP_MARGIN: f32 = 3.0;
 pub const STATUS_BADGES_LABEL_FONT_SIZE: f32 = FONT_SIZE_XS;
-pub const STATUS_BADGES_LABEL_GAP: f32 = GAP_STANDARD;
 pub const STATUS_BADGE_ACTIVE_OUTLINE: Hsla = hsla(0.0, 0.0, 1.0, 0.85);
-pub const STATUS_BADGE_ACTIVE_OUTER_PAD: f32 = GAP_XS;
-pub const STATUS_BADGE_TOOLTIP_SESSION_PREFIX_LEN: usize = 8;
 
 // ── Modals, banners, popups ─────────────────────────────────────────────────
 
@@ -721,13 +710,6 @@ pub const AGENT_BANNER_ICON: Hsla = hsla(210.0, 1.0, 0.68, 1.0);
 pub const AGENT_BANNER_BG: Hsla = with_alpha(AGENT_BANNER_ICON, 0.08);
 pub const AGENT_BANNER_BORDER: Hsla = with_alpha(AGENT_BANNER_ICON, 0.20);
 pub const AGENT_BANNER_HOVER_BG: Hsla = with_alpha(AGENT_BANNER_ICON, 0.14);
-pub const AGENT_BANNER_PAD_X: f32 = 12.0;
-pub const AGENT_BANNER_PAD_Y: f32 = PAD_STANDARD;
-pub const AGENT_BANNER_GAP: f32 = GAP_LG;
-pub const AGENT_BANNER_RADIUS: f32 = RADIUS_MD;
-pub const AGENT_BANNER_FONT_SIZE: f32 = FONT_SIZE_SM;
-pub const AGENT_BANNER_MARGIN_X: f32 = PAD_STANDARD;
-pub const AGENT_BANNER_MARGIN_Y: f32 = PAD_SM;
 
 // ── Transcript editor popovers ──────────────────────────────────────────────
 // Sizes are outer boxes (the `Popover` border is subtracted). Text roles and
@@ -870,7 +852,6 @@ pub const SKILL_BADGE_PAD_X: f32 = PAD_XS;
 pub const SKILL_BADGE_PAD_Y: f32 = 0.0;
 pub const SKILL_BADGE_RADIUS: f32 = RADIUS_XS;
 pub const SKILL_AUX_CHIP_BG: Hsla = hsla(0.0, 0.0, 0.20, 0.85);
-pub const MCP_HEADER_GAP: f32 = GAP_STANDARD;
 pub const MCP_BADGE_RADIUS: f32 = RADIUS_XS;
 pub const MCP_INDICATOR_MALFORMED: Hsla = hsla(14.0, 0.70, 0.55, 1.0);
 pub const MCP_MALFORMED_BADGE_BG: Hsla = hsla(14.0, 0.50, 0.40, 0.30);
