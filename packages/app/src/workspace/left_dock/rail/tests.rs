@@ -329,9 +329,6 @@ fn bounds(
     vcx: &mut gpui::VisualTestContext,
     selector: &'static str,
 ) -> Option<gpui::Bounds<gpui::Pixels>> {
-    // WORKAROUND: GPUI cached paint omits debug_bounds replay; refresh only
-    // this test instead of changing vendored instrumentation for a feature test.
-    vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
     vcx.debug_bounds(selector)
 }

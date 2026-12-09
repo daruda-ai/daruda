@@ -753,9 +753,6 @@ mod tests {
                 ws.apply_config(&config, cx);
             });
             vcx.run_until_parked();
-            // WORKAROUND: GPUI cached paint omits debug_bounds replay. This
-            // checks geometry; the separate cache test never forces a refresh.
-            vcx.update(|window, _| window.refresh());
             vcx.run_until_parked();
             let summary = vcx.debug_bounds("git-summary").unwrap();
             let counts = vcx.debug_bounds("git-summary-counts").unwrap();

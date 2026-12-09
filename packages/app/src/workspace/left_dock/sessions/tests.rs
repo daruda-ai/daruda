@@ -454,8 +454,6 @@ async fn expanded_menu_changes_visible_rows_and_keeps_the_pane_inset_shallow(
         entity.read_with(vcx, |ws, _| ws.active_runtime().focused_pane_id),
         first
     );
-    // WORKAROUND: cached GPUI paint does not replay debug bounds; refresh test geometry.
-    vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
     assert_eq!(
         vcx.debug_bounds(first_badge_selector).unwrap(),

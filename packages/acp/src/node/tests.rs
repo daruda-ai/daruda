@@ -420,10 +420,8 @@ fn ensure_node_prefers_system_when_available() {
 /// Executable shell script standing in for `node -e "process.stdout
 /// .write(process.arch)"`, so arch-matching can be tested without
 /// depending on a real Node.js or the test host's own arch.
-// WORKAROUND: `node_platform` has no Windows arm yet, so the true case
-// cannot even name an expected arch there — and this stub is a POSIX
-// shell script. Both lift together when the managed-node Windows layout
-// (.zip, node.exe at the root) lands; the stub becomes a .cmd then.
+// Unix-only because the stub is a POSIX shell script; a Windows
+// counterpart would need a `.cmd` stub.
 #[cfg(unix)]
 fn write_fake_node_reporting(path: &Path, output: &str) {
     crate::test_support::write_executable(path, &format!("#!/bin/sh\nprintf '%s' '{output}'\n"));
