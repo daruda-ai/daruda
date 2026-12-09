@@ -513,6 +513,12 @@ impl Terminal {
         unsafe { ghostty_vt_sys::ghostty_vt_terminal_cursor_visible(self.ptr.as_ptr()) }
     }
 
+    /// Returns whether auto-wrap (DECAWM, `CSI ?7`) is set.
+    pub fn wraparound(&self) -> bool {
+        // SAFETY: `self.ptr` upholds invariant #1.
+        unsafe { ghostty_vt_sys::ghostty_vt_terminal_wraparound(self.ptr.as_ptr()) }
+    }
+
     /// Returns true if a bell (BEL) was received since last call.
     pub fn take_bell(&mut self) -> bool {
         // SAFETY: `self.ptr` upholds invariant #1.

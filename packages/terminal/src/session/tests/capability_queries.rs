@@ -50,6 +50,18 @@ fn decrqm_reports_reset_or_unrecognised_modes() {
 }
 
 #[test]
+fn decrqm_auto_wrap_tracks_current_state() {
+    let mut session =
+        TerminalSession::new(TerminalDims::default(), TerminalConfig::default()).unwrap();
+    let on = collect_responses(&mut session, b"\x1b[?7$p");
+    assert_eq!(on, b"\x1b[?7;1$y");
+
+    collect_responses(&mut session, b"\x1b[?7l");
+    let off = collect_responses(&mut session, b"\x1b[?7$p");
+    assert_eq!(off, b"\x1b[?7;2$y");
+}
+
+#[test]
 fn decrqm_alt_screen_tracks_current_state() {
     let mut session =
         TerminalSession::new(TerminalDims::default(), TerminalConfig::default()).unwrap();

@@ -106,6 +106,7 @@ unsafe extern "C" {
 
     pub fn ghostty_vt_terminal_cursor_style(terminal: *mut core::ffi::c_void) -> u8;
     pub fn ghostty_vt_terminal_cursor_visible(terminal: *mut core::ffi::c_void) -> bool;
+    pub fn ghostty_vt_terminal_wraparound(terminal: *mut core::ffi::c_void) -> bool;
     pub fn ghostty_vt_terminal_take_bell(terminal: *mut core::ffi::c_void) -> bool;
     pub fn ghostty_vt_terminal_total_rows(terminal: *mut core::ffi::c_void) -> u32;
     pub fn ghostty_vt_terminal_viewport_row_offset(terminal: *mut core::ffi::c_void) -> u32;

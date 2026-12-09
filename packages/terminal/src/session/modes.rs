@@ -198,11 +198,7 @@ impl TerminalSession {
     pub(super) fn decrqm_pm(&self, ps: u32) -> u8 {
         let enabled = match ps {
             1 => self.decckm_enabled,
-            // DECAWM (auto-wrap): ghostty_vt tracks this internally but
-            // the Rust FFI does not expose a getter. Returning "set" (1)
-            // matches the power-on default; apps that send `CSI ?7 l` will
-            // receive a stale answer. TODO: expose via ghostty_vt FFI.
-            7 => true,
+            7 => self.terminal.wraparound(),
             25 => self.terminal.cursor_visible(),
             66 => self.decnkm_enabled,
             1000 => self.mouse_x10_enabled,

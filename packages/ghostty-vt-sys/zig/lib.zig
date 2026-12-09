@@ -743,6 +743,12 @@ export fn ghostty_vt_terminal_cursor_visible(terminal_ptr: ?*anyopaque) callconv
     return handle.terminal.modes.get(.cursor_visible);
 }
 
+export fn ghostty_vt_terminal_wraparound(terminal_ptr: ?*anyopaque) callconv(.c) bool {
+    if (terminal_ptr == null) return true;
+    const handle: *TerminalHandle = @ptrCast(@alignCast(terminal_ptr.?));
+    return handle.terminal.modes.get(.wraparound);
+}
+
 export fn ghostty_vt_terminal_take_bell(terminal_ptr: ?*anyopaque) callconv(.c) bool {
     if (terminal_ptr == null) return false;
     const handle: *TerminalHandle = @ptrCast(@alignCast(terminal_ptr.?));
