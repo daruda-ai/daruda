@@ -68,7 +68,7 @@ pub use claude_status::ClaudeStatusConfig;
 pub use clipboard::ClipboardConfig;
 pub use colors::{AnsiPalette, ColorConfig, HexColor};
 pub use config_file::{
-    ConfigFileError, SettingsPatchApplyError, apply_settings_patch, apply_settings_patch_to,
+    ConfigFileError, SettingsPatchApplyError, apply_settings_patch_to,
     apply_settings_patch_to_if_unchanged, config_path, load_strict,
     reset_settings_field_to_if_unchanged,
 };

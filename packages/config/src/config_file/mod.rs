@@ -30,12 +30,8 @@ pub fn config_path() -> PathBuf {
 /// Only the addressed TOML key (or structural catalog) is rewritten, so an
 /// open Settings window cannot overwrite unrelated changes made after it was
 /// opened. The returned config is parsed from the exact document written and
-/// is suitable for replacing an in-memory settings cache.
-pub fn apply_settings_patch(patch: &SettingsPatch) -> Result<Config, ConfigFileError> {
-    apply_settings_patch_to(patch, &config_path())
-}
-
-/// Path-aware form of [`apply_settings_patch`] for tests and alternate stores.
+/// is suitable for replacing an in-memory settings cache. The store passes
+/// its writer's path: [`config_path`] in the app, a temporary file in tests.
 pub fn apply_settings_patch_to(
     patch: &SettingsPatch,
     path: &std::path::Path,
