@@ -45,7 +45,8 @@ pub(super) fn output_editor_source(block: &ToolOutputBlock) -> Option<OutputEdit
             text,
             truncated_from,
         } => {
-            let (body, tag) = single_fenced_block(text, truncated_from.is_some())?;
+            let (body, tag) =
+                daruda_acp::fence::single_fenced_block(text, truncated_from.is_some())?;
             if tag == Some(MERMAID_FENCE_TAG) {
                 return None;
             }
@@ -71,67 +72,6 @@ pub(super) fn output_editor_source(block: &ToolOutputBlock) -> Option<OutputEdit
 
 /// Fence tag whose block renders as a diagram card, not text.
 const MERMAID_FENCE_TAG: &str = "mermaid";
-
-/// Backticks a code fence needs at minimum, per CommonMark.
-const MIN_FENCE_TICKS: usize = 3;
-
-/// The body and language tag of `text` when it is *exactly* one fenced code
-/// block: an opening run of at least [`MIN_FENCE_TICKS`] backticks with an
-/// optional language token, a closing line of only backticks at least as long as
-/// that run, and nothing outside the two.
-///
-/// `truncated` waives the closing fence. `daruda_acp`'s 64 KiB output cap cuts
-/// from the tail, so the very blocks this embed exists for arrive with their
-/// terminator already gone; demanding one would drop them on the markdown path
-/// that paints every line.
-///
-/// A body line whose own backtick run reaches the opening length disqualifies
-/// the block: two concatenated fences and a nested fence are indistinguishable
-/// here, and mis-reading either would splice unrelated text into one editor. A
-/// shorter run is body content, which is how an escalated wrapper (four
-/// backticks around a body holding three) still qualifies.
-fn single_fenced_block(text: &str, truncated: bool) -> Option<(&str, Option<&str>)> {
-    let (open, rest) = text.split_once('\n')?;
-    let (ticks, tag) = fence_open(open)?;
-    let body = match rest.rsplit_once('\n') {
-        Some((body, close)) if is_closing_fence(close, ticks) => body,
-        _ if truncated => rest,
-        _ => return None,
-    };
-    if body.lines().any(|line| backtick_run(line) >= ticks) {
-        return None;
-    }
-    Some((body, tag))
-}
-
-/// The backtick-run length and language token of a fence-opening line — the
-/// token is `None` for a bare fence, `Some(first word)` for an info string.
-/// `None` overall for a line that opens no fence.
-///
-/// Mirrors, not shares, `daruda_acp::output_highlight`'s `unwrap_fence`: that one
-/// undoes the adapter's own wrapping of a file it already knows is source, so it
-/// need not read a tag, while this classifies arbitrary text and the tag decides
-/// both the highlighting and whether a mermaid card wins instead.
-fn fence_open(line: &str) -> Option<(usize, Option<&str>)> {
-    let ticks = backtick_run(line);
-    if ticks < MIN_FENCE_TICKS {
-        return None;
-    }
-    Some((ticks, line[ticks..].split_whitespace().next()))
-}
-
-/// Length of `line`'s leading backtick run.
-fn backtick_run(line: &str) -> usize {
-    line.bytes().take_while(|b| *b == b'`').count()
-}
-
-/// A line closing a fence opened with `open_ticks` backticks: nothing but
-/// backticks, and at least as long as the opener. Trailing whitespace is
-/// tolerated — CommonMark allows it on a closer, as does a CRLF line ending.
-fn is_closing_fence(line: &str, open_ticks: usize) -> bool {
-    let run = backtick_run(line);
-    run >= open_ticks && run == line.trim_end().len()
-}
 
 /// Cache key for a tool call's `ix`-th output block's editor.
 pub(super) fn output_editor_key(tool_id: &str, ix: usize) -> String {

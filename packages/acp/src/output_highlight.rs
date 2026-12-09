@@ -105,48 +105,14 @@ fn normalize_source_output(text: &str, truncated: bool) -> String {
     strip_line_numbers(unwrap_fence(text, truncated).unwrap_or(text))
 }
 
-/// Backticks a code fence needs at minimum, per CommonMark.
-const MIN_FENCE_TICKS: usize = 3;
-
 /// The body inside one enclosing bare code fence, or `None` when `text` is not
-/// that shape.
-///
-/// Deliberately strict, because mis-reading a fence deletes the file's own first
-/// and last lines: the opener must be nothing but at least [`MIN_FENCE_TICKS`]
-/// backticks (the adapter never tags it), the closer at least as long, and no
-/// body line may reach the opener's run — so a file that merely *contains* a
-/// fence pair of its own is left whole, while an escalated wrapper (four
-/// backticks around a body holding three) still unwraps.
-///
-/// The app mirrors these rules in
-/// `agent_chat_pane::output_editor`'s `single_fenced_block`, which classifies
-/// the blocks that stay markdown; that one also has to read a language tag,
-/// which cannot appear here.
+/// that shape. The adapter never tags the fence it adds, so a tagged block is
+/// the file's own content and stays whole.
 fn unwrap_fence(text: &str, truncated: bool) -> Option<&str> {
-    let (open, rest) = text.split_once('\n')?;
-    let ticks = backtick_run(open);
-    if ticks < MIN_FENCE_TICKS || ticks != open.trim_end().len() {
-        return None;
+    match crate::fence::single_fenced_block(text, truncated)? {
+        (body, None) => Some(body),
+        (_, Some(_)) => None,
     }
-    let body = match rest.rsplit_once('\n') {
-        Some((body, close)) if is_closing_fence(close, ticks) => body,
-        _ if truncated => rest,
-        _ => return None,
-    };
-    (!body.lines().any(|line| backtick_run(line) >= ticks)).then_some(body)
-}
-
-/// Length of `line`'s leading backtick run.
-fn backtick_run(line: &str) -> usize {
-    line.bytes().take_while(|b| *b == b'`').count()
-}
-
-/// A line closing a fence opened with `open_ticks` backticks: nothing but
-/// backticks, and at least as long as the opener. Trailing whitespace is
-/// tolerated — CommonMark allows it on a closer, as does a CRLF line ending.
-fn is_closing_fence(line: &str, open_ticks: usize) -> bool {
-    let run = backtick_run(line);
-    run >= open_ticks && run == line.trim_end().len()
 }
 
 /// Strip a `cat -n`-style line-number prefix from every body line, but only
