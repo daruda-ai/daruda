@@ -52,6 +52,7 @@ pub(crate) fn channel_key(kind: ChannelKind) -> ChannelKey {
     ChannelKey::new(match kind {
         ChannelKind::Slack => "slack",
         ChannelKind::Discord => "discord",
+        ChannelKind::Telegram => "telegram",
     })
 }
 

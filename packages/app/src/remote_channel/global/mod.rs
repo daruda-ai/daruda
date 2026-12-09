@@ -7,7 +7,7 @@ use super::pairing::Pairing;
 use super::runtime::{self, BotSession, Status, Worker, WorkerEvent};
 use crate::settings_store::SettingsStore;
 use crate::surface::strings as s;
-use daruda_config::remote::{ChannelConfig, RemoteRecipient};
+use daruda_config::remote::{ChannelConfig, ChannelKind, RemoteRecipient};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{App, Global};
 use std::cell::RefCell;
@@ -681,11 +681,20 @@ pub(crate) fn reconcile(cx: &mut App) {
         );
         return;
     }
+    // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+    // A Telegram channel gets no connection: no worker, keychain read or send.
+    let served = || {
+        config
+            .remote
+            .channels
+            .iter()
+            .filter(|c| c.kind != ChannelKind::Telegram)
+    };
     bridge.connections.retain(|id, connection| {
         matches!(connection.worker, WorkerState::UpdatingCredential { .. })
-            || config.remote.channels.iter().any(|c| c.id == *id)
+            || served().any(|c| c.id == *id)
     });
-    for config in &config.remote.channels {
+    for config in served() {
         if let Some(connection) = bridge.connections.get_mut(&config.id)
             && matches!(connection.worker, WorkerState::UpdatingCredential { .. })
         {

@@ -94,6 +94,9 @@ impl std::error::Error for TransportError {}
 
 pub type Result<T> = std::result::Result<T, TransportError>;
 
+// WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+const TELEGRAM_UNAVAILABLE: &str = "Telegram remote channels are not served yet";
+
 pub fn send(
     kind: ChannelKind,
     credentials: &Credentials,
@@ -113,6 +116,8 @@ pub fn send_recording(
     match kind {
         ChannelKind::Slack => slack::send(credentials, recipient, message, on_sent),
         ChannelKind::Discord => discord::send(credentials, recipient, message, on_sent),
+        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+        ChannelKind::Telegram => Err(TransportError::Message(TELEGRAM_UNAVAILABLE.into())),
     }
 }
 
@@ -251,7 +256,7 @@ impl std::fmt::Display for LinkFailure {
 pub(crate) fn app_home(kind: ChannelKind) -> Option<AppHome> {
     match kind {
         ChannelKind::Slack => Some(slack::home::APP_HOME),
-        ChannelKind::Discord => None,
+        ChannelKind::Discord | ChannelKind::Telegram => None,
     }
 }
 
@@ -266,6 +271,10 @@ pub fn edit(
     match kind {
         ChannelKind::Slack => slack::edit(credentials, recipient, message_id, original, label),
         ChannelKind::Discord => discord::edit(credentials, recipient, message_id, original, label),
+        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+        ChannelKind::Telegram => Err(crate::remote_channel::cards::EditFailure::Gone(
+            TELEGRAM_UNAVAILABLE.into(),
+        )),
     }
 }
 

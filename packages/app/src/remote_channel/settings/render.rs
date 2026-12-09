@@ -106,6 +106,7 @@ impl Render for ChannelSettings {
             let name = match row.config.kind {
                 ChannelKind::Slack => s::remote_channel::slack(),
                 ChannelKind::Discord => s::remote_channel::discord(),
+                ChannelKind::Telegram => s::remote_channel::telegram(),
             };
             let ready = row.bot.configured && row.app.as_ref().is_none_or(|app| app.configured);
             let mut section = div()

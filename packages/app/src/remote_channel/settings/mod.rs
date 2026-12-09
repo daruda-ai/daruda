@@ -47,6 +47,9 @@ pub struct ChannelSettings {
 impl ChannelSettings {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut configs = SettingsStore::global(cx).user().remote.channels.clone();
+        // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+        // Rows only hide it; `configure` saves the full list, so it persists.
+        configs.retain(|config| config.kind != ChannelKind::Telegram);
         for kind in [ChannelKind::Slack, ChannelKind::Discord] {
             if !configs.iter().any(|config| config.kind == kind) {
                 configs.push(ChannelConfig::new(format!("{}-main", kind.slug()), kind));

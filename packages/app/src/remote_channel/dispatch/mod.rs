@@ -65,6 +65,7 @@ impl Target {
                 Some(match kind {
                     daruda_config::remote::ChannelKind::Slack => Answerer::Slack,
                     daruda_config::remote::ChannelKind::Discord => Answerer::Discord,
+                    daruda_config::remote::ChannelKind::Telegram => Answerer::Telegram,
                 })
             }
         }

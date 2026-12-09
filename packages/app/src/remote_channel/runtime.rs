@@ -263,6 +263,11 @@ pub fn start(
                     ChannelKind::Discord => {
                         gateway.session(&credentials, interrupt, publish, ready)
                     }
+                    // WORKAROUND: Telegram still runs through the legacy TelegramBridge until the transport lands - step 3 of the Telegram merge
+                    ChannelKind::Telegram => {
+                        emit(WorkerPayload::Status(Status::Failed));
+                        return;
+                    }
                 };
                 if stop.load(Ordering::SeqCst) {
                     return;

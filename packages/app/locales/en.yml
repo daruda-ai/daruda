@@ -3187,6 +3187,7 @@ control:
 remote_channel:
   slack: "Slack"
   discord: "Discord"
+  telegram: "Telegram"
   enabled: "Enabled"
   only_when_away: "Only while away"
   bot_token: "Bot token"

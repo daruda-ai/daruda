@@ -195,6 +195,24 @@ fn credential_suspension_survives_removal_invalid_config_and_absent_rows(
     });
 }
 
+/// The legacy bridge still serves Telegram, so a migrated channel must not
+/// start a second poller on the same bot.
+#[gpui::test]
+fn a_telegram_channel_gets_no_connection(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        let _outgoing = setup(cx);
+        let mut user = SettingsStore::global(cx).user().clone();
+        let mut telegram = ChannelConfig::new("telegram-main".into(), ChannelKind::Telegram);
+        telegram.enabled = true;
+        user.remote.channels.push(telegram);
+        cx.global_mut::<SettingsStore>().set_user_for_testing(user);
+        reconcile(cx);
+        let connections = &cx.global::<RemoteChannels>().connections;
+        assert!(!connections.contains_key("telegram-main"));
+        assert!(connections.contains_key("work") && connections.contains_key("personal"));
+    });
+}
+
 #[gpui::test]
 fn overlapping_credential_writes_resume_only_after_both_complete(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {

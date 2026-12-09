@@ -425,7 +425,14 @@ fn read_config_text(path: &std::path::Path) -> Result<String, String> {
 pub(crate) fn deserialize_config(text: &str) -> Result<Config, toml::de::Error> {
     let mut document = toml::from_str::<toml::Table>(text)?;
     telegram::migrate_legacy_timing(&mut document);
-    document.try_into()
+    let legacy_telegram = document.contains_key("telegram");
+    let mut config: Config = document.try_into()?;
+    // Synthesized on every load while `[telegram]` remains, so a save that
+    // does not write `[remote]` loses nothing; any save that does persists it.
+    if legacy_telegram {
+        config.remote.adopt_legacy_telegram(&config.telegram);
+    }
+    Ok(config)
 }
 
 fn parse_config_text(text: &str) -> Result<Config, SettingsPatchApplyError> {

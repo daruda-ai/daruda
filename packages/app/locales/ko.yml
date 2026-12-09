@@ -2344,6 +2344,7 @@ control:
 remote_channel:
   slack: "Slack"
   discord: "Discord"
+  telegram: "Telegram"
   enabled: "활성화"
   only_when_away: "자리 비움 중에만 전송"
   bot_token: "봇 토큰"

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub enum ChannelKind {
     Slack,
     Discord,
+    Telegram,
 }
 
 impl ChannelKind {
@@ -14,6 +15,7 @@ impl ChannelKind {
         match self {
             Self::Slack => "slack",
             Self::Discord => "discord",
+            Self::Telegram => "telegram",
         }
     }
 }
@@ -23,7 +25,8 @@ impl ChannelKind {
 pub struct RemoteRecipient {
     pub user_id: String,
     pub conversation_id: String,
-    /// Slack team or Discord guild. Empty for a Discord direct message.
+    /// Slack team or Discord guild. Empty for a Discord direct message and
+    /// always empty for Telegram, whose chat id alone names the party.
     pub scope_id: String,
     /// Who else reads what daruda posts there. Recorded at pairing; not one
     /// of the coordinates an inbound event must match.
@@ -129,9 +132,18 @@ pub struct RemoteConfig {
 
 impl RemoteConfig {
     /// Duplicate IDs are rejected so two connections cannot share credentials.
+    /// At most one Telegram channel: the legacy Telegram inbox history it
+    /// inherits can seed only one channel.
     pub fn validate(&self) -> Result<(), String> {
         let mut ids = std::collections::HashSet::new();
+        let mut telegram = false;
         for channel in &self.channels {
+            if channel.kind == ChannelKind::Telegram && std::mem::replace(&mut telegram, true) {
+                return Err(format!(
+                    "Only one Telegram remote channel is supported: {}",
+                    channel.id
+                ));
+            }
             if channel.id.is_empty()
                 || channel.id.len() > 64
                 || !channel
@@ -155,6 +167,38 @@ impl RemoteConfig {
             }
         }
         Ok(())
+    }
+
+    /// Carry a legacy `[telegram]` table over as a Telegram channel, unless
+    /// one already exists: once written, the channel is the source of truth
+    /// and later legacy values are ignored.
+    pub(crate) fn adopt_legacy_telegram(&mut self, legacy: &crate::telegram::TelegramConfig) {
+        if self
+            .channels
+            .iter()
+            .any(|channel| channel.kind == ChannelKind::Telegram)
+        {
+            return;
+        }
+        // A hand-named channel may already hold the seeded id; a duplicate
+        // would fail validation and stop every other channel.
+        let base = format!("{}-main", ChannelKind::Telegram.slug());
+        let id = std::iter::once(base.clone())
+            .chain((2..).map(|n| format!("{base}-{n}")))
+            .find(|id| !self.channels.iter().any(|channel| channel.id == *id))
+            .expect("an unbounded sequence has an unused id");
+        self.channels.push(ChannelConfig {
+            id,
+            kind: ChannelKind::Telegram,
+            enabled: legacy.enabled,
+            only_when_away: legacy.only_when_away,
+            recipient: legacy.authorized_chat_id.map(|chat| RemoteRecipient {
+                user_id: chat.to_string(),
+                conversation_id: chat.to_string(),
+                scope_id: String::new(),
+                conversation_kind: ConversationKind::Unknown,
+            }),
+        });
     }
 }
 
