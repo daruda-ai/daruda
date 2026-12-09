@@ -17,6 +17,7 @@ serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true }
 toml_edit = { workspace = true }
 tempfile = { workspace = true }
+thiserror = { workspace = true }
 
 [dev-dependencies]
 daruda_core = { workspace = true, features = ["test-support"] }

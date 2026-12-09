@@ -186,11 +186,13 @@ impl ChannelSettings {
         if let Some(channel) = config.channels.iter_mut().find(|channel| channel.id == id) {
             edit(channel);
         }
-        let result = config.validate().and_then(|()| {
-            cx.global_mut::<SettingsStore>().apply_patch(
-                daruda_config::SettingsPatch::RemoteChannels(config.channels),
-            )
-        });
+        if let Err(error) = config.validate() {
+            self.report_error(&error, cx);
+            return;
+        }
+        let result = cx.global_mut::<SettingsStore>().apply_patch(
+            daruda_config::SettingsPatch::RemoteChannels(config.channels),
+        );
         match result {
             Ok(()) => {
                 self.error = None;
@@ -348,7 +350,7 @@ impl ChannelSettings {
                     Ok(()) => {
                         this.error = None;
                     }
-                    Err(error) => this.report_error(&error.to_string(), cx),
+                    Err(error) => this.report_error(&error, cx),
                 }
                 cx.notify();
             }) {
@@ -362,10 +364,10 @@ impl ChannelSettings {
         .detach();
     }
 
-    fn report_error(&mut self, error: &str, cx: &mut Context<Self>) {
+    fn report_error(&mut self, error: &dyn std::fmt::Display, cx: &mut Context<Self>) {
         super::log_error(
             "Remote channel settings failed",
-            &error,
+            error,
             "remote.settings.failed",
         );
         self.error = Some(s::remote_channel::error(error));

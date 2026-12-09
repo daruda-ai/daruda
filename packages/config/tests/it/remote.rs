@@ -198,8 +198,9 @@ fn legacy_telegram_table_becomes_one_channel() {
     }
 }
 
-/// Both save paths keep the migrated channel: a whole-config save writes it
-/// into `[remote]`, after which later legacy edits no longer reach it.
+/// Saves keep the migrated channel: an unrelated field leaves it synthesized,
+/// and a channel save writes it into `[remote]`, after which later legacy
+/// edits no longer reach it.
 #[test]
 fn migrated_telegram_channel_survives_saves() {
     let dir = tempfile::tempdir().unwrap();
@@ -214,7 +215,12 @@ fn migrated_telegram_channel_survives_saves() {
     let config = daruda_config::apply_settings_patch_to(&field, &path).unwrap();
     assert_eq!(telegram_channels(&config).len(), 1, "unrelated field save");
 
-    daruda_config::patch_config_file_to(&daruda_config::Config::load_from(&path), &path).unwrap();
+    let channels = daruda_config::Config::load_from(&path).remote.channels;
+    daruda_config::apply_settings_patch_to(
+        &daruda_config::SettingsPatch::RemoteChannels(channels),
+        &path,
+    )
+    .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("kind = \"telegram\""), "{text}");
     assert!(

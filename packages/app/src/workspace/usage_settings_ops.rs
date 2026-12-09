@@ -32,7 +32,7 @@ impl Workspace {
             self.report_error(
                 ErrorReport::new(crate::surface::strings::error::usage_save_failed())
                     .severity(ErrorSeverity::Warning)
-                    .message(msg)
+                    .message(msg.to_string())
                     .at(file!(), line!())
                     .dedup("usage.stop_on_overage")
                     .build(),

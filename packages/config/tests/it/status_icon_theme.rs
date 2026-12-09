@@ -46,16 +46,3 @@ fn status_icon_theme_round_trips_without_changing_other_settings() {
             .contains("status_icon_theme")
     );
 }
-
-#[test]
-fn full_config_write_preserves_the_selected_theme() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("config.toml");
-    let mut config = Config::default();
-    config.left_dock.status_icon_theme = StatusIconTheme::Icons;
-    daruda_config::patch_config_file_to(&config, &path).unwrap();
-    assert_eq!(
-        Config::load_from(&path).left_dock.status_icon_theme,
-        StatusIconTheme::Icons
-    );
-}

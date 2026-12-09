@@ -141,7 +141,7 @@ impl Workspace {
             self.report_error(
                 ErrorReport::new(crate::surface::strings::error::files_show_hidden_save_failed())
                     .severity(ErrorSeverity::Warning)
-                    .message(msg)
+                    .message(msg.to_string())
                     .at(file!(), line!())
                     .dedup("files.toggle_hidden")
                     .build(),

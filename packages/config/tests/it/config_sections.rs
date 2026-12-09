@@ -75,51 +75,61 @@ fn legacy_only_when_away(cfg: &Config) -> bool {
 }
 
 #[test]
-fn patch_config_file_round_trips_presence() {
+fn settings_patch_round_trips_presence() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let mut cfg = Config::default();
-    cfg.presence.away_grace_secs = 30;
-    cfg.presence.away_idle_secs = 5;
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::PresenceGraceSecs(30), &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::PresenceIdleSecs(5), &path).unwrap();
 
     let reloaded = Config::load_from(&path);
     assert_eq!(reloaded.presence.away_grace_secs, 30);
     assert_eq!(reloaded.presence.away_idle_secs, 5);
 
-    cfg.presence.away_grace_secs = 0;
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::PresenceGraceSecs(0), &path).unwrap();
     assert_eq!(Config::load_from(&path).presence.away_grace_secs, 0);
 }
 
 /// `[telegram]` is a migration source only: a save never creates it, and an
-/// existing one is left exactly as written, retired timing keys included.
-/// Those cannot read as live configuration, because every save writes the
-/// `[presence]` keys they would otherwise fill.
+/// existing one is left exactly as written. The one exception is a presence
+/// save, which moves the retired timing key its field replaces into
+/// `[presence]` so the old spelling cannot undo it.
 #[test]
 fn saves_leave_the_legacy_telegram_table_as_written() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    daruda_config::patch_config_file_to(&Config::default(), &path).unwrap();
+    for patch in [
+        SettingsPatch::ShellClosePaneOnExit(false),
+        SettingsPatch::PresenceIdleSecs(90),
+        SettingsPatch::PresenceGraceSecs(15),
+        SettingsPatch::RemoteChannels(Vec::new()),
+    ] {
+        apply_settings_patch_to(&patch, &path).unwrap();
+    }
     let doc: toml_edit::DocumentMut = std::fs::read_to_string(&path).unwrap().parse().unwrap();
     assert!(!doc.contains_key("telegram"), "a save created it:\n{doc}");
 
     let legacy = "enabled = true\nauthorized_chat_id = 7\ndefer_while_active = true\nactive_idle_secs = 60\naway_grace_secs = 15\n";
     std::fs::write(&path, format!("[telegram]\n{legacy}")).unwrap();
-
-    let mut cfg = Config::load_from(&path);
-    cfg.presence.away_idle_secs = 90;
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
-    apply_settings_patch_to(&SettingsPatch::ShellClosePaneOnExit(false), &path).unwrap();
-
-    let doc: toml_edit::DocumentMut = std::fs::read_to_string(&path).unwrap().parse().unwrap();
-    assert_eq!(
+    let telegram_table = |path: &std::path::Path| {
+        let doc: toml_edit::DocumentMut = std::fs::read_to_string(path).unwrap().parse().unwrap();
         doc["telegram"]
             .as_table()
             .expect("[telegram] table")
-            .to_string(),
-        legacy
+            .to_string()
+    };
+
+    apply_settings_patch_to(&SettingsPatch::ShellClosePaneOnExit(false), &path).unwrap();
+    // Persisting the channel the table seeded writes `[remote]` beside it.
+    let channels = Config::load_from(&path).remote.channels;
+    assert_eq!(channels.len(), 1);
+    apply_settings_patch_to(&SettingsPatch::RemoteChannels(channels), &path).unwrap();
+    assert_eq!(telegram_table(&path), legacy);
+
+    apply_settings_patch_to(&SettingsPatch::PresenceIdleSecs(90), &path).unwrap();
+    assert_eq!(
+        telegram_table(&path),
+        legacy.replace("active_idle_secs = 60\n", "")
     );
     let reloaded = Config::load_from(&path);
     assert_eq!(reloaded.presence.away_idle_secs, 90);
@@ -147,8 +157,17 @@ fn loading_migrates_the_retired_telegram_timing_keys_into_their_new_homes() {
     assert_eq!(cfg.presence.away_grace_secs, 30);
     assert_eq!(cfg.presence.away_idle_secs, 90);
 
-    // Round-tripping keeps the migrated values in their new homes.
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    // Saving both keys keeps the migrated values in their new homes.
+    apply_settings_patch_to(
+        &SettingsPatch::PresenceGraceSecs(cfg.presence.away_grace_secs),
+        &path,
+    )
+    .unwrap();
+    apply_settings_patch_to(
+        &SettingsPatch::PresenceIdleSecs(cfg.presence.away_idle_secs),
+        &path,
+    )
+    .unwrap();
     let reloaded = Config::load_from(&path);
     assert!(!legacy_only_when_away(&reloaded));
     assert_eq!(reloaded.presence.away_grace_secs, 30);
@@ -194,7 +213,11 @@ fn explicit_presence_defaults_outrank_legacy_telegram_keys_across_save_paths() {
         assert_defaults(&patched);
         assert_defaults(&Config::load_from(&path));
 
-        patch_config_file_to(&patched, &path).expect("full settings save");
+        apply_settings_patch_to(
+            &SettingsPatch::PresenceGraceSecs(patched.presence.away_grace_secs),
+            &path,
+        )
+        .expect("presence save");
         assert_defaults(&Config::load_from(&path));
     }
 }
@@ -219,26 +242,22 @@ fn partial_presence_migration_fills_only_missing_keys() {
 // ---- general.language round-trip ----
 
 #[test]
-fn patch_config_file_round_trips_language() {
+fn settings_patch_round_trips_language() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let mut cfg = Config::default();
-    cfg.general.language = "ko".to_owned();
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::GeneralLanguage("ko".to_owned()), &path).unwrap();
 
     let reloaded = Config::load_from(&path);
     assert_eq!(reloaded.general.language, "ko");
 }
 
 #[test]
-fn patch_config_file_round_trips_preferred_editor() {
+fn settings_patch_round_trips_preferred_editor() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let mut cfg = Config::default();
-    cfg.editor.preferred = "vscode".to_owned();
-    daruda_config::patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::PreferredEditor("vscode".to_owned()), &path).unwrap();
 
     let reloaded = Config::load_from(&path);
     assert_eq!(reloaded.editor.preferred, "vscode");

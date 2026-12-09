@@ -130,19 +130,30 @@ pub struct RemoteConfig {
     pub channels: Vec<ChannelConfig>,
 }
 
+/// Why a remote channel list was refused. The text is shown in the remote
+/// channel settings and logged; each variant names the offending channel id.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RemoteConfigError {
+    #[error("Only one Telegram remote channel is supported: {0}")]
+    SecondTelegram(String),
+    #[error("Remote channel IDs must contain 1-64 ASCII letters, digits, '-' or '_'")]
+    InvalidId(String),
+    #[error("Duplicate remote channel ID: {0}")]
+    DuplicateId(String),
+    #[error("Incomplete remote recipient: {0}")]
+    IncompleteRecipient(String),
+}
+
 impl RemoteConfig {
     /// Duplicate IDs are rejected so two connections cannot share credentials.
     /// At most one Telegram channel: the legacy Telegram inbox history it
     /// inherits can seed only one channel.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), RemoteConfigError> {
         let mut ids = std::collections::HashSet::new();
         let mut telegram = false;
         for channel in &self.channels {
             if channel.kind == ChannelKind::Telegram && std::mem::replace(&mut telegram, true) {
-                return Err(format!(
-                    "Only one Telegram remote channel is supported: {}",
-                    channel.id
-                ));
+                return Err(RemoteConfigError::SecondTelegram(channel.id.clone()));
             }
             if channel.id.is_empty()
                 || channel.id.len() > 64
@@ -151,19 +162,17 @@ impl RemoteConfig {
                     .bytes()
                     .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
             {
-                return Err(
-                    "Remote channel IDs must contain 1-64 ASCII letters, digits, '-' or '_'".into(),
-                );
+                return Err(RemoteConfigError::InvalidId(channel.id.clone()));
             }
             if !ids.insert(&channel.id) {
-                return Err(format!("Duplicate remote channel ID: {}", channel.id));
+                return Err(RemoteConfigError::DuplicateId(channel.id.clone()));
             }
             if channel.recipient.as_ref().is_some_and(|r| {
                 r.user_id.is_empty()
                     || r.conversation_id.is_empty()
                     || (channel.kind == ChannelKind::Slack && r.scope_id.is_empty())
             }) {
-                return Err(format!("Incomplete remote recipient: {}", channel.id));
+                return Err(RemoteConfigError::IncompleteRecipient(channel.id.clone()));
             }
         }
         Ok(())

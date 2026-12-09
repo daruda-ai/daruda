@@ -14,7 +14,12 @@ workspace = true
 screenshot = ["gpui/test-support"]
 # A store that starts at defaults and writes to a temp file, plus read-back
 # hooks, for the host's own tests.
-test-support = ["gpui/test-support", "daruda_ui/test-support", "dep:tempfile"]
+test-support = [
+    "gpui/test-support",
+    "daruda_ui/test-support",
+    "dep:tempfile",
+    "dep:toml",
+]
 
 [dependencies]
 daruda_acp = { workspace = true }
@@ -28,6 +33,8 @@ daruda_ui = { workspace = true }
 gpui = { workspace = true }
 rust-i18n = { workspace = true }
 tempfile = { workspace = true, optional = true }
+# Seeds a test store's `config.toml` from a whole `Config`.
+toml = { workspace = true, optional = true }
 uuid = { workspace = true }
 # Whether an agent command resolves on PATH, for the catalog's warning.
 which = { workspace = true }
@@ -42,3 +49,4 @@ daruda_chat = { workspace = true, features = ["test-support"] }
 daruda_ui = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 tempfile = { workspace = true }
+toml = { workspace = true }

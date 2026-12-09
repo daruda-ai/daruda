@@ -127,11 +127,14 @@ fn checked_patch_detects_a_disk_change_before_the_watcher_reload(cx: &mut TestAp
                 .apply_patch_if_unchanged(SettingsPatch::TerminalFontSize(16.0), &baseline)
                 .expect_err("stale cache must not hide the disk conflict");
 
-            assert_eq!(
-                error,
-                daruda_config::SettingsPatchApplyError::Conflict(
-                    daruda_config::SettingsFieldId::TerminalFontSize
-                )
+            assert!(
+                matches!(
+                    error,
+                    daruda_config::SettingsPatchApplyError::Conflict(
+                        daruda_config::SettingsFieldId::TerminalFontSize
+                    )
+                ),
+                "{error:?}"
             );
             assert_eq!(store.user().font.terminal.size, 20.0);
             assert_eq!(

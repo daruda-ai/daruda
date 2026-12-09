@@ -2,29 +2,28 @@
 
 use daruda_config::*;
 
+/// Save `cfg`'s catalog the way the Settings catalog editor does.
+fn save_catalog(cfg: &Config, path: &std::path::Path) {
+    apply_settings_patch_to(&SettingsPatch::AgentCatalog(cfg.agents.clone()), path)
+        .expect("catalog save");
+}
+
 #[test]
-fn patch_config_file_writes_agent_settings() {
+fn settings_patch_writes_agent_settings() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let cfg = Config {
-        agent: AgentConfig {
-            use_modifier_to_send: true,
-            ..AgentConfig::default()
-        },
-        ..Config::default()
-    };
-    patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::AgentUseModifierToSend(true), &path).unwrap();
 
     let reloaded = Config::load_from(&path);
     assert!(reloaded.agent.use_modifier_to_send);
 }
 
 #[test]
-fn patch_config_file_clears_a_stale_permission_mode_key() {
+fn catalog_save_clears_a_stale_permission_mode_key() {
     // The global permission-mode axis was removed; a config.toml written by
     // an older daruda build can still carry the key. Load must migrate it into
-    // compatible catalog rows, and a full save must clear the stale key.
+    // compatible catalog rows, and a catalog save must clear the stale key.
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
     std::fs::write(
@@ -39,7 +38,7 @@ fn patch_config_file_clears_a_stale_permission_mode_key() {
         Some("plan"),
         "the legacy global default still reaches the built-in Claude row"
     );
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("default_permission_mode"), "{text}");
@@ -70,7 +69,7 @@ fn the_two_tail_levels_round_trip_as_separate_keys() {
     );
     assert_eq!(agents[1].tail_window_calls, Some(1));
 
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("tail_window = 3"), "{text}");
     assert!(text.contains("tail_window_calls = 10"), "{text}");
@@ -97,7 +96,7 @@ fn legacy_app_wide_transcript_keys_are_not_written_back() {
 
     let cfg = Config::load_from(&path);
     assert_eq!(cfg.resolved_agents()[0].tail_window, Some(3));
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let text = std::fs::read_to_string(&path).unwrap();
     let agent_section = text
@@ -208,7 +207,7 @@ fn a_transcript_axis_reset_after_the_legacy_lift_stays_reset() {
 }
 
 #[test]
-fn patch_config_file_writes_non_default_agents() {
+fn catalog_save_writes_non_default_agents() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
@@ -219,7 +218,7 @@ fn patch_config_file_writes_non_default_agents() {
         ],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert!(on_disk.contains("[[agents]]"));
@@ -242,7 +241,7 @@ fn patch_config_file_writes_non_default_agents() {
 /// `command` copy would put the copy model back on disk, and an unresolved
 /// entry the writer skipped would delete part of the user's config.
 #[test]
-fn patch_config_file_round_trips_every_agent_entry_shape() {
+fn catalog_save_round_trips_every_agent_entry_shape() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
@@ -297,7 +296,7 @@ fn patch_config_file_round_trips_every_agent_entry_shape() {
         ],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert!(on_disk.contains("preset = \"codex-acp\""), "{on_disk}");
@@ -318,7 +317,7 @@ fn patch_config_file_round_trips_every_agent_entry_shape() {
 /// The writer has to keep them apart on disk, or the clear is undone by the
 /// next reload.
 #[test]
-fn patch_config_file_keeps_a_cleared_env_override_apart_from_an_absent_one() {
+fn catalog_save_keeps_a_cleared_env_override_apart_from_an_absent_one() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
@@ -333,7 +332,7 @@ fn patch_config_file_keeps_a_cleared_env_override_apart_from_an_absent_one() {
         agents: vec![cleared.clone()],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
     assert_eq!(Config::load_from(&path).agents, vec![cleared]);
 }
 
@@ -357,7 +356,7 @@ fn a_switched_off_entry_round_trips_with_its_overrides() {
         agents: vec![AgentEntry::preset("codex-acp".to_string()), off.clone()],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let on_disk: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let written: Vec<Option<&toml::Value>> = on_disk["agents"]
@@ -427,7 +426,7 @@ fn a_custom_entry_running_a_presets_command_loads_as_that_preset() {
     let ids: Vec<String> = loaded.resolved_agents().into_iter().map(|a| a.id).collect();
     assert_eq!(ids, ["claude", "codex-acp"]);
 
-    patch_config_file_to(&loaded, &path).unwrap();
+    save_catalog(&loaded, &path);
     let on_disk: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let first = &on_disk["agents"][0];
     assert_eq!(first["preset"].as_str(), Some("claude-acp"));
@@ -489,12 +488,14 @@ fn a_catalog_with_every_entry_off_falls_back_to_the_default() {
     );
 }
 
+/// Only a catalog save writes `[[agents]]`, so an install that never edited
+/// the catalog keeps following the built-in default.
 #[test]
-fn patch_config_file_preserves_implicit_default_agents_when_unmanaged() {
+fn a_field_save_leaves_the_implicit_default_catalog_unwritten() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    patch_config_file_to(&Config::default(), &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::TerminalFontSize(15.0), &path).unwrap();
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert!(!on_disk.contains("[[agents]]"));
@@ -534,7 +535,7 @@ fn question_timeouts_round_trip_globally_and_per_agent() {
         ],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("question_timeout_secs = 0"), "{text}");
     assert!(text.contains("question_timeout_secs = 90"), "{text}");
@@ -603,7 +604,7 @@ fn delegated_mode_round_trips_on_preset_and_custom_entries() {
         ],
         ..Config::default()
     };
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert!(on_disk.contains("delegated_mode = \"agent\""), "{on_disk}");
@@ -640,7 +641,7 @@ fn a_blank_delegated_mode_round_trips_on_preset_and_custom_entries() {
         ..Config::default()
     };
     assert!(cfg.agents[0].preset_id().is_some());
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert_eq!(
@@ -675,7 +676,7 @@ fn a_catalog_written_before_delegated_mode_loads_with_it_unset() {
         Some("agent-full-access")
     );
 
-    patch_config_file_to(&cfg, &path).unwrap();
+    save_catalog(&cfg, &path);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("delegated_mode"), "{text}");
 }

@@ -1,5 +1,5 @@
 //! Hand-built `toml_edit` tables for the agent and session-host catalogs, and
-//! the legacy `[agent]` keys both save paths clear.
+//! the legacy `[agent]` keys a save clears.
 
 use crate::{
     AgentEntry, AgentLaunch, AgentSource, Config, SessionHostEntry, SessionHostKind,
@@ -136,7 +136,7 @@ fn string_array(values: &[String]) -> toml_edit::Item {
     )
 }
 
-/// One `[[agents]]` table as [`patch_config_file_to`] writes it. Hand-built
+/// One `[[agents]]` table as the Settings writer stores it. Hand-built
 /// rather than serialized because the surrounding document is a `toml_edit`
 /// tree that preserves the user's comments and formatting — which means this
 /// function is the real persistence boundary for the catalog and has to mirror
@@ -253,9 +253,9 @@ fn agent_entry_table(entry: &AgentEntry) -> toml_edit::Table {
     table
 }
 
-/// The `[agent]` keys [`Config::clamp`] migrates into the agent catalog. Listed
-/// once because both save paths have to clear the same set: left in place they
-/// re-migrate on the next load and undo the edit that was just saved.
+/// The `[agent]` keys [`Config::clamp`] migrates into the agent catalog. A save
+/// clears them: left in place they re-migrate on the next load and undo the
+/// edit that was just saved.
 const LEGACY_AGENT_KEYS: [&str; 4] = [
     "default_permission_mode",
     "fold_mode",
@@ -265,7 +265,7 @@ const LEGACY_AGENT_KEYS: [&str; 4] = [
 
 /// Clear the migrated keys from an `[agent]` table, reporting whether any was
 /// there.
-pub(super) fn remove_legacy_agent_keys(table: &mut dyn toml_edit::TableLike) -> bool {
+fn remove_legacy_agent_keys(table: &mut dyn toml_edit::TableLike) -> bool {
     // A loop rather than `any`, which short-circuits and would leave every key
     // after the first hit in the file.
     let mut removed = false;
@@ -275,9 +275,9 @@ pub(super) fn remove_legacy_agent_keys(table: &mut dyn toml_edit::TableLike) -> 
     removed
 }
 
-/// The incremental Settings save patches in place, so it clears the same keys
-/// the full save does — and rewrites `[[agents]]`, which is where the values
-/// they carried have just landed.
+/// The Settings save patches in place, so it clears those keys itself — and
+/// rewrites `[[agents]]`, which is where the values they carried have just
+/// landed.
 pub(super) fn remove_legacy_agent_keys_from(doc: &mut toml_edit::DocumentMut, config: &Config) {
     let removed = doc
         .get_mut("agent")

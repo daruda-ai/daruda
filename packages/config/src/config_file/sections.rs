@@ -1,7 +1,7 @@
 //! `toml_edit` section helpers: creating and patching tables, the per-domain
 //! font schema, and moving keys an older release spelled differently.
 
-use crate::{FontConfig, SettingsFieldId};
+use crate::SettingsFieldId;
 
 /// [`patch_section`] for a table nested under others (`[usage.poll]`),
 /// creating each missing level. A dotted name passed to `patch_section`
@@ -45,71 +45,6 @@ pub(crate) fn patch_section(
     {
         f(table);
     }
-}
-
-/// Write the domain-based font schema and remove the legacy flat keys. Font
-/// changes rewrite this small section as a unit so partially migrated files
-/// cannot end up with two competing values for the same surface.
-pub(super) fn patch_font_config(doc: &mut toml_edit::DocumentMut, font: &FontConfig) {
-    patch_section(doc, "font", |table| {
-        for key in [
-            "family",
-            "size",
-            "editor_size",
-            "agent_chat_size",
-            "vertical_spacing",
-            "horizontal_spacing",
-            "inset_x",
-            "inset_y",
-        ] {
-            table.remove(key);
-        }
-    });
-
-    patch_font_domain(doc, "terminal", |table| {
-        table.insert("family", toml_edit::value(font.terminal.family.clone()));
-        table.insert("size", toml_edit::value(f64::from(font.terminal.size)));
-        table.insert(
-            "line_height",
-            toml_edit::value(f64::from(font.terminal.line_height)),
-        );
-        table.insert(
-            "cell_width",
-            toml_edit::value(f64::from(font.terminal.cell_width)),
-        );
-        table.insert(
-            "inset_x",
-            toml_edit::value(f64::from(font.terminal.inset_x)),
-        );
-        table.insert(
-            "inset_y",
-            toml_edit::value(f64::from(font.terminal.inset_y)),
-        );
-    });
-    patch_font_domain(doc, "editor", |table| {
-        table.insert("family", toml_edit::value(font.editor.family.clone()));
-        table.insert("size", toml_edit::value(f64::from(font.editor.size)));
-        table.insert(
-            "line_height",
-            toml_edit::value(f64::from(font.editor.line_height)),
-        );
-    });
-    patch_font_domain(doc, "agent_chat", |table| {
-        table.insert("family", toml_edit::value(font.agent_chat.family.clone()));
-        table.insert("size", toml_edit::value(f64::from(font.agent_chat.size)));
-        table.insert(
-            "line_height",
-            toml_edit::value(f64::from(font.agent_chat.line_height)),
-        );
-    });
-    patch_font_domain(doc, "input", |table| {
-        table.insert("family", toml_edit::value(font.input.family.clone()));
-        table.insert("size", toml_edit::value(f64::from(font.input.size)));
-        table.insert(
-            "line_height",
-            toml_edit::value(f64::from(font.input.line_height)),
-        );
-    });
 }
 
 pub(super) fn font_key(

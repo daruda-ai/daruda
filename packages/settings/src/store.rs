@@ -51,7 +51,7 @@ impl Default for ConfigWriter {
 }
 
 impl ConfigWriter {
-    fn write(&self, patch: &SettingsPatch) -> Result<Config, String> {
+    fn write(&self, patch: &SettingsPatch) -> Result<Config, daruda_config::ConfigFileError> {
         daruda_config::apply_settings_patch_to(patch, &self.path)
     }
 
@@ -126,7 +126,10 @@ impl SettingsStore {
 
     /// Persist one field or structural catalog against the latest TOML, then
     /// publish the exact config that was written.
-    pub fn apply_patch(&mut self, patch: SettingsPatch) -> Result<(), String> {
+    pub fn apply_patch(
+        &mut self,
+        patch: SettingsPatch,
+    ) -> Result<(), daruda_config::ConfigFileError> {
         let next = self.writer.write(&patch)?;
         self.user = Arc::new(next);
         Ok(())
@@ -191,11 +194,14 @@ impl SettingsStore {
     pub fn set_user_for_testing(&mut self, cfg: Config) {
         let temp_dir = tempfile::tempdir().expect("settings test tempdir");
         let path = temp_dir.path().join("config.toml");
-        daruda_config::patch_config_file_to(&cfg, &path).expect("settings test config");
+        // A fixture, not a save: serde writes every field of `cfg`, so the file
+        // and the published layer agree on all of them. Saves go through
+        // `daruda_config`'s per-key writer.
+        let text = toml::to_string(&cfg).expect("serialize settings test config");
+        std::fs::write(&path, text).expect("settings test config");
         // The catalog is read back: load promotes a custom entry that matches a
         // preset into a reference, and a live store only ever holds the loaded
-        // form — kept as given, it would conflict with its own file. The rest
-        // stays `cfg`, since this writer persists only the Settings-owned keys.
+        // form — kept as given, it would conflict with its own file.
         let agents = Config::load_from(&path).agents;
         self.user = Arc::new(Config { agents, ..cfg });
         self.writer.path = path;

@@ -20,6 +20,9 @@ pub(in crate::workspace) fn agent_default_writer() -> AgentDefaultWriter {
         cx.update_global::<SettingsStore, _>(|store, _| {
             store.apply_patch(SettingsPatch::AgentCatalog(agents))
         })
+        // `AgentDefaultWriter` reports a display string; the chat pane only
+        // shows it.
+        .map_err(|error| error.to_string())
     })
 }
 

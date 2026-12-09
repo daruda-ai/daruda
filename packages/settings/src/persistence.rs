@@ -83,8 +83,8 @@ impl SettingsView {
                 cx.notify();
                 false
             }
-            Err(daruda_config::SettingsPatchApplyError::Persistence(message)) => {
-                self.report_save_failure(committed_patch.field(), &message, cx);
+            Err(daruda_config::SettingsPatchApplyError::Persistence(error)) => {
+                self.report_save_failure(committed_patch.field(), &error, cx);
                 false
             }
         }
@@ -107,8 +107,8 @@ impl SettingsView {
                 cx.notify();
                 true
             }
-            Err(message) => {
-                self.report_save_failure(committed_patch.field(), &message, cx);
+            Err(error) => {
+                self.report_save_failure(committed_patch.field(), &error, cx);
                 false
             }
         }
@@ -120,14 +120,14 @@ impl SettingsView {
     pub(super) fn report_save_failure(
         &mut self,
         field: daruda_config::SettingsFieldId,
-        message: &str,
+        error: &daruda_config::ConfigFileError,
         cx: &mut Context<Self>,
     ) {
         self.report_section_error(
-            s::settings::err_save_settings(message),
+            s::settings::err_save_settings(error),
             ErrorReport::new("Settings write failed")
                 .severity(ErrorSeverity::Warning)
-                .message(message)
+                .message(error.to_string())
                 .at(file!(), line!())
                 .with_context("field", field.path())
                 .dedup("settings.write"),

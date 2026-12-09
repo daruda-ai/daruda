@@ -29,7 +29,7 @@ impl Workspace {
             self.report_error(
                 ErrorReport::new(crate::surface::strings::error::status_bar_save_failed())
                     .severity(ErrorSeverity::Warning)
-                    .message(msg)
+                    .message(msg.to_string())
                     .at(file!(), line!())
                     .dedup("status_bar.toggle_item")
                     .build(),
@@ -61,7 +61,7 @@ impl Workspace {
             self.report_error(
                 ErrorReport::new(crate::surface::strings::error::keep_awake_save_failed())
                     .severity(ErrorSeverity::Warning)
-                    .message(msg)
+                    .message(msg.to_string())
                     .at(file!(), line!())
                     .dedup("status_bar.keep_awake_mode")
                     .build(),

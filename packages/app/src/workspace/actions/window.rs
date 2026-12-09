@@ -229,7 +229,7 @@ impl Workspace {
                 crate::surface::strings::error::claude_hooks_uninstall_failed()
             })
             .severity(ErrorSeverity::Error)
-            .message(message)
+            .message(message.to_string())
             .at(file!(), line!())
             .dedup("hooks.setting")
             .build();

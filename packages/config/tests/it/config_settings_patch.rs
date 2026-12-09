@@ -3,7 +3,7 @@
 use daruda_config::*;
 
 #[test]
-fn patch_config_file_preserves_unmanaged_sections() {
+fn settings_patch_preserves_unmanaged_sections() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
@@ -15,14 +15,8 @@ fn patch_config_file_preserves_unmanaged_sections() {
     )
     .unwrap();
 
-    let cfg = Config::load_from(&path);
-
-    // Simulate Settings saving a font size change.
-    let mut updated = cfg.clone();
-    updated.font.terminal.size = 16.0;
-
-    // Call a path-aware variant so we don't write to the real config location.
-    patch_config_file_to(&updated, &path).unwrap();
+    // Settings saves a font size change.
+    apply_settings_patch_to(&SettingsPatch::TerminalFontSize(16.0), &path).unwrap();
 
     let reloaded = Config::load_from(&path);
     // The font size change must be applied.
@@ -95,11 +89,14 @@ fn checked_settings_patch_rejects_a_same_field_disk_change() {
     )
     .expect_err("same-field external edit must conflict");
 
-    assert_eq!(
-        error,
-        daruda_config::SettingsPatchApplyError::Conflict(
-            daruda_config::SettingsFieldId::TerminalFontSize
-        )
+    assert!(
+        matches!(
+            error,
+            daruda_config::SettingsPatchApplyError::Conflict(
+                daruda_config::SettingsFieldId::TerminalFontSize
+            )
+        ),
+        "{error:?}"
     );
     assert_eq!(Config::load_from(&path).font.terminal.size, 20.0);
 }
@@ -162,7 +159,13 @@ fn settings_patch_refuses_to_replace_a_corrupt_document() {
     )
     .expect_err("corrupt config must block the write");
 
-    assert!(error.contains("parse error"), "{error}");
+    assert!(matches!(error, ConfigFileError::Syntax(_)), "{error:?}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("existing config has a parse error: "),
+        "{error}"
+    );
     assert_eq!(std::fs::read_to_string(path).unwrap(), corrupt);
 }
 
@@ -613,13 +616,11 @@ fn settings_patch_round_trips_every_orchestrator_key() {
 }
 
 #[test]
-fn patch_config_file_creates_missing_file() {
+fn settings_patch_creates_missing_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let mut cfg = Config::default();
-    cfg.font.terminal.size = 18.0;
-    patch_config_file_to(&cfg, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::TerminalFontSize(18.0), &path).unwrap();
 
     assert!(path.exists());
     let reloaded = Config::load_from(&path);
@@ -627,17 +628,16 @@ fn patch_config_file_creates_missing_file() {
 }
 
 #[test]
-fn patch_config_file_clamps_out_of_range_values() {
-    // The Settings UI may construct a Config with values outside the
-    // valid range (e.g., a slider bug). patch_config_file_to clamps
-    // before writing so the on-disk file never holds invalid state.
+fn settings_patch_clamps_out_of_range_values() {
+    // The Settings UI may send a value outside the valid range (e.g., a
+    // slider bug). The writer clamps before writing so the on-disk file never
+    // holds invalid state.
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
 
-    let mut cfg = Config::default();
-    cfg.font.terminal.size = 999.0; // way over the 72.0 ceiling
-    cfg.window.opacity = 5.0; // over 1.0
-    patch_config_file_to(&cfg, &path).unwrap();
+    // Way over the 72.0 ceiling, and over 1.0.
+    apply_settings_patch_to(&SettingsPatch::TerminalFontSize(999.0), &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::WindowOpacity(5.0), &path).unwrap();
 
     let on_disk = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -654,11 +654,10 @@ fn patch_config_file_clamps_out_of_range_values() {
 fn bottom_input_font_saves_and_resets_without_changing_other_fonts() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    let mut original = Config::default();
-    original.font.agent_chat.size = 17.0;
-    original.font.editor.size = 19.0;
-    patch_config_file_to(&original, &path).unwrap();
+    let original = Config::default();
     for patch in [
+        SettingsPatch::AgentChatFontSize(17.0),
+        SettingsPatch::EditorFontSize(19.0),
         SettingsPatch::InputFontFamily("Iosevka".into()),
         SettingsPatch::InputFontSize(24.0),
         SettingsPatch::InputLineHeight(1.5),
@@ -675,6 +674,6 @@ fn bottom_input_font_saves_and_resets_without_changing_other_fonts() {
     assert_eq!(after.font.input.line_height, 1.5);
     assert_eq!(after.font.agent_chat.size, 17.0);
     assert_eq!(after.font.editor.size, 19.0);
-    patch_config_file_to(&before, &path).unwrap();
+    apply_settings_patch_to(&SettingsPatch::InputFontSize(before.font.input.size), &path).unwrap();
     assert_eq!(Config::load_from(&path).font.input, before.font.input);
 }

@@ -65,8 +65,8 @@ impl SettingsView {
                 self.conflict = Some(default);
                 cx.notify();
             }
-            Err(daruda_config::SettingsPatchApplyError::Persistence(message)) => {
-                self.report_save_failure(default.field(), &message, cx);
+            Err(daruda_config::SettingsPatchApplyError::Persistence(error)) => {
+                self.report_save_failure(default.field(), &error, cx);
             }
         }
     }
