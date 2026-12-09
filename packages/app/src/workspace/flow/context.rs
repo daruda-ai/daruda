@@ -66,3 +66,36 @@ impl FlowContext {
         &self.resume_reads
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use daruda_store::project::LaneRef;
+    use gpui::TestAppContext;
+
+    /// Only lanes the watcher did not already cover come back, so a respawn
+    /// re-reads just the listings it may have missed.
+    #[gpui::test]
+    fn watch_lanes_returns_only_the_newly_covered_lanes(cx: &mut TestAppContext) {
+        let (_window, ws) = crate::workspace::tests::build_workspace(cx);
+        let lane = |project, lane| LaneRef { project, lane };
+        ws.update(cx, |ws, _| {
+            let flows = &mut ws.flows;
+            flows.watch_lanes(vec![lane(0, 0), lane(0, 1)]);
+            assert_eq!(
+                flows.watch_lanes(vec![lane(0, 1), lane(1, 0)]),
+                vec![lane(1, 0)],
+                "a kept lane is not new; a lane id watched under another project is"
+            );
+            assert_eq!(
+                flows.watch_lanes(vec![lane(0, 1), lane(1, 0)]),
+                Vec::<LaneRef>::new(),
+                "the same set again adds nothing"
+            );
+            assert_eq!(
+                flows.watch_lanes(vec![lane(0, 0)]),
+                vec![lane(0, 0)],
+                "a lane dropped earlier is new once it returns"
+            );
+        });
+    }
+}
