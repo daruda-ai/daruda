@@ -67,7 +67,10 @@ The profile-scoped `telegram_inbox_migration_dir()` journal freezes the legacy
 cursor and first current bot before inbox initialization, even when another
 profile already initialized that bot's inbox. Zero/missing sources are captured
 too, so an older build cannot later make the same source eligible again.
-The caller holds primary desktop ownership and serializes Telegram startup.
+The journal has one writer: the remote channel worker calls it only in the
+primary desktop process, and `inbox::migrate::telegram_for_bot` serializes
+the process's threads itself, since a replaced Telegram worker can overlap
+its replacement.
 
 Each exception is named with its reason in persistence. Adding another
 requires updating `clippy.toml`'s allow reasoning too.

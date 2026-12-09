@@ -40,6 +40,11 @@ pub(crate) fn read_legacy<T: DeserializeOwned + Default>(path: &Path) -> T {
     }
 }
 
+/// Serializes [`telegram_for_bot`] across threads. A replaced Telegram
+/// channel worker can still be attributing when its replacement starts, and
+/// both call this before taking any claim, so nothing upstream orders them.
+static JOURNAL_WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Attribution {
     #[serde(default)]
@@ -106,10 +111,16 @@ impl Machine for SourceMachine {
 /// Attribute the legacy source to the first current bot, including an empty
 /// source, before importing it. The cursor is frozen here, so later tokens
 /// or an older app rewriting the source cannot attribute it again.
-/// The caller holds the profile's primary desktop ownership and serializes
-/// Telegram startup; this journal has one writer. Run off the UI thread.
+/// The journal has one writer: primary desktop ownership excludes other
+/// processes on the profile, and [`JOURNAL_WRITER`] excludes the other threads
+/// of this one. Run off the UI thread.
 pub fn telegram_for_bot(data: &Path, bot: &str, build: &str) -> io::Result<InboxSeed> {
     crate::storage::StorageLayout::validate_bot(bot)?;
+    // Held through the open and capture: two open logs would number their
+    // records alike, and the journal would then refuse every later open.
+    let _writer = JOURNAL_WRITER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let directory = crate::storage::StorageLayout::telegram_inbox_migration_at(data);
     daruda_core::path::create_owner_only_dir(&directory)?;
     let mut source = RunLog::<SourceMachine, _>::open(FileBackend::new(directory), build)

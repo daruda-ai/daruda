@@ -75,3 +75,38 @@ fn consuming_a_missing_or_zero_source_prevents_later_reimport() {
         assert_eq!(telegram_for_bot(data.path(), FIRST, "test").unwrap(), first);
     }
 }
+
+/// A replaced Telegram worker can still be attributing the source when its
+/// replacement starts. Concurrent callers must leave one readable journal and
+/// agree on the seed; unserialized writers number their records alike, and
+/// the journal then refuses every later open. Staggered starts let one caller
+/// open after another has written.
+#[test]
+fn concurrent_attribution_leaves_one_readable_journal() {
+    const CALLERS: u64 = 4;
+    for round in 0..50u64 {
+        let data = tempfile::tempdir().unwrap();
+        let file = crate::telegram::telegram_state_path_in(data.path());
+        std::fs::write(&file, b"{\"update_offset\":42}").unwrap();
+        let start = std::sync::Barrier::new(CALLERS as usize);
+        let seeds: Vec<_> = std::thread::scope(|scope| {
+            let callers: Vec<_> = (0..CALLERS)
+                .map(|n| {
+                    let (start, data) = (&start, &data);
+                    scope.spawn(move || {
+                        start.wait();
+                        std::thread::sleep(std::time::Duration::from_micros(n * round * 7));
+                        telegram_for_bot(data.path(), FIRST, "test")
+                    })
+                })
+                .collect();
+            callers
+                .into_iter()
+                .map(|caller| caller.join().unwrap().unwrap())
+                .collect()
+        });
+        let reopened = telegram_for_bot(data.path(), FIRST, "test").unwrap();
+        assert_eq!(reopened.monotonic[&ChannelKey::new("telegram")], 41);
+        assert!(seeds.iter().all(|seed| *seed == reopened), "{seeds:?}");
+    }
+}
