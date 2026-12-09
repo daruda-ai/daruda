@@ -35,3 +35,9 @@ pub fn keep_awake_mode_label(mode: daruda_config::KeepAwakeMode) -> String {
 pub fn host_error(err: SessionHostError) -> String {
     s::session_host::host_error(err)
 }
+
+/// The `/setcommands` block BotFather registers for a Telegram bot, shown by
+/// both the Settings Telegram section and the remote channel row.
+pub fn telegram_botfather_commands() -> String {
+    s::control::botfather_commands()
+}

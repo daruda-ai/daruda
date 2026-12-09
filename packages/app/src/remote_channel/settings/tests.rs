@@ -111,3 +111,25 @@ fn removing_a_token_waits_for_the_dialog(cx: &mut TestAppContext) {
     });
     assert!(!busy, "no credential-store work starts before OK");
 }
+
+#[gpui::test]
+fn every_kind_has_a_row_and_telegram_pairs_with_a_slash_command(cx: &mut TestAppContext) {
+    let (_wh, view) = build(cx);
+    let commands = view.update(cx, |v, _| {
+        v.rows
+            .iter_mut()
+            .map(|row| {
+                row.pair_code = Some("ABC123".to_owned());
+                (row.config.kind, row.pair_command())
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        commands,
+        vec![
+            (ChannelKind::Slack, Some("!pair ABC123".to_owned())),
+            (ChannelKind::Discord, Some("!pair ABC123".to_owned())),
+            (ChannelKind::Telegram, Some("/pair ABC123".to_owned())),
+        ]
+    );
+}

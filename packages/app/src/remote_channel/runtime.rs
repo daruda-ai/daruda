@@ -135,10 +135,11 @@ pub fn start(
                 if signals.reopen.swap(false, Ordering::SeqCst) {
                     serving = None;
                 }
-                let service = keychain::channel_service(&config.id);
-                let bot = keychain::read(&service, "bot_token");
+                let bot = keychain::bot_token(config.kind, &config.id);
                 let app = (config.kind == ChannelKind::Slack)
-                    .then(|| keychain::read(&service, "app_token"))
+                    .then(|| {
+                        keychain::read(&keychain::channel_service(&config.id), keychain::APP_TOKEN)
+                    })
                     .flatten();
                 let credentials = match bot {
                     Some(bot) if config.kind != ChannelKind::Slack || app.is_some() => {

@@ -81,8 +81,9 @@ requires updating `clippy.toml`'s allow reasoning too.
   and its explicit exceptions: the per-repo `.daruda/` directory that holds
   flow definitions and runs, and the global `~/.daruda/hooks/notify.sh`.
 - Review credential service names manually against
-  `packages/app/src/telegram/keychain.rs::service_name()`; neither guard
-  catches a hardcoded OS-credential identifier.
+  `packages/app/src/remote_channel/keychain.rs::{service, channel_service}`,
+  which append `profile_suffix()`; neither guard catches a hardcoded
+  OS-credential identifier.
 
 ## Error Reporting
 

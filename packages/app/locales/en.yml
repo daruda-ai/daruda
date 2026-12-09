@@ -3209,6 +3209,14 @@ remote_channel:
   paired_direct: "Direct message: only you see what daruda posts."
   paired_shared: "Shared conversation: its members can read the agents' replies, code and file paths included. Only you can control the agents."
   pair_hint: "Send this in your direct message with the bot, or in a channel whose members may read the agents' replies."
+  # Telegram's row: how to get a bot token. Names BotFather's own command.
+  telegram_setup: "Send /newbot to @BotFather in Telegram to create a bot, then save the token it replies with."
+  # Telegram authorizes by chat, so anyone in a group chat could control the agents.
+  telegram_pair_hint: "Send this to the bot from your phone, in a private chat with it."
+  telegram_paired: "Paired (chat ID: %{chat_id})"
+  telegram_commands_label: "Bot command list"
+  telegram_commands_help: "Send /setcommands to @BotFather, pick this bot, and paste:"
+  copy_commands: "Copy command list"
   error: "Channel update failed: %{error}"
   disabled: "Disabled"
   missing_credentials: "Token required"

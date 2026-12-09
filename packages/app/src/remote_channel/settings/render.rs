@@ -84,6 +84,48 @@ impl ChannelSettings {
                     }),
             )
     }
+
+    /// The command menu BotFather registers for a Telegram bot; daruda cannot
+    /// register it for the person, so the block to paste is shown here.
+    fn telegram_commands(&self, index: usize, cx: &Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::MODAL_FOOTER_GAP))
+            .child(div().child(s::remote_channel::telegram_commands_label()))
+            .child(
+                div()
+                    .text_color(t.text_muted)
+                    .child(s::remote_channel::telegram_commands_help()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(theme::MODAL_FOOTER_GAP))
+                    .child(
+                        div()
+                            .flex_1()
+                            .bg(t.md_code_block_bg)
+                            .border_1()
+                            .border_color(t.border)
+                            .rounded(px(theme::MD_CODE_BLOCK_RADIUS))
+                            .px(px(theme::MD_CODE_BLOCK_PAD_X))
+                            .py(px(theme::MD_CODE_BLOCK_PAD_Y))
+                            .font(gpui::font("monospace"))
+                            .child(daruda_settings::labels::telegram_botfather_commands()),
+                    )
+                    .child(
+                        ui::button_icon(("remote-copy-commands", index), ui::icons::COPY, cx)
+                            .tooltip(s::remote_channel::copy_commands())
+                            .tab_stop(true)
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.copy_botfather_commands(cx)),
+                            ),
+                    ),
+            )
+    }
 }
 
 impl Render for ChannelSettings {
@@ -108,7 +150,11 @@ impl Render for ChannelSettings {
                 ChannelKind::Discord => s::remote_channel::discord(),
                 ChannelKind::Telegram => s::remote_channel::telegram(),
             };
+            let telegram = row.config.kind == ChannelKind::Telegram;
             let ready = row.bot.configured && row.app.as_ref().is_none_or(|app| app.configured);
+            // WORKAROUND: no Telegram worker runs until the legacy bridge is switched off - step 5 of the Telegram merge
+            // Its row edits config and the token only; a pairing code would reach no one.
+            let pairable = !telegram;
             let mut section = div()
                 .id(("remote-channel", index))
                 .w_full()
@@ -133,6 +179,13 @@ impl Render for ChannelSettings {
                         .text_color(theme::current(cx).text_muted)
                         .child(row.config.id.clone()),
                 )
+                .when(telegram, |section| {
+                    section.child(
+                        div()
+                            .text_color(theme::current(cx).text_muted)
+                            .child(s::remote_channel::telegram_setup()),
+                    )
+                })
                 .child(ui::field_row(
                     s::remote_channel::enabled(),
                     ui::switch(("remote-enabled", index), row.config.enabled, cx)
@@ -168,10 +221,14 @@ impl Render for ChannelSettings {
                         .flex_wrap()
                         .items_center()
                         .gap(px(theme::MODAL_FOOTER_GAP))
-                        .child(s::remote_channel::paired(
-                            &recipient.user_id,
-                            &recipient.conversation_id,
-                        ))
+                        .child(if telegram {
+                            s::remote_channel::telegram_paired(&recipient.conversation_id)
+                        } else {
+                            s::remote_channel::paired(
+                                &recipient.user_id,
+                                &recipient.conversation_id,
+                            )
+                        })
                         .child(
                             ui::button(("remote-unpair", index), s::remote_channel::unpair())
                                 .child(ui::icons::icon(ui::icons::CLOSE))
@@ -189,23 +246,25 @@ impl Render for ChannelSettings {
                 section = section.child(
                     ui::button(("remote-pair", index), s::remote_channel::pair())
                         .child(ui::icons::icon(ui::icons::ADD))
-                        .disabled(!row.config.enabled || !ready)
+                        .disabled(!row.config.enabled || !ready || !pairable)
                         .tab_stop(true)
                         .on_click(cx.listener(move |this, _, _, cx| this.pair(&pair_id, cx))),
                 );
             }
-            if let Some(code) = &row.pair_code {
-                section = section.child(
-                    div()
-                        .text_color(theme::current(cx).text_muted)
-                        .child(s::remote_channel::pair_hint()),
-                );
+            if let Some(command) = row.pair_command() {
+                section = section.child(div().text_color(theme::current(cx).text_muted).child(
+                    if telegram {
+                        s::remote_channel::telegram_pair_hint()
+                    } else {
+                        s::remote_channel::pair_hint()
+                    },
+                ));
                 section = section.child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(theme::MODAL_FOOTER_GAP))
-                        .child(format!("!pair {code}"))
+                        .child(command)
                         .child(
                             ui::button_icon(("remote-copy-pair", index), ui::icons::COPY, cx)
                                 .tooltip(s::remote_channel::copy_pair())
@@ -215,6 +274,9 @@ impl Render for ChannelSettings {
                                 ),
                         ),
                 );
+            }
+            if telegram {
+                section = section.child(self.telegram_commands(index, cx));
             }
             body = body.child(section);
         }

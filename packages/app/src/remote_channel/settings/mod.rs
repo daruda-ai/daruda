@@ -16,8 +16,8 @@ enum Secret {
 impl Secret {
     fn account(self) -> &'static str {
         match self {
-            Self::Bot => "bot_token",
-            Self::App => "app_token",
+            Self::Bot => keychain::BOT_TOKEN,
+            Self::App => keychain::APP_TOKEN,
         }
     }
 }
@@ -36,6 +36,18 @@ struct Row {
     status: Status,
 }
 
+impl Row {
+    /// What the person sends the bot to pair. Telegram clients offer `/`
+    /// commands; the other platforms reserve `/` for their own.
+    fn pair_command(&self) -> Option<String> {
+        let code = self.pair_code.as_ref()?;
+        Some(match self.config.kind {
+            ChannelKind::Telegram => format!("/pair {code}"),
+            ChannelKind::Slack | ChannelKind::Discord => format!("!pair {code}"),
+        })
+    }
+}
+
 pub struct ChannelSettings {
     rows: Vec<Row>,
     error: Option<String>,
@@ -47,10 +59,11 @@ pub struct ChannelSettings {
 impl ChannelSettings {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut configs = SettingsStore::global(cx).user().remote.channels.clone();
-        // WORKAROUND: Telegram is still configured in its legacy settings section until its row here lands - step 4 of the Telegram merge
-        // Rows only hide it; `configure` saves the full list, so it persists.
-        configs.retain(|config| config.kind != ChannelKind::Telegram);
-        for kind in [ChannelKind::Slack, ChannelKind::Discord] {
+        for kind in [
+            ChannelKind::Slack,
+            ChannelKind::Discord,
+            ChannelKind::Telegram,
+        ] {
             if !configs.iter().any(|config| config.kind == kind) {
                 configs.push(ChannelConfig::new(format!("{}-main", kind.slug()), kind));
             }
@@ -82,10 +95,13 @@ impl ChannelSettings {
                     probes
                         .into_iter()
                         .map(|(id, kind)| {
-                            let service = keychain::channel_service(&id);
-                            let bot = keychain::read(&service, "bot_token").is_some();
+                            let bot = keychain::has_bot_token(kind, &id);
                             let app = kind == ChannelKind::Slack
-                                && keychain::read(&service, "app_token").is_some();
+                                && keychain::read(
+                                    &keychain::channel_service(&id),
+                                    keychain::APP_TOKEN,
+                                )
+                                .is_some();
                             (id, bot, app)
                         })
                         .collect::<Vec<_>>()
@@ -247,14 +263,21 @@ impl ChannelSettings {
     }
 
     fn copy_pair(&self, id: &str, cx: &mut Context<Self>) {
-        if let Some(code) = self
+        if let Some(command) = self
             .rows
             .iter()
             .find(|row| row.config.id == id)
-            .and_then(|row| row.pair_code.as_ref())
+            .and_then(|row| row.pair_command())
         {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!("!pair {code}")));
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(command));
         }
+    }
+
+    /// The `/setcommands` block BotFather needs to show Telegram's command menu.
+    fn copy_botfather_commands(&self, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+            daruda_settings::labels::telegram_botfather_commands(),
+        ));
     }
 
     fn input_mut(&mut self, id: &str, secret: Secret) -> Option<&mut SecretInput> {
@@ -292,8 +315,10 @@ impl ChannelSettings {
             return;
         }
         input.busy = true;
+        let kind = config.kind;
         RemoteChannels::suspend(config, cx);
         let id = id.to_owned();
+        let id_for_store = id.clone();
         let app = cx.to_async();
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
@@ -301,10 +326,10 @@ impl ChannelSettings {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    if remove {
-                        keychain::delete(&service, secret.account())
-                    } else {
-                        keychain::write(&service, secret.account(), value.trim())
+                    match (remove, secret) {
+                        (true, Secret::Bot) => keychain::remove_bot_token(kind, &id_for_store),
+                        (true, Secret::App) => keychain::delete(&service, secret.account()),
+                        (false, _) => keychain::write(&service, secret.account(), value.trim()),
                     }
                 })
                 .await;

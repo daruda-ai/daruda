@@ -1,10 +1,10 @@
 //! Telegram's legacy credential key, preserved across channel migration.
 
-use crate::remote_channel::keychain;
+use crate::remote_channel::keychain::{
+    self, LEGACY_TELEGRAM_ACCOUNT as ACCOUNT, LEGACY_TELEGRAM_SERVICE as SERVICE,
+};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-const SERVICE: &str = "daruda-telegram-bot";
-const ACCOUNT: &str = "token";
 static REVISION: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone)]
