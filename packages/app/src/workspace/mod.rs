@@ -23,19 +23,14 @@ mod config_ops;
 mod config_passes;
 mod config_sync;
 mod construct;
-mod control_flow_ops;
-mod control_flow_resume;
-mod control_lane_ops;
-mod control_ops;
-mod control_task_ops;
 mod notification_ops;
 /// The external control surface's vocabulary answer — see [`SlashClaim`].
 /// Re-exported because `crate::remote_channel` folds per-window answers and
 /// lives outside `crate::workspace`.
-pub(crate) use control_ops::{
+pub(crate) use control::ops::{
     ArrangedLane, ArrangedProject, ArrangedSection, ChatDisclosure, ChatLabel, SlashClaim,
 };
-pub(crate) use control_task_ops::ControlTaskStart;
+pub(crate) use control::task_ops::ControlTaskStart;
 /// The chat a control command opens, built by the dispatcher outside
 /// `crate::workspace`.
 pub(crate) use main_area::agent_chat_host::agent_chat_ops::chat_open::{
@@ -45,6 +40,7 @@ pub(crate) use main_area::agent_chat_host::agent_chat_ops::chat_open::{
 pub(crate) use right_dock::task_start::ShownTaskStart;
 pub(crate) use task_flow::TaskFlowApproval;
 mod close_guard_ops;
+mod control;
 pub(crate) mod delete_project_modal;
 pub(crate) mod dialog_helpers;
 mod dirty_items;

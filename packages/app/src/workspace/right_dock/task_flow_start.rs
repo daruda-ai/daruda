@@ -397,7 +397,7 @@ fn flow_problem_error(problem: TaskFlowProblem) -> TaskStartError {
 /// A run the host would not assemble, in the person's words and the
 /// control surface's.
 fn submit_refused(error: crate::workspace::flow::request::FlowSubmitError) -> TaskStartError {
-    let detail = crate::workspace::control_flow_ops::submit_problem(&error);
+    let detail = crate::workspace::control::flow_ops::submit_problem(&error);
     let (title, more) = crate::workspace::flow::ops::flow_refusal_text(error);
     TaskStartError::FlowRefused {
         shown: if more.is_empty() {

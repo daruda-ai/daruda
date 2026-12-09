@@ -263,7 +263,7 @@ impl Workspace {
     /// The run `busy` says holds `lane`'s worktree: one this process hosts,
     /// else the live lock holder another process left. `None` when it names
     /// none.
-    pub(super) fn busy_handle(
+    pub(in crate::workspace) fn busy_handle(
         &self,
         lane: LaneRef,
         busy: LaneBusy,
@@ -278,7 +278,7 @@ impl Workspace {
 
     /// A start or resume's refusal in `lane` as the control caller's answer
     /// about `name`, naming whatever holds the worktree now.
-    pub(super) fn control_refusal(
+    pub(in crate::workspace) fn control_refusal(
         &self,
         lane: LaneRef,
         name: String,

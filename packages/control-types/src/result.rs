@@ -15,7 +15,7 @@ use crate::{PaneRef, runs::RunHandle};
 /// Deliberately a separate type from `AgentChatView`'s `ActivityState`, which
 /// is private to the app's `workspace` module. Widening that visibility would
 /// break the encapsulation `scripts/lint-agent-activity.sh` protects; the
-/// single conversion lives in the app's `workspace::control_ops`.
+/// single conversion lives in the app's `workspace::control::ops`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Activity {
@@ -196,7 +196,7 @@ pub fn ask_disposition(connecting: bool, send: SendDisposition) -> AskDispositio
 
 /// Which of the three flow directories a name resolved to. Mirrors
 /// the app's `workspace::flow_paths::FlowOrigin`, private to that module;
-/// the single conversion lives in the app's `workspace::control_ops`.
+/// the single conversion lives in the app's `workspace::control::ops`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FlowOriginKind {
@@ -248,7 +248,7 @@ pub struct FlowInputEntry {
 }
 
 /// What a value of a flow input may be. Mirrors the engine's `InputType`;
-/// the single conversion lives in the app's `workspace::control_flow_ops`.
+/// the single conversion lives in the app's `workspace::control::flow_ops`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FlowInputKind {

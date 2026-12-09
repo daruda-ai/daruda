@@ -5,7 +5,7 @@
 use super::*;
 use crate::control::result::{ControlError, LaneHandle};
 use crate::workspace::ChatOpen;
-use crate::workspace::control_lane_ops::Unregistered;
+use crate::workspace::control::lane_ops::Unregistered;
 use daruda_store::tasks::machine::{ErrorCause, StartFailure};
 use daruda_store::tasks::{Lifecycle, TaskRunIn};
 use gpui::Context;

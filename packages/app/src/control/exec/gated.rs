@@ -521,7 +521,7 @@ fn announce_chat(
 /// Create a worktree, on whichever window holds the project.
 ///
 /// The three-step sequence (plan, background git, register) lives in
-/// `workspace::control_lane_ops` so its `CreateWorktreePlan` never leaves
+/// `workspace::control::lane_ops` so its `CreateWorktreePlan` never leaves
 /// `crate::workspace`; this only picks the window and waits.
 async fn create_lane(
     project: (

@@ -399,7 +399,7 @@ impl Workspace {
                 // The checkout is on disk with no lane, so the caller is
                 // told its path: a retry with the same name fails on it.
                 FinalizeError::ProjectClosed => {
-                    crate::workspace::control_lane_ops::Unregistered::ProjectClosed.at(path)
+                    crate::workspace::control::lane_ops::Unregistered::ProjectClosed.at(path)
                 }
             })?;
         Ok((

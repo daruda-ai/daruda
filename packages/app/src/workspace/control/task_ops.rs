@@ -14,7 +14,7 @@ use crate::control::result::{ControlError, TaskProject};
 use crate::control::spec::NewTask;
 use crate::runs::{GlobalTasks, TaskCommitError, TaskIntent};
 use crate::workspace::Workspace;
-use crate::workspace::control_lane_ops::Unregistered;
+use crate::workspace::control::lane_ops::Unregistered;
 use crate::workspace::main_area::pane_tree::PaneId;
 use crate::workspace::right_dock::task_chat_ops::TaskChatError;
 use crate::workspace::right_dock::task_start::{
@@ -94,7 +94,7 @@ impl Workspace {
         project: ProjectId,
         worktree: Option<LaneRef>,
         flow: &daruda_store::tasks::TaskFlow,
-    ) -> super::TaskFlowApproval {
+    ) -> crate::workspace::TaskFlowApproval {
         let run_in = match worktree.and_then(|lane| self.lane_for(lane)) {
             Some(lane) => daruda_store::tasks::TaskRunIn::ExistingLane {
                 path: lane.path.clone(),
@@ -103,7 +103,7 @@ impl Workspace {
         };
         match self.project_for(project) {
             Some(p) => self.task_flow_approval(p.uuid, &run_in, None, flow),
-            None => super::TaskFlowApproval {
+            None => crate::workspace::TaskFlowApproval {
                 summary: crate::surface::strings::control::approval_task_as_flow_unresolved(
                     crate::control::exec::quoted_title(&flow.name),
                 ),
@@ -142,7 +142,7 @@ impl Workspace {
         };
         // A worktree named by its branch is named once.
         let name = lane.display_name();
-        match super::right_dock::task_existing_lane_ops::lane_branch(lane) {
+        match crate::workspace::right_dock::task_existing_lane_ops::lane_branch(lane) {
             Some(branch) if branch != name => {
                 s::approval_task_in_worktree_on_branch(quoted_title(&name), quoted_title(branch))
             }
@@ -163,7 +163,7 @@ impl Workspace {
     pub(crate) fn control_task_flow_approval(
         &self,
         task: &daruda_store::tasks::TaskRecord,
-    ) -> Option<super::TaskFlowApproval> {
+    ) -> Option<crate::workspace::TaskFlowApproval> {
         let spec = &task.spec;
         let flow = spec.flow.as_ref()?;
         Some(self.task_flow_approval(
@@ -180,7 +180,7 @@ impl Workspace {
     pub(crate) fn control_task_start_card(
         &self,
         task: &daruda_store::tasks::TaskRecord,
-    ) -> (ShownTaskStart, Option<super::TaskFlowApproval>) {
+    ) -> (ShownTaskStart, Option<crate::workspace::TaskFlowApproval>) {
         let flow = self.control_task_flow_approval(task);
         let file = flow.as_ref().and_then(|flow| flow.file.clone());
         (self.shown_task_start_with(task, file), flow)
