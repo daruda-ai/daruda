@@ -8,9 +8,7 @@ use daruda_terminal::{TerminalConfig, TerminalDims, TerminalSession};
 /// Opens a window containing a `TerminalView` with no PTY. Returns the entity
 /// and the window-scoped test context. Shadow `cx` with the returned
 /// `VisualTestContext` for the rest of the test.
-pub fn open_terminal<'a>(
-    cx: &'a mut TestAppContext,
-) -> (Entity<TerminalView>, &'a mut VisualTestContext) {
+pub fn open_terminal(cx: &mut TestAppContext) -> (Entity<TerminalView>, &mut VisualTestContext) {
     cx.add_window_view(|_window, cx: &mut Context<TerminalView>| {
         let focus = cx.focus_handle();
         let session = TerminalSession::new(TerminalDims::default(), TerminalConfig::default())
@@ -21,10 +19,10 @@ pub fn open_terminal<'a>(
 
 /// Opens a window whose `TerminalView` records every byte it would send to the
 /// PTY into `sink`. Use `drain` to read and clear the sink between assertions.
-pub fn open_terminal_with_sink<'a>(
-    cx: &'a mut TestAppContext,
+pub fn open_terminal_with_sink(
+    cx: &mut TestAppContext,
     sink: Arc<Mutex<Vec<u8>>>,
-) -> (Entity<TerminalView>, &'a mut VisualTestContext) {
+) -> (Entity<TerminalView>, &mut VisualTestContext) {
     cx.add_window_view(|_window, cx: &mut Context<TerminalView>| {
         let focus = cx.focus_handle();
         let session = TerminalSession::new(TerminalDims::default(), TerminalConfig::default())
