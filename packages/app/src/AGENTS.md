@@ -72,7 +72,7 @@ Enforced by `scripts/lint-inline-literals.sh`. When porting from reference imple
 ### G7 — Dependency direction (one-way)
 
 ```
-main.rs → menus.rs, windows.rs → workspace/
+main.rs → menus.rs, windows/ → workspace/
   → title_bar/ → ui/, surface/
   → runs/, agent/, project/, lane/, surface/, watchers/
 

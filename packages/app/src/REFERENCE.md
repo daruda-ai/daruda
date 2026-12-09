@@ -791,7 +791,7 @@ Runtime `Lane` model (id / path / status / `base_ref` / description) plus a GPUI
 - **`pub(in crate::workspace)` for workspace internals.**
 - **Git CLI on background executor** — `lane::git` is blocking; wrap with `window.spawn` + `background_executor`.
 - **Worktree creation has one pipeline** — `lane_ops::create`: take the repository's `RepoLock` (`lock_repo`), then `spawn_worktree_create` runs the caller's git off the UI thread, releases the lock, and calls the caller's continuation; a closed window logs the checkout left behind. Never call `add_lane` from a new path directly.
-- **Re-entry guards** — `OPEN_IN_PROGRESS` around folder picker; modal key handlers must `cx.stop_propagation()`.
+- **Re-entry guards** — `windows::open_guard::OpenGuard` (RAII) around folder picker and Open Recent; modal key handlers must `cx.stop_propagation()`.
 - **Tests alongside code** — new modules add `#[cfg(test)] mod tests`.
 - **Errors and GPUI update Results** follow [Error Reporting](AGENTS.md#error-reporting).
 
@@ -826,7 +826,7 @@ Runtime `Lane` model (id / path / status / `base_ref` / description) plus a GPUI
 | Right-click menu on any element | `workspace/root_menu.rs::root_context_menu`. Never the vendored `.context_menu(...)` — it renders inside the caller's subtree, where an ancestor clip cuts the menu *and* its hit-testing. |
 | Save/restore logic | `workspace/persistence/` |
 | App-global action | `main.rs` (`on_action`) |
-| Window lifecycle | `windows.rs` |
+| Window lifecycle | `windows/` |
 | Settings section / field | `packages/settings/src/sections/` + a `spec/` row; opened and closed in `workspace/settings_ops.rs` |
 | Menu bar | `menus.rs` |
 | Key-binding string | `surface/keybindings.rs` |

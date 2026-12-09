@@ -105,7 +105,7 @@ or `gpui_base::*` directly. The lint script
 |---|---|
 | `src/main.rs` | `gpui_component::init(cx)` + `ui::theme::apply_daruda_palette(cx)` at app startup |
 | `src/test_support.rs` | `init(cx)` + palette overlay for unit-test fixtures |
-| `src/windows.rs` | `gpui_component::Root::new(...)` Workspace window wrapping |
+| `src/windows/open.rs` | `gpui_component::Root::new(...)` Workspace window wrapping |
 | `src/ui/` | The facade over this package |
 
 Don't grow this list. If a new file needs direct `gpui_component`

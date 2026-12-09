@@ -16,7 +16,7 @@
 #   - src/ui/             — the facade (the entire point)
 #   - src/main.rs         — `gpui_component::init(cx)` at startup
 #   - src/test_support.rs — `init(cx)` for unit tests
-#   - src/windows.rs      — `gpui_component::Root::new(...)`
+#   - src/windows/open.rs — `gpui_component::Root::new(...)`
 #
 # Sibling widget packages (`packages/transcript/`, `packages/chat/`,
 # `packages/settings/`) have no app facade to go through, so they reach
@@ -34,7 +34,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-ALLOW='\bpackages/app/src/ui/|\bpackages/app/src/(main|test_support|windows)\.rs'
+ALLOW='\bpackages/app/src/ui/|\bpackages/app/src/(main|test_support|windows/open)\.rs'
 
 violations=$(
     grep -rnE --include="*.rs" '(^[[:space:]]*use[[:space:]]+(gpui_component|gpui_base|daruda_ui)\b|\b(gpui_base|daruda_ui)::)' packages/app/src \
