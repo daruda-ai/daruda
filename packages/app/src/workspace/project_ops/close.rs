@@ -249,7 +249,7 @@ impl Workspace {
     /// deferred-close dance (the dialog tears the modal entity down on
     /// submit, so the workspace mutation must run after the current
     /// event cycle drains — see `app_cx.defer` below).
-    pub(in crate::workspace) fn open_delete_active_project_modal(
+    pub(crate) fn open_delete_active_project_modal(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,

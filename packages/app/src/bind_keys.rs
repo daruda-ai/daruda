@@ -37,7 +37,7 @@ use crate::{
     OpenGithubRepo, OpenRecentWorkspace, OpenReportIssue, Quit,
 };
 use daruda_terminal::view::{Copy, Paste, SelectAll};
-use gpui::{App, AppContext as _, KeyBinding};
+use gpui::{App, KeyBinding};
 
 const PR_LIST: &str = crate::workspace::PR_LIST_KEY_CONTEXT;
 
@@ -422,10 +422,9 @@ pub(crate) fn register_global_actions(cx: &mut App, config: std::sync::Arc<darud
         );
         cx.stop_propagation();
     });
-    // Global CloseProject handler — surfaces the DeleteProjectModal
-    // so the user picks between "Remove from Daruda only" (safe) and
-    // "Remove lanes and delete on disk" (destructive). The
-    // workspace mutation runs on the modal's submit callback.
+    // Global CloseProject handler: the active workspace's delete-project
+    // chooser, whose submit is deferred past the modal's teardown and pinned
+    // to the project it was opened for.
     //
     // Fallback for "no active workspace" (e.g. only Settings is open)
     // is to close every Workspace window, so the user is never stuck
@@ -437,57 +436,18 @@ pub(crate) fn register_global_actions(cx: &mut App, config: std::sync::Arc<darud
             cx.stop_propagation();
             return;
         };
-        let project_name = match weak.upgrade() {
-            Some(ws) => {
-                let read_res = cx.update_window(handle, |_, _, cx_w| {
-                    ws.read(cx_w).active_project_name().unwrap_or_default()
-                });
-                read_res.unwrap_or_default()
-            }
-            None => String::new(),
-        };
-        if project_name.is_empty() {
-            cx.stop_propagation();
-            return;
+        if let Some(ws) = weak.upgrade() {
+            crate::windows::try_update_workspace_window(
+                handle,
+                cx,
+                "close_project.open_modal",
+                |window, cx_w| {
+                    ws.update(cx_w, |ws, cx| {
+                        ws.open_delete_active_project_modal(window, cx)
+                    });
+                },
+            );
         }
-        let weak_for_modal = weak.clone();
-        crate::windows::try_update_workspace_window(
-            handle,
-            cx,
-            "close_project.open_modal",
-            |window, cx_w| {
-                crate::workspace::delete_project_modal::open_delete_project_modal(
-                    project_name,
-                    move |choice, _window, app_cx| {
-                        let Some(ws) = weak_for_modal.upgrade() else {
-                            return;
-                        };
-                        crate::windows::try_update_workspace_window(
-                            handle,
-                            app_cx,
-                            "close_project.modal_callback",
-                            |window, cx_w| match choice {
-                                crate::workspace::delete_project_modal::DeleteProjectChoice::KeepOnDisk => {
-                                    // Closing the last project empties the
-                                    // workspace; the window stays and paints
-                                    // Landing rather than being destroyed.
-                                    ws.update(cx_w, |ws, cx| {
-                                        ws.close_active_project(window, cx);
-                                    });
-                                }
-                                crate::workspace::delete_project_modal::DeleteProjectChoice::DeleteOnDisk => {
-                                    ws.update(cx_w, |ws, cx| {
-                                        ws.delete_active_project_on_disk(window, cx);
-                                    });
-                                }
-                            },
-                        );
-                    },
-                    window,
-                    cx_w,
-                );
-            },
-        );
         cx.stop_propagation();
     });
 }
