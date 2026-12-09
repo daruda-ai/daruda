@@ -133,6 +133,37 @@ impl From<Option<SessionId>> for SessionResume {
     }
 }
 
+/// What a new session opens with: the directory it runs in, the model and
+/// modes to negotiate before [`AcpEvent::Connected`], the session to resume,
+/// and the MCP servers it may reach.
+pub struct SessionRequest {
+    pub cwd: PathBuf,
+    /// Applied only when the agent advertises it; an unavailable or rejected
+    /// value leaves the adapter's own selection standing.
+    pub initial_model: Option<String>,
+    /// Tried in order; the first the agent advertises wins.
+    pub initial_modes: Vec<String>,
+    pub resume: SessionResume,
+    /// Passed at `session/new` rather than written into the agent's own
+    /// config files, which keeps it session-scoped: nothing to clean up if the
+    /// app dies, and a second session cannot inherit it.
+    pub mcp_servers: Vec<McpServer>,
+}
+
+impl SessionRequest {
+    /// A fresh session in `cwd`, on the adapter's own model and mode, with
+    /// no MCP servers.
+    pub fn new(cwd: PathBuf) -> Self {
+        Self {
+            cwd,
+            initial_model: None,
+            initial_modes: Vec::new(),
+            resume: SessionResume::Fresh,
+            mcp_servers: Vec::new(),
+        }
+    }
+}
+
 impl SessionResume {
     fn resolve(
         self,
@@ -620,56 +651,37 @@ pub fn connect_session(
 ) -> Result<(AcpSessionHandle, UnboundedReceiver<AcpEvent>), AcpClientError> {
     connect_prepared_session(
         command.into(),
-        cwd,
-        None,
-        initial_modes,
-        resume,
+        SessionRequest {
+            initial_modes,
+            resume: resume.into(),
+            ..SessionRequest::new(cwd)
+        },
         agent_id,
-        Vec::new(),
     )
 }
 
-/// `mcp_servers` is what the new session may reach.
-///
-/// Passed at `session/new` rather than written into the agent's own config
-/// files, which keeps it session-scoped: nothing to clean up if the app dies,
-/// and a second session cannot inherit it.
-#[allow(clippy::too_many_arguments)]
+/// Open the session `request` describes on an already-prepared adapter.
 pub fn connect_prepared_session(
     prepared: crate::PreparedAdapter,
-    cwd: PathBuf,
-    initial_model: Option<String>,
-    initial_modes: Vec<String>,
-    resume: impl Into<SessionResume>,
+    request: SessionRequest,
     agent_id: &str,
-    mcp_servers: Vec<McpServer>,
 ) -> Result<(AcpSessionHandle, UnboundedReceiver<AcpEvent>), AcpClientError> {
     connect_prepared_session_with_capabilities(
         prepared,
-        cwd,
-        initial_model,
-        initial_modes,
-        resume,
+        request,
         agent_id,
-        mcp_servers,
         ClientCapabilitiesView::default(),
     )
 }
 
 /// Connect with host-supported presentation capabilities. Only opt in when
 /// the event consumer can present the corresponding events to the user.
-#[allow(clippy::too_many_arguments)]
 pub fn connect_prepared_session_with_capabilities(
     prepared: crate::PreparedAdapter,
-    cwd: PathBuf,
-    initial_model: Option<String>,
-    initial_modes: Vec<String>,
-    resume: impl Into<SessionResume>,
+    request: SessionRequest,
     agent_id: &str,
-    mcp_servers: Vec<McpServer>,
     capabilities: ClientCapabilitiesView,
 ) -> Result<(AcpSessionHandle, UnboundedReceiver<AcpEvent>), AcpClientError> {
-    let resume = resume.into();
     let agent = prepared
         .agent()
         .map(|agent| crate::wire_log::attach(agent, agent_id))?;
@@ -690,11 +702,7 @@ pub fn connect_prepared_session_with_capabilities(
         if let Err(err) = run_connection(
             capabilities,
             agent,
-            cwd,
-            initial_model,
-            initial_modes,
-            resume,
-            mcp_servers,
+            request,
             command_rx,
             task_event_tx.clone(),
             parks,
@@ -732,7 +740,6 @@ pub fn connect_prepared_session_with_capabilities(
 /// once to whichever runtime shape it selected — node detection has to read the
 /// *unstripped* command, or the `/usr/bin/env` form would mask the launcher
 /// token and skip provisioning.
-#[allow(clippy::too_many_arguments)] // Thin pass-through to `connect_session` — bundling wraps callers more than it saves.
 pub fn connect_agent_session(
     launch: LaunchSpec,
     node_install_dir: PathBuf,
@@ -750,29 +757,25 @@ pub fn connect_agent_session(
     )?;
     connect_prepared_session(
         adapter,
-        cwd,
-        None,
-        initial_modes,
-        resume,
+        SessionRequest {
+            initial_modes,
+            resume: resume.into(),
+            ..SessionRequest::new(cwd)
+        },
         agent_id,
-        Vec::new(),
     )
 }
 
-/// [`connect_agent_session`] with one model to negotiate before the mode and
-/// before [`AcpEvent::Connected`]. The model is applied only when the agent
-/// advertises it; an unavailable or rejected value leaves the adapter's own
-/// selection standing and does not fail the otherwise-usable session.
-#[allow(clippy::too_many_arguments)] // Additive host-specific entry point; keeps the established API unchanged.
+/// [`connect_agent_session`] for a whole [`SessionRequest`]: a model to
+/// negotiate before the mode and before [`AcpEvent::Connected`], and MCP
+/// servers. The model is applied only when the agent advertises it; an
+/// unavailable or rejected value leaves the adapter's own selection standing
+/// and does not fail the otherwise-usable session.
 pub fn connect_agent_session_with_model(
     launch: LaunchSpec,
     node_install_dir: PathBuf,
-    cwd: PathBuf,
-    initial_model: Option<String>,
-    initial_modes: Vec<String>,
-    resume: Option<SessionId>,
+    request: SessionRequest,
     agent_id: &str,
-    mcp_servers: Vec<McpServer>,
     progress: &mut dyn FnMut(crate::node::NodeProgress),
 ) -> Result<(AcpSessionHandle, UnboundedReceiver<AcpEvent>), AcpClientError> {
     let adapter = crate::launch_env::prepare_adapter(
@@ -781,15 +784,7 @@ pub fn connect_agent_session_with_model(
         progress,
         &crate::preparation::PreparationContext::default(),
     )?;
-    connect_prepared_session(
-        adapter,
-        cwd,
-        initial_model,
-        initial_modes,
-        resume,
-        agent_id,
-        mcp_servers,
-    )
+    connect_prepared_session(adapter, request, agent_id)
 }
 
 /// Build the stdio MCP server entry a session should be handed.

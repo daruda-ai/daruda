@@ -99,9 +99,7 @@ impl Workspace {
         // below come from the full tree — hit-testing would target a hidden
         // pane. Disable drag-to-split while a pane is zoomed.
         if self.tab_pane_zoomed() {
-            if self.main_area.pane_drop_hover.take().is_some() {
-                cx.notify();
-            }
+            self.clear_pane_drop_hover(cx);
             return;
         }
         let local_x = f32::from(event.event.position.x - event.bounds.origin.x);
@@ -115,8 +113,7 @@ impl Workspace {
         // Don't highlight the dragged pane itself.
         let hover = compute_pane_drop_hover(tab, local_x, local_y, w, h, Some(dragged));
 
-        if self.main_area.pane_drop_hover != hover {
-            self.main_area.pane_drop_hover = hover;
+        if self.main_area.set_pane_drop_hover(hover) {
             cx.notify();
         }
     }
@@ -138,9 +135,7 @@ impl Workspace {
         // come from the full tree, but zoom renders a synthetic single-leaf
         // layout — hit-testing would target a hidden pane.
         if self.tab_pane_zoomed() {
-            if self.main_area.pane_drop_hover.take().is_some() {
-                cx.notify();
-            }
+            self.clear_pane_drop_hover(cx);
             return;
         }
         // A tab that cannot sit among the tabs merges into none of them.
@@ -148,9 +143,7 @@ impl Workspace {
             plan_tab_drop(dragged, DropTarget::PaneHalf) != TabDropPlan::Refuse
         });
         if !merges {
-            if self.main_area.pane_drop_hover.take().is_some() {
-                cx.notify();
-            }
+            self.clear_pane_drop_hover(cx);
             return;
         }
         let Some(active_tab) = self.active_runtime().tabs.active_tab() else {
@@ -160,9 +153,7 @@ impl Workspace {
         // content — there is nothing to merge into. Clear any stale hover
         // left over from hovering a different pane a moment ago.
         if active_tab.id == dragged_tab_id {
-            if self.main_area.pane_drop_hover.take().is_some() {
-                cx.notify();
-            }
+            self.clear_pane_drop_hover(cx);
             return;
         }
 
@@ -172,8 +163,7 @@ impl Workspace {
         let h = f32::from(event.bounds.size.height);
         let hover = compute_pane_drop_hover(active_tab, local_x, local_y, w, h, None);
 
-        if self.main_area.pane_drop_hover != hover {
-            self.main_area.pane_drop_hover = hover;
+        if self.main_area.set_pane_drop_hover(hover) {
             cx.notify();
         }
     }
@@ -190,12 +180,10 @@ impl Workspace {
         // Mirror the guard in update_pane_drag_from_move: never rearrange the
         // full tree while a synthetic single-leaf zoom layout is showing.
         if self.tab_pane_zoomed() {
-            if self.main_area.pane_drop_hover.take().is_some() {
-                cx.notify();
-            }
+            self.clear_pane_drop_hover(cx);
             return;
         }
-        let Some((target, half)) = self.main_area.pane_drop_hover.take() else {
+        let Some((target, half)) = self.main_area.take_pane_drop_hover() else {
             cx.notify();
             return;
         };
@@ -229,7 +217,7 @@ impl Workspace {
     ) {
         // The pane the side tabs show takes a tab whole, with no half to it.
         if self.pane_is_aside(onto) {
-            self.main_area.pane_drop_hover = None;
+            self.clear_pane_drop_hover(cx);
             self.drop_tab_onto_side_content(dragged_tab_id, window, cx);
             return;
         }
@@ -238,12 +226,12 @@ impl Workspace {
         // into the full tree while a synthetic single-leaf zoom layout is
         // showing.
         if self.tab_pane_zoomed() {
-            self.main_area.pane_drop_hover = None;
+            self.clear_pane_drop_hover(cx);
             self.finish_tab_drag(false, cx);
             cx.notify();
             return;
         }
-        let Some((target, half)) = self.main_area.pane_drop_hover.take() else {
+        let Some((target, half)) = self.main_area.take_pane_drop_hover() else {
             self.finish_tab_drag(false, cx);
             cx.notify();
             return;
@@ -284,11 +272,12 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Clear a stale drop overlay from every drag-termination path that
-    /// isn't a drop itself: the root `on_mouse_up`, Escape, and the root
-    /// `on_mouse_move` fallback for a release outside the window.
+    /// Take the drop overlay down, notifying only when one was up: drag
+    /// ends that are not a drop, and every change that swaps the layout
+    /// out from under a hover (a zoom, a tab or lane switch, a pane
+    /// leaving). A caller without `cx` uses `take_pane_drop_hover`.
     pub(in crate::workspace) fn clear_pane_drop_hover(&mut self, cx: &mut Context<Self>) {
-        if self.main_area.pane_drop_hover.take().is_some() {
+        if self.main_area.take_pane_drop_hover().is_some() {
             cx.notify();
         }
     }

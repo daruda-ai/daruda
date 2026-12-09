@@ -375,14 +375,12 @@ pub struct Workspace {
     /// always points at a live entry — kept normalized by
     /// `activate_lane` and `finalize_remove_*` paths.
     pub(in crate::workspace) active: daruda_store::project::LaneRef,
-    /// User-defined groups in the left dock. Each project's `group_id`
-    /// links into this list.
-    pub(in crate::workspace) groups: Vec<daruda_store::project::SerializedGroup>,
+    /// User-defined groups in the left dock and the counter their ids are
+    /// minted from. Each project's `group_id` links into this list.
+    pub(in crate::workspace) groups: group_ops::Groups,
     /// Runtime `ProjectId`s, minted monotonically — see
     /// [`project_ops::ProjectIds`].
     pub(in crate::workspace) project_ids: project_ops::ProjectIds,
-    /// Monotonic counter for the next `GroupId` minted by Group CRUD.
-    pub(in crate::workspace) next_group_id: daruda_store::project::GroupId,
     /// User policy for the "Open Project…" affordance. Read by the
     /// global `OpenFolder` handler to decide between adding to the
     /// current window vs. opening a new one; mutated when the user

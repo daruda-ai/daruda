@@ -2,7 +2,7 @@ use gpui::{App, AppContext as _, Context, Window};
 
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 
-use super::file_view_pane::{CharPos, DiffSource, FileViewMode, PaneFileView};
+use super::file_view_pane::{CharPos, DiffSource, FileOpen, PaneFileView};
 use super::pane::{FileContent, Pane, PaneContent, PaneSpawnError};
 use super::pane_tree::{PaneId, PaneLayout};
 use super::side_group::PanePlace;
@@ -236,17 +236,19 @@ impl Workspace {
     /// (and its subscription), and seeds `PaneFileView` with `Loading`.
     /// Caller is responsible for adding the pane + tab and kicking off
     /// `load_pane_file_content`.
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::workspace) fn create_file_pane(
         &mut self,
-        origin: crate::workspace::main_area::file_view_pane::FileOrigin,
-        path: std::path::PathBuf,
-        source: DiffSource,
-        live_status: Option<char>,
-        view_mode: FileViewMode,
+        open: FileOpen,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Pane {
+        let FileOpen {
+            origin,
+            path,
+            source,
+            live_status,
+            mode: view_mode,
+        } = open;
         let pane_id = self.alloc_pane_id();
 
         let cached_title = path

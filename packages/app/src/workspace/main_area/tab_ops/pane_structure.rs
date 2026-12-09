@@ -56,7 +56,7 @@ impl Workspace {
         }
         // A zoom change swaps the layout out from under any in-flight drag
         // hover; drop it so a stale half-fill overlay does not linger.
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         // Zoom toggles whether the tab counts as "split" for dimming: a
         // zoomed leaf is rendered alone and must show full color; on
         // unzoom the inactive siblings dim again.
@@ -118,11 +118,11 @@ impl Workspace {
             },
             NewPaneKind::AgentChat => {
                 // The session roots at the active lane's cwd (same source as
-                // `open_agent_chat_pane`). `local_cwd`/`remote_cwd` are both
-                // `None` when there is no active lane; `create_new_agent_chat_pane`
+                // `open_agent_chat_pane`). Every cwd is `None` when there is
+                // no active lane; `create_new_agent_chat_pane`
                 // then parks the pane in `AgentSessionStatus::Error` rather
                 // than connecting.
-                let (local_cwd, remote_cwd, session_host) = self.active_lane_cwds();
+                let cwds = self.active_lane_cwds();
                 // Inherit the focused pane's agent (splitting a `codex` chat
                 // opens another `codex`); fall back to the session-sticky
                 // default only if its agent id can't be read.
@@ -133,9 +133,7 @@ impl Workspace {
                     .unwrap_or_else(|| self.open_agent_id(None));
                 self.create_new_agent_chat_pane(
                     agent_id,
-                    local_cwd,
-                    remote_cwd,
-                    session_host,
+                    cwds,
                     daruda_config::ModeChoice::FollowDefault,
                     window,
                     cx,
@@ -197,7 +195,7 @@ impl Workspace {
             .unwrap_or_else(|| self.active_runtime().tabs[tab_index].layout.first_leaf());
 
         // A pane removal invalidates any in-flight drop-hover target.
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         remove_pane_from_layout(&mut self.tab_at_mut(tab_index).layout, pane_id);
         self.drop_panes(self.active, &[pane_id], window, cx);
 
@@ -246,7 +244,7 @@ impl Workspace {
             .prev_pane(pane_id)
             .unwrap_or_else(|| self.active_runtime().tabs[tab_index].layout.first_leaf());
 
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         remove_pane_from_layout(&mut self.tab_at_mut(tab_index).layout, pane_id);
         self.tab_at_mut(tab_index).last_focused_pane = next_focus;
         if tab_index == self.active_runtime().tabs.active_index() {

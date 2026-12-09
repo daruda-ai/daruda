@@ -311,7 +311,7 @@ mod tests {
             let (groups, projects) = ws.project_order_keys();
             let model = named(
                 crate::workspace::project_order::arrange(&groups, &projects),
-                |g| ws.groups[g].name.clone(),
+                |g| ws.groups.at(g).name.clone(),
                 |p| ws.projects[p].name.clone(),
             );
             assert_eq!(tree, model, "the tree and the workspace agree");

@@ -34,11 +34,10 @@ fn required_resume_wire_never_sends_session_new() {
             let result = run_connection(
                 ClientCapabilitiesView::default(),
                 transport,
-                PathBuf::from("."),
-                None,
-                Vec::new(),
-                SessionResume::Required(SessionId::from("task-session")),
-                Vec::new(),
+                SessionRequest {
+                    resume: SessionResume::Required(SessionId::from("task-session")),
+                    ..SessionRequest::new(PathBuf::from("."))
+                },
                 command_rx,
                 event_tx,
                 Parks::default(),
@@ -99,11 +98,10 @@ fn transport_eof_during_initialize_or_prompt_terminates_without_turn_failed() {
                 let result = run_connection(
                     ClientCapabilitiesView::default(),
                     transport,
-                    PathBuf::from("."),
-                    None,
-                    Vec::new(),
-                    resume,
-                    Vec::new(),
+                    SessionRequest {
+                        resume: SessionResume::from(resume),
+                        ..SessionRequest::new(PathBuf::from("."))
+                    },
                     command_rx,
                     event_tx,
                     Parks::default(),

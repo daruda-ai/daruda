@@ -45,7 +45,7 @@ impl Workspace {
         // makes it worth persisting; there is simply nothing to hydrate, so
         // keep whatever `new_with_project` bootstrapped.
         if project_states.is_empty() {
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
             return;
         }
 
@@ -114,7 +114,7 @@ impl Workspace {
         if let Some(focus) = active_focus {
             self.focus_restored_pane(focus, window, cx);
         }
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
 
         if self.docks.left_view == daruda_store::project::LeftDockView::GitChanges {
             let target = self.active;
@@ -191,8 +191,10 @@ impl Workspace {
 
         // Restore workspace-level multi-project metadata.
         self.window_open_policy = workspace.window_open_policy;
-        self.next_group_id = workspace.next_group_id;
-        self.groups = workspace.groups.clone();
+        self.groups = crate::workspace::group_ops::Groups::restored(
+            workspace.groups.clone(),
+            workspace.next_group_id,
+        );
         // Cache window bounds so the next save round-trips the same
         // geometry even if `observe_window_bounds` hasn't fired yet.
         self.window_runtime.cached_bounds = Some(workspace.window.clone());

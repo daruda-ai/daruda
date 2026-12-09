@@ -79,7 +79,7 @@ impl Workspace {
         {
             pane.content = fresh.content;
         }
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         if self.active_runtime().focused_pane_id == pane_id {
             self.focus_pane(pane_id, window, cx);
         }

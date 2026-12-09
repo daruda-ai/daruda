@@ -9,7 +9,7 @@ use crate::runner::{
 };
 use daruda_acp::{
     AcpEvent, AcpSessionHandle, LaunchSpec, PermissionDecision, PermissionOption,
-    PermissionOptionKind, PreparedAdapter, UsageView, connect_prepared_session,
+    PermissionOptionKind, PreparedAdapter, SessionRequest, UsageView, connect_prepared_session,
 };
 use smol::stream::{Stream, StreamExt};
 mod another_turn;
@@ -170,12 +170,11 @@ impl AcpRunner {
         };
         let connected = connect_prepared_session(
             prepared,
-            ctx.cwd.to_path_buf(),
-            None,
-            agent.mode.clone().into_iter().collect(),
-            None,
+            SessionRequest {
+                initial_modes: agent.mode.clone().into_iter().collect(),
+                ..SessionRequest::new(ctx.cwd.to_path_buf())
+            },
             &agent.id,
-            Vec::new(),
         );
         let (session, mut events) = match connected {
             Ok(session) => session,

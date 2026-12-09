@@ -76,7 +76,7 @@ impl Workspace {
                 dock.open();
                 dock.resize(crate::ui::theme::DOCK_LEFT_DEFAULT_W);
             });
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
         });
         cx.notify();
     }
@@ -175,7 +175,7 @@ impl Workspace {
         let changed = cap_changed || self.input_dock.line_count != rows;
         self.input_dock.line_count = rows;
         if changed {
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
             // A frame can discover this geometry while drawing. Immediate
             // notifies raised there are lost, so invalidate after the frame.
             let input = self.input_dock.input.entity_id();
@@ -206,7 +206,7 @@ impl Workspace {
         }
         self.mutate_durable(cx, |ws, cx| {
             ws.docks.left.update(cx, |d, _| d.toggle());
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
         });
         cx.notify();
     }
@@ -244,7 +244,7 @@ impl Workspace {
         if !self.docks.left.read(cx).is_open {
             self.mutate_durable(cx, |ws, cx| {
                 ws.docks.left.update(cx, |d, _| d.is_open = true);
-                ws.main_area.pending_resize = true;
+                ws.main_area.request_resize();
             });
         }
         panel.focus(window, cx);
@@ -266,7 +266,7 @@ impl Workspace {
                 d.toggle();
                 cx.notify();
             });
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
         });
         cx.notify();
     }
@@ -282,7 +282,7 @@ impl Workspace {
             dock.toggle();
             cx.notify();
         });
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
     }
 
     pub(in crate::workspace) fn on_toggle_right_dock(
@@ -293,7 +293,7 @@ impl Workspace {
     ) {
         self.mutate_durable(cx, |ws, cx| {
             ws.docks.right.update(cx, |d, _| d.toggle());
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
         });
         cx.notify();
     }
@@ -312,7 +312,7 @@ impl Workspace {
         if !self.docks.right.read(cx).is_open {
             self.mutate_durable(cx, |ws, cx| {
                 ws.docks.right.update(cx, |d, _| d.open());
-                ws.main_area.pending_resize = true;
+                ws.main_area.request_resize();
             });
         }
         self.set_right_dock_view(view, cx);
@@ -512,7 +512,7 @@ impl Workspace {
             d.size
         });
         if after != before {
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
             self.mutate_durable(cx, |_, _| {});
         }
     }

@@ -267,12 +267,14 @@ impl Workspace {
                     // `None` starts a fresh session (`session/new`).
                     connect_prepared_session_with_capabilities(
                         adapter,
-                        connect_cwd,
-                        initial_model,
-                        initial_modes,
-                        session_resume(resume, strict_restore),
+                        daruda_acp::SessionRequest {
+                            cwd: connect_cwd,
+                            initial_model,
+                            initial_modes,
+                            resume: session_resume(resume, strict_restore),
+                            mcp_servers,
+                        },
                         &agent_id,
-                        mcp_servers,
                         ClientCapabilitiesView {
                             notices: true,
                             compaction: true,

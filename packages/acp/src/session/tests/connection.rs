@@ -115,11 +115,11 @@ fn initial_model_settles_before_mode_and_connected() {
         let connection = smol::spawn(run_connection(
             ClientCapabilitiesView::default(),
             agent,
-            PathBuf::from("."),
-            Some("opus".to_string()),
-            vec!["plan".to_string()],
-            None,
-            Vec::new(),
+            SessionRequest {
+                initial_model: Some("opus".to_string()),
+                initial_modes: vec!["plan".to_string()],
+                ..SessionRequest::new(PathBuf::from("."))
+            },
             command_rx,
             event_tx,
             parks,
@@ -237,11 +237,11 @@ fn a_resumed_session_applies_the_requested_mode() {
         let connection = smol::spawn(run_connection(
             ClientCapabilitiesView::default(),
             agent,
-            PathBuf::from("."),
-            None,
-            vec!["bypassPermissions".to_string()],
-            Some(SessionId::from("sess-resumed")),
-            Vec::new(),
+            SessionRequest {
+                initial_modes: vec!["bypassPermissions".to_string()],
+                resume: SessionResume::from(Some(SessionId::from("sess-resumed"))),
+                ..SessionRequest::new(PathBuf::from("."))
+            },
             command_rx,
             event_tx,
             parks,
@@ -319,11 +319,7 @@ fn first_usage_from(agent: impl ConnectTo<Client> + 'static) -> crate::model::Us
         let connection = smol::spawn(run_connection(
             ClientCapabilitiesView::default(),
             agent,
-            PathBuf::from("."),
-            None,
-            Vec::new(),
-            None,
-            Vec::new(),
+            SessionRequest::new(PathBuf::from(".")),
             command_rx,
             event_tx,
             parks,

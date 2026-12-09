@@ -93,7 +93,7 @@ impl Workspace {
 
         // Drop any in-flight drag hover so a stale half-fill overlay does
         // not linger on the newly-activated lane.
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
 
         // Both runtimes live in the single `runtimes` map — nothing to swap;
         // a lane never activated gets an empty one.
@@ -169,7 +169,7 @@ impl Workspace {
         // The incoming lane's runtime carries its own panes/split state;
         // recompute inactive-pane dim against the now-live focused pane.
         self.refresh_pane_dimming(cx);
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         // The now-active lane's runtime may still hold File panes with
         // `Loading` content (a lane restored but never activated defers
         // its loads); fire them now that the lane is active.
@@ -243,7 +243,7 @@ impl Workspace {
             if self.has_focused_pane() {
                 self.focus_pane(self.active_runtime().focused_pane_id, window, cx);
             }
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
             // The recovered availability is persisted runtime state.
             self.mutate_durable(cx, |_, _| {});
             // Deliberately omits `activate_lane`'s `load_pending_file_panes`

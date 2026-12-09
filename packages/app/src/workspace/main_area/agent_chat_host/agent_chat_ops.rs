@@ -21,6 +21,7 @@ mod pane_build;
 #[cfg(feature = "screenshot")]
 mod shots;
 
+pub(in crate::workspace) use pane_build::LaneCwds;
 #[cfg(feature = "screenshot")]
 pub(crate) use shots::{QuestionShot, ThoughtsShot};
 

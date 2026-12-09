@@ -693,11 +693,13 @@ fn input_draft_round_trips_across_panes_and_cleans_up(cx: &mut TestAppContext) {
             // A File pane is not input-capable. Focusing it must not touch
             // the visible draft or the owner pointer.
             let file_pane = ws.create_file_pane(
-                crate::workspace::main_area::file_view_pane::FileOrigin::Lane,
-                root.join("note.txt"),
-                DiffSource::WorkingTree,
-                None,
-                FileViewMode::Preview,
+                crate::workspace::main_area::file_view_pane::FileOpen {
+                    origin: crate::workspace::main_area::file_view_pane::FileOrigin::Lane,
+                    path: root.join("note.txt"),
+                    source: DiffSource::WorkingTree,
+                    live_status: None,
+                    mode: FileViewMode::Preview,
+                },
                 window,
                 cx,
             );

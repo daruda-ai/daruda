@@ -5,6 +5,7 @@
 use super::agent_chat::agent_view;
 use super::*;
 use crate::workspace::agent_usage::UsageKey;
+use crate::workspace::main_area::agent_chat_host::agent_chat_ops::LaneCwds;
 use crate::workspace::main_area::pane::{AccountDomain, FocusedAccount};
 use crate::workspace::main_area::pane_tree::PaneId;
 use daruda_acp::ChatItem;
@@ -235,9 +236,7 @@ async fn new_panes_use_system_default_until_matching_domain_default_exists(
                 let terminal = ws.create_pane(window, cx).expect("fresh pane spawn");
                 let agent_chat = ws.create_new_agent_chat_pane(
                     daruda_config::AgentDefinition::claude_default().id,
-                    Some(std::env::temp_dir()),
-                    None,
-                    None,
+                    LaneCwds::local(std::env::temp_dir()),
                     daruda_config::ModeChoice::FollowDefault,
                     window,
                     cx,
@@ -265,9 +264,7 @@ async fn new_panes_use_system_default_until_matching_domain_default_exists(
                 let terminal = ws.create_pane(window, cx).expect("fresh pane spawn");
                 let agent_chat = ws.create_new_agent_chat_pane(
                     daruda_config::AgentDefinition::claude_default().id,
-                    Some(std::env::temp_dir()),
-                    None,
-                    None,
+                    LaneCwds::local(std::env::temp_dir()),
                     daruda_config::ModeChoice::FollowDefault,
                     window,
                     cx,
@@ -313,9 +310,10 @@ async fn new_locally_resolved_legacy_agent_pane_uses_domain_default(cx: &mut Tes
             workspace.update(cx, |ws, cx| {
                 ws.create_new_agent_chat_pane(
                     legacy_id,
-                    Some(std::env::temp_dir()),
-                    None,
-                    Some(daruda_store::project::LaneSessionHost::Local),
+                    LaneCwds {
+                        session_host: Some(daruda_store::project::LaneSessionHost::Local),
+                        ..LaneCwds::local(std::env::temp_dir())
+                    },
                     daruda_config::ModeChoice::FollowDefault,
                     window,
                     cx,

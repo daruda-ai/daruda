@@ -244,7 +244,7 @@ impl Workspace {
         }
         self.focus_bottom_input(window, cx);
         self.dismiss_file_selection_action(cx);
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         cx.notify();
     }
 

@@ -152,6 +152,19 @@ pub(in crate::workspace) enum FileOrigin {
     Reference,
 }
 
+/// A file to show: what `open_file_pane` settled before choosing its tab,
+/// and what a file pane is built or refilled from.
+#[derive(Clone)]
+pub(in crate::workspace) struct FileOpen {
+    pub origin: FileOrigin,
+    pub path: PathBuf,
+    pub source: DiffSource,
+    pub live_status: Option<char>,
+    /// The mode asked for. An open adjusts it to the file
+    /// (`FileViewMode::effective_for_path`) before building a pane with it.
+    pub mode: FileViewMode,
+}
+
 pub(in crate::workspace) struct PaneFileView {
     pub origin: FileOrigin,
     pub path: PathBuf,

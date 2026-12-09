@@ -29,6 +29,18 @@ mod render;
 // Data types
 // ----------------------------------------------------------------
 
+/// The lane a merge starts from, as its row's menu read it.
+pub(in crate::workspace) struct MergeSource {
+    pub lane: LaneRef,
+    pub branch: String,
+    /// The branch the lane was created from; that target is listed first.
+    pub base_ref: Option<String>,
+    /// Path of the source lane checkout (for `git worktree remove`).
+    pub path: PathBuf,
+    /// Repo root of the source lane (for `git branch -D`).
+    pub repo_root: PathBuf,
+}
+
 pub(in crate::workspace) struct TargetOption {
     pub wt_id: LaneId,
     pub branch: String,
@@ -75,19 +87,20 @@ impl MergeModal {
     /// `target_options` must be non-empty — callers must check and
     /// surface a transient error instead of opening this modal when
     /// the list would be empty.
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::workspace) fn new(
-        project: ProjectId,
-        source_wt_id: LaneId,
-        source_branch: String,
-        source_path: PathBuf,
-        source_repo_root: PathBuf,
+        source: MergeSource,
         mut target_options: Vec<TargetOption>,
-        base_ref: Option<String>,
         workspace: WeakEntity<Workspace>,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let MergeSource {
+            lane,
+            branch: source_branch,
+            base_ref,
+            path: source_path,
+            repo_root: source_repo_root,
+        } = source;
         // Sort: base_ref match first, then alphabetical.
         if let Some(base) = &base_ref {
             target_options.sort_by(|a, b| {
@@ -104,8 +117,8 @@ impl MergeModal {
         }
 
         Self {
-            project,
-            source_wt_id,
+            project: lane.project,
+            source_wt_id: lane.lane,
             source_branch,
             source_path,
             source_repo_root,
@@ -480,13 +493,18 @@ mod tests {
         let base = base_ref.map(|s| s.to_string());
         cx.add_window(|window, cx| {
             MergeModal::new(
-                7, // project id, distinct from any lane id below
-                99,
-                "feat/xyz".to_string(),
-                std::path::PathBuf::from("/tmp/repo/wt-feat"),
-                std::path::PathBuf::from("/tmp/repo"),
+                MergeSource {
+                    // Project id distinct from any lane id below.
+                    lane: LaneRef {
+                        project: 7,
+                        lane: 99,
+                    },
+                    branch: "feat/xyz".to_string(),
+                    base_ref: base,
+                    path: std::path::PathBuf::from("/tmp/repo/wt-feat"),
+                    repo_root: std::path::PathBuf::from("/tmp/repo"),
+                },
                 targets,
-                base,
                 WeakEntity::new_invalid(),
                 window,
                 cx,
@@ -607,13 +625,17 @@ mod tests {
         let modal = cx
             .add_window(|window, cx| {
                 MergeModal::new(
-                    0,
-                    1,
-                    "main".to_string(),
-                    std::path::PathBuf::from("/tmp/repo"), // same as repo root
-                    std::path::PathBuf::from("/tmp/repo"),
+                    MergeSource {
+                        lane: LaneRef {
+                            project: 0,
+                            lane: 1,
+                        },
+                        branch: "main".to_string(),
+                        base_ref: None,
+                        path: std::path::PathBuf::from("/tmp/repo"), // same as repo root
+                        repo_root: std::path::PathBuf::from("/tmp/repo"),
+                    },
                     targets,
-                    None,
                     WeakEntity::new_invalid(),
                     window,
                     cx,

@@ -251,22 +251,35 @@ pub(in crate::workspace) fn render_hosted_pane(
         .into_any_element()
 }
 
+/// What every node of one drawn layout tree is drawn against.
+#[derive(Clone, Copy)]
+pub(in crate::workspace) struct LayoutFrame<'a> {
+    pub panes: &'a [Pane],
+    pub focused_pane_id: PaneId,
+    pub has_splits: bool,
+    pub zoomed_pane_id: Option<PaneId>,
+    pub drop_target: Option<(PaneId, DropHalf)>,
+    /// The divider being held, if one is — its cursor has to reach past the
+    /// few pixels it occupies, since a drag is what pulls the pointer off them.
+    pub dragged_divider: Option<PaneId>,
+    pub file_send: &'a file_context::FileSendAction,
+}
+
 /// Render the layout tree as GPUI elements.
-#[allow(clippy::too_many_arguments)]
 pub(in crate::workspace) fn render_layout(
     layout: &PaneLayout,
-    panes: &[Pane],
-    focused_pane_id: PaneId,
-    has_splits: bool,
-    font_family: SharedString,
-    zoomed_pane_id: Option<PaneId>,
-    drop_target: Option<(PaneId, DropHalf)>,
-    // The divider being held, if one is — its cursor has to reach past the
-    // few pixels it occupies, since a drag is what pulls the pointer off them.
-    dragged_divider: Option<PaneId>,
-    file_send: &file_context::FileSendAction,
+    frame: LayoutFrame<'_>,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
+    let LayoutFrame {
+        panes,
+        focused_pane_id,
+        has_splits,
+        zoomed_pane_id,
+        drop_target,
+        dragged_divider,
+        file_send,
+    } = frame;
     match layout {
         PaneLayout::Pane(pane_id) => {
             let id = *pane_id;
@@ -441,18 +454,7 @@ pub(in crate::workspace) fn render_layout(
             let n = children.len();
             for (i, child) in children.iter().enumerate() {
                 let left_first_leaf = child.first_leaf();
-                let child_el = render_layout(
-                    child,
-                    panes,
-                    focused_pane_id,
-                    has_splits,
-                    font_family.clone(),
-                    zoomed_pane_id,
-                    drop_target,
-                    dragged_divider,
-                    file_send,
-                    cx,
-                );
+                let child_el = render_layout(child, frame, cx);
                 let ratio = ratios[i];
                 let cell = split_cell(is_horizontal, ratio, child_el);
                 container = container.child(cell);

@@ -16,7 +16,7 @@ use crate::workspace::main_area::side_group::PanePlace;
 use crate::workspace::main_area::tab_drag_ops::{TabDrag, TabDragGhost};
 use crate::workspace::main_area::tab_drop_plan::Strip;
 use crate::workspace::main_area::tab_strip::TabId;
-use crate::workspace::main_area::{render_hosted_pane, render_layout};
+use crate::workspace::main_area::{LayoutFrame, render_hosted_pane, render_layout};
 use crate::workspace::root_menu::RootContextMenuExt as _;
 use crate::workspace::{TAB_BAR_HEIGHT, Workspace};
 
@@ -180,14 +180,15 @@ impl Workspace {
             ),
             Some((id, _)) => render_layout(
                 &PaneLayout::Pane(id),
-                &runtime.panes,
-                id,
-                false,
-                SharedString::from(self.mirrors.font_family.clone()),
-                None,
-                None,
-                None,
-                &self.file_send_action(),
+                LayoutFrame {
+                    panes: &runtime.panes,
+                    focused_pane_id: id,
+                    has_splits: false,
+                    zoomed_pane_id: None,
+                    drop_target: None,
+                    dragged_divider: None,
+                    file_send: &self.file_send_action(),
+                },
                 cx,
             ),
             None => div().into_any_element(),

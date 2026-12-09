@@ -13,7 +13,7 @@ use crate::lane::availability::LaneAvailability;
 use crate::ui::theme;
 use crate::workspace::Workspace;
 use crate::workspace::main_area::pane_tree::PaneLayout;
-use crate::workspace::main_area::render_layout;
+use crate::workspace::main_area::{LayoutFrame, render_layout};
 
 /// Build the center content element for the active lane.
 ///
@@ -59,27 +59,29 @@ pub(super) fn render_center_content(
         match ws.zoom_scope() {
             crate::workspace::main_area::side_ops::ZoomScope::TabPane(zoomed_id) => render_layout(
                 &PaneLayout::Pane(zoomed_id),
-                &ws.active_runtime().panes,
-                zoomed_id,
-                true,
-                SharedString::from(ws.mirrors.font_family.clone()),
-                None,
-                ws.main_area.pane_drop_hover,
-                dragged_divider,
-                &file_send,
+                LayoutFrame {
+                    panes: &ws.active_runtime().panes,
+                    focused_pane_id: zoomed_id,
+                    has_splits: true,
+                    zoomed_pane_id: None,
+                    drop_target: ws.main_area.pane_drop_hover(),
+                    dragged_divider,
+                    file_send: &file_send,
+                },
                 cx,
             ),
             crate::workspace::main_area::side_ops::ZoomScope::SidePane(_)
             | crate::workspace::main_area::side_ops::ZoomScope::None => render_layout(
                 &tab.layout,
-                &ws.active_runtime().panes,
-                ws.active_runtime().focused_pane_id,
-                actual_has_splits,
-                SharedString::from(ws.mirrors.font_family.clone()),
-                None,
-                ws.main_area.pane_drop_hover,
-                dragged_divider,
-                &file_send,
+                LayoutFrame {
+                    panes: &ws.active_runtime().panes,
+                    focused_pane_id: ws.active_runtime().focused_pane_id,
+                    has_splits: actual_has_splits,
+                    zoomed_pane_id: None,
+                    drop_target: ws.main_area.pane_drop_hover(),
+                    dragged_divider,
+                    file_send: &file_send,
+                },
                 cx,
             ),
         }

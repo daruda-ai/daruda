@@ -9,6 +9,7 @@ use daruda_store::project::{LaneId, LaneRef, ProjectId};
 use crate::lane::availability::LaneAvailability;
 use crate::surface::strings as surface_strings;
 use crate::ui::PopupMenuItem;
+use crate::workspace::left_dock::projects::merge_modal::MergeSource;
 use crate::workspace::render::ws_popup_menu_item;
 
 /// Inputs for [`build_context_menu_items`]. Grouped into a struct so
@@ -282,14 +283,16 @@ pub(super) fn build_context_menu_items(args: CtxMenuArgs) -> Vec<PopupMenuItem> 
                 false,
                 move |ws, window, cx| {
                     ws.open_merge_lane_modal(
-                        LaneRef {
-                            project: project_id,
-                            lane: wt_id,
+                        MergeSource {
+                            lane: LaneRef {
+                                project: project_id,
+                                lane: wt_id,
+                            },
+                            branch: branch.clone(),
+                            base_ref: base_ref.clone(),
+                            path: source_path.clone(),
+                            repo_root: source_repo_root.clone().unwrap_or_default(),
                         },
-                        branch.clone(),
-                        base_ref.clone(),
-                        source_path.clone(),
-                        source_repo_root.clone().unwrap_or_default(),
                         window,
                         cx,
                     )

@@ -167,7 +167,7 @@ impl Workspace {
                 InputDock::prepare_font(s, &config.font.input, cx);
             });
             self.sync_bottom_dock_min_to_panel(cx);
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
         }
         self.sync_input_dock_layout(cx);
     }

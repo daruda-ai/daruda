@@ -17,6 +17,27 @@ use daruda_store::project::{LaneSessionHost, PaneCwd};
 use gpui::{AppContext as _, Context, Entity, Window};
 use std::path::PathBuf;
 
+/// Where a fresh agent chat in a lane may run: the lane's local path, its
+/// legacy `remote_cwd`, and its `session_host`. All `None` without a lane;
+/// which one the pane roots at is `resolve_new_pane_cwd_core`'s decision.
+#[derive(Debug, Default)]
+pub(in crate::workspace) struct LaneCwds {
+    pub local: Option<PathBuf>,
+    pub remote: Option<String>,
+    pub session_host: Option<LaneSessionHost>,
+}
+
+impl LaneCwds {
+    /// A local directory with no remote path or session host, as a lane
+    /// not yet registered or a window with no lane has.
+    pub(in crate::workspace) fn local(path: PathBuf) -> Self {
+        Self {
+            local: Some(path),
+            ..Self::default()
+        }
+    }
+}
+
 impl Workspace {
     /// The agent a newly opened pane runs under: `requested` if given, else
     /// the window's last-used agent — whichever it is, only while it is still
@@ -202,9 +223,7 @@ impl Workspace {
     pub(in crate::workspace::main_area::agent_chat_host) fn resolve_new_pane_cwd(
         &self,
         agent_id: &str,
-        local_cwd: Option<PathBuf>,
-        remote_cwd: Option<String>,
-        session_host: Option<&LaneSessionHost>,
+        cwds: LaneCwds,
     ) -> Result<Option<PaneCwd>, PaneCwdBlocked> {
         let launch = self
             .agent_launch_for(agent_id)
@@ -212,9 +231,9 @@ impl Workspace {
             .unwrap_or_else(|| AgentLaunch::Raw(String::new()));
         resolve_new_pane_cwd_core(
             &launch,
-            local_cwd,
-            remote_cwd,
-            session_host,
+            cwds.local,
+            cwds.remote,
+            cwds.session_host.as_ref(),
             &self.mirrors.session_hosts,
             &self.mirrors.session_host_tombstones,
         )
@@ -226,23 +245,15 @@ impl Workspace {
     /// [`Self::create_agent_chat_pane`] directly). `mode` is where its session
     /// mode comes from, as [`crate::workspace::mode_for`] picks it by who
     /// asked for the pane.
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::workspace) fn create_new_agent_chat_pane(
         &mut self,
         agent_id: String,
-        local_cwd: Option<PathBuf>,
-        remote_cwd: Option<String>,
-        session_host: Option<LaneSessionHost>,
+        cwds: LaneCwds,
         mode: ModeChoice,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Pane {
-        let outcome = match self.resolve_new_pane_cwd(
-            &agent_id,
-            local_cwd,
-            remote_cwd,
-            session_host.as_ref(),
-        ) {
+        let outcome = match self.resolve_new_pane_cwd(&agent_id, cwds) {
             Ok(cwd) => PaneCwdOutcome::Ready(cwd),
             Err(PaneCwdBlocked::NoRemotePath) => {
                 PaneCwdOutcome::Blocked(s::agent_chat::no_remote_cwd())
@@ -254,27 +265,21 @@ impl Workspace {
         self.build_agent_chat_pane(outcome, None, agent_id, None, mode, window, cx)
     }
 
-    /// The active lane's local path, legacy `remote_cwd`, and `session_host`
-    /// — `(None, None, None)` when there is no active lane. Single source
-    /// every fresh-pane cwd call site reads from.
-    pub(in crate::workspace) fn active_lane_cwds(
-        &self,
-    ) -> (Option<PathBuf>, Option<String>, Option<LaneSessionHost>) {
+    /// The active lane's [`LaneCwds`] — all `None` when there is no active
+    /// lane. Single source every fresh-pane cwd call site reads from.
+    pub(in crate::workspace) fn active_lane_cwds(&self) -> LaneCwds {
         self.lane_cwds(self.active)
     }
 
     /// [`Self::active_lane_cwds`] for any lane, active or not.
-    pub(in crate::workspace) fn lane_cwds(
-        &self,
-        lane: daruda_store::project::LaneRef,
-    ) -> (Option<PathBuf>, Option<String>, Option<LaneSessionHost>) {
+    pub(in crate::workspace) fn lane_cwds(&self, lane: daruda_store::project::LaneRef) -> LaneCwds {
         match self.lane_for(lane) {
-            Some(lane) => (
-                Some(lane.path.clone()),
-                lane.remote_cwd.clone(),
-                lane.session_host.clone(),
-            ),
-            None => (None, None, None),
+            Some(lane) => LaneCwds {
+                local: Some(lane.path.clone()),
+                remote: lane.remote_cwd.clone(),
+                session_host: lane.session_host.clone(),
+            },
+            None => LaneCwds::default(),
         }
     }
 
@@ -332,7 +337,7 @@ impl Workspace {
     /// true before a session could start goes between the two — that gap is the
     /// seam `open_agent_chat_pane_seeded` seeds through.
     ///
-    /// `cwds` is the `(local, remote, session_host)` triple the pane roots at,
+    /// `cwds` is the [`LaneCwds`] the pane roots at,
     /// passed in rather than read from the active lane: the orchestrator's
     /// window has no lane and roots its pane at a directory of its own, so it
     /// reuses this sequence instead of copying it. `mode` is as for
@@ -342,7 +347,7 @@ impl Workspace {
     pub(in crate::workspace) fn insert_agent_chat_pane(
         &mut self,
         agent_id: String,
-        cwds: (Option<PathBuf>, Option<String>, Option<LaneSessionHost>),
+        cwds: LaneCwds,
         mode: ModeChoice,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -354,16 +359,7 @@ impl Workspace {
             return None;
         }
         self.last_agent_id = Some(agent_id.clone());
-        let (local_cwd, remote_cwd, session_host) = cwds;
-        let pane = self.create_new_agent_chat_pane(
-            agent_id,
-            local_cwd,
-            remote_cwd,
-            session_host,
-            mode,
-            window,
-            cx,
-        );
+        let pane = self.create_new_agent_chat_pane(agent_id, cwds, mode, window, cx);
         let pane_id = pane.id;
         let tab_id = self.alloc_tab_id();
         self.active_runtime_mut().panes.push(pane);

@@ -308,16 +308,14 @@ impl Workspace {
                 }
             }
             NewPaneKind::AgentChat => {
-                let (local_cwd, remote_cwd, session_host) = self.active_lane_cwds();
+                let cwds = self.active_lane_cwds();
                 let agent_id = self
                     .agent_chat_view(source_pane_id)
                     .map(|v| v.read(cx).agent_id().to_owned())
                     .unwrap_or_else(|| self.open_agent_id(None));
                 let mut new_pane = self.create_new_agent_chat_pane(
                     agent_id,
-                    local_cwd,
-                    remote_cwd,
-                    session_host,
+                    cwds,
                     daruda_config::ModeChoice::FollowDefault,
                     window,
                     cx,

@@ -737,7 +737,7 @@ fn group_crud_round_trips_and_demotes_deleted_members(cx: &mut TestAppContext) {
     assert_ne!(id_a, id_b, "ids must be unique");
     ws.read_with(cx, |ws, _| {
         assert_eq!(ws.groups.len(), 2);
-        assert_eq!(ws.next_group_id, 2);
+        assert_eq!(ws.groups.next_id(), 2);
     });
     // Round-trip through state preserves the groups.
     let (workspace_state, _) = ws.read_with(cx, |ws, app_cx| ws.snapshot_for_disk(app_cx));

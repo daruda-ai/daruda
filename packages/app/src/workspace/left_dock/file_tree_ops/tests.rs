@@ -78,33 +78,27 @@ fn flatten_walks_only_expanded_children() {
     tree.sort_children(a);
 
     // Without expanding `a`, only direct children are visible.
-    let mut out = Vec::new();
-    walk_into(
-        &tree,
-        tree.root_id,
-        0,
-        &HashMap::new(),
-        None,
-        None,
-        true,
-        &mut out,
-    );
+    let out = TreeWalk {
+        tree: &tree,
+        status_index: &HashMap::new(),
+        keyboard_focus: None,
+        gitignore: None,
+        show_hidden: true,
+    }
+    .flatten();
     let names: Vec<&str> = out.iter().map(|v| v.name.as_str()).collect();
     assert_eq!(names, vec!["a", "b"]);
 
     // Expand `a` → `aa` becomes visible.
     tree.toggle_expand(a);
-    let mut out = Vec::new();
-    walk_into(
-        &tree,
-        tree.root_id,
-        0,
-        &HashMap::new(),
-        None,
-        None,
-        true,
-        &mut out,
-    );
+    let out = TreeWalk {
+        tree: &tree,
+        status_index: &HashMap::new(),
+        keyboard_focus: None,
+        gitignore: None,
+        show_hidden: true,
+    }
+    .flatten();
     let names: Vec<&str> = out.iter().map(|v| v.name.as_str()).collect();
     assert_eq!(names, vec!["a", "aa", "b"]);
 }
@@ -117,8 +111,14 @@ fn flatten_assigns_status_from_index() {
     tree.sort_children(root);
     let mut idx = HashMap::new();
     idx.insert(PathBuf::from("a.txt"), 'M');
-    let mut out = Vec::new();
-    walk_into(&tree, tree.root_id, 0, &idx, None, None, true, &mut out);
+    let out = TreeWalk {
+        tree: &tree,
+        status_index: &idx,
+        keyboard_focus: None,
+        gitignore: None,
+        show_hidden: true,
+    }
+    .flatten();
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].git_status, Some('M'));
 }
@@ -130,17 +130,14 @@ fn flatten_marks_keyboard_focused_row() {
     let a = tree.insert_child(root, loaded("a.txt", EntryKind::File));
     let _b = tree.insert_child(root, loaded("b.txt", EntryKind::File));
     tree.sort_children(root);
-    let mut out = Vec::new();
-    walk_into(
-        &tree,
-        tree.root_id,
-        0,
-        &HashMap::new(),
-        Some(a),
-        None,
-        true,
-        &mut out,
-    );
+    let out = TreeWalk {
+        tree: &tree,
+        status_index: &HashMap::new(),
+        keyboard_focus: Some(a),
+        gitignore: None,
+        show_hidden: true,
+    }
+    .flatten();
     assert_eq!(out.len(), 2);
     let by_name: HashMap<&str, &VisibleEntry> = out.iter().map(|v| (v.name.as_str(), v)).collect();
     assert!(by_name["a.txt"].is_keyboard_focused);

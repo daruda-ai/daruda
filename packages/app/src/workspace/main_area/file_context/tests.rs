@@ -1,5 +1,5 @@
 use super::super::{
-    file_view_pane::{DiffSource, FileOrigin},
+    file_view_pane::{DiffSource, FileOpen, FileOrigin},
     pane::{PaneContent, TabEntry},
 };
 mod composer;
@@ -236,11 +236,13 @@ fn fixture(
                 });
                 let root = ws.active_lane().expect("lane").path.clone();
                 let mut file = ws.create_file_pane(
-                    FileOrigin::Lane,
-                    root.join("review.rs"),
-                    DiffSource::WorkingTree,
-                    None,
-                    FileViewMode::Raw,
+                    FileOpen {
+                        origin: FileOrigin::Lane,
+                        path: root.join("review.rs"),
+                        source: DiffSource::WorkingTree,
+                        live_status: None,
+                        mode: FileViewMode::Raw,
+                    },
                     window,
                     cx,
                 );

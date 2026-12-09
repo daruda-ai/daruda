@@ -92,7 +92,7 @@ impl Workspace {
             // frame construction; hidden surfaces are gated before entity reads.
             self.sync_input_dock_layout(cx);
         }
-        if self.main_area.pending_resize {
+        if self.main_area.resize_pending() {
             self.resize_all_tabs(window, cx);
         }
 

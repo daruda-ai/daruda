@@ -129,7 +129,7 @@ impl Workspace {
                     let projects: Vec<_> =
                         members.into_iter().filter_map(&mut project_at).collect();
                     (!projects.is_empty()).then(|| ArrangedSection::Group {
-                        name: self.groups[group].name.clone(),
+                        name: self.groups.at(group).name.clone(),
                         projects,
                     })
                 }

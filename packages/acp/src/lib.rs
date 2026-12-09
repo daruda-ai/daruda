@@ -74,9 +74,9 @@ pub use question::{
 };
 pub use session::{
     AcpEvent, AcpSessionHandle, ClientCapabilitiesView, ConnectPhase, InfoFieldChange,
-    PermissionDecision, SessionResume, connect_agent_session, connect_agent_session_with_model,
-    connect_prepared_session, connect_prepared_session_with_capabilities, connect_session,
-    stdio_mcp_server,
+    PermissionDecision, SessionRequest, SessionResume, connect_agent_session,
+    connect_agent_session_with_model, connect_prepared_session,
+    connect_prepared_session_with_capabilities, connect_session, stdio_mcp_server,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use session::{HandleProbe, QuestionProbe};

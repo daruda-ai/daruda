@@ -17,7 +17,7 @@ impl Workspace {
         if !self.docks.left.read(cx).is_open {
             self.mutate_durable(cx, |ws, cx| {
                 ws.docks.left.update(cx, |d, _| d.open());
-                ws.main_area.pending_resize = true;
+                ws.main_area.request_resize();
             });
         }
         cx.notify();

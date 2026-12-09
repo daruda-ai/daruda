@@ -189,9 +189,8 @@ impl Workspace {
                 })
                 .unwrap_or_default(),
             active: daruda_store::project::LaneRef::default(),
-            groups: Vec::new(),
+            groups: super::group_ops::Groups::default(),
             project_ids: project_ops::ProjectIds::after(usize::from(project.is_some())),
-            next_group_id: 0,
             window_open_policy: daruda_store::project::WindowOpenPolicy::default(),
             settings: None,
             overlays: command::overlays::CommandOverlays::default(),

@@ -162,7 +162,9 @@ fn a_reference_file_opens_read_only_in_the_lane_on_screen(cx: &mut TestAppContex
 #[gpui::test]
 fn a_lane_pane_never_saves_outside_its_lane(cx: &mut TestAppContext) {
     use crate::workspace::main_area::file_save_ops::FileSaveOutcome;
-    use crate::workspace::main_area::file_view_pane::{DiffSource, FileOrigin, FileViewMode};
+    use crate::workspace::main_area::file_view_pane::{
+        DiffSource, FileOpen, FileOrigin, FileViewMode,
+    };
 
     let home = tempfile::tempdir().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -174,11 +176,13 @@ fn a_lane_pane_never_saves_outside_its_lane(cx: &mut TestAppContext) {
         .update_window(wh.into(), |_, window, cx| {
             ws.update(cx, |ws, cx| {
                 let pane = ws.create_file_pane(
-                    FileOrigin::Lane,
-                    foreign.clone(),
-                    DiffSource::WorkingTree,
-                    None,
-                    FileViewMode::Raw,
+                    FileOpen {
+                        origin: FileOrigin::Lane,
+                        path: foreign.clone(),
+                        source: DiffSource::WorkingTree,
+                        live_status: None,
+                        mode: FileViewMode::Raw,
+                    },
                     window,
                     cx,
                 );
@@ -236,7 +240,9 @@ fn a_lane_whose_path_is_gone_opens_nothing(cx: &mut TestAppContext) {
 /// never offers an edit its save would refuse.
 #[gpui::test]
 fn a_restored_pane_outside_its_lane_restores_read_only(cx: &mut TestAppContext) {
-    use crate::workspace::main_area::file_view_pane::{DiffSource, FileOrigin, FileViewMode};
+    use crate::workspace::main_area::file_view_pane::{
+        DiffSource, FileOpen, FileOrigin, FileViewMode,
+    };
 
     let home = tempfile::tempdir().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -251,11 +257,13 @@ fn a_restored_pane_outside_its_lane_restores_read_only(cx: &mut TestAppContext) 
     cx.update_window(wh.into(), |_, window, cx| {
         ws.update(cx, |ws, cx| {
             let pane = ws.create_file_pane(
-                FileOrigin::Lane,
-                foreign.clone(),
-                DiffSource::WorkingTree,
-                None,
-                FileViewMode::Raw,
+                FileOpen {
+                    origin: FileOrigin::Lane,
+                    path: foreign.clone(),
+                    source: DiffSource::WorkingTree,
+                    live_status: None,
+                    mode: FileViewMode::Raw,
+                },
                 window,
                 cx,
             );

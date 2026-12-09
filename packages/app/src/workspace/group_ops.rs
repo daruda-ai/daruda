@@ -3,11 +3,10 @@
 //! that shares a pool with ungrouped projects so DnD can interleave
 //! them in the left dock without separate sort buckets.
 //!
-//! Storage already lives in [`Workspace::groups`] as
-//! `Vec<daruda_store::project::SerializedGroup>`. Promoting that to a
-//! distinct runtime type would buy nothing today; the persisted shape
-//! has every field the UI needs. CRUD here mutates it in place and
-//! routes through `mark_dirty_and_save` so changes round-trip.
+//! Storage lives in [`Workspace::groups`], a [`Groups`] holding the
+//! persisted `SerializedGroup` records with the counter their ids are
+//! minted from. CRUD here mutates it in place and routes through
+//! `mark_dirty_and_save` so changes round-trip.
 //!
 //! Production wiring:
 //! - `add_group` / `move_project_to_group` — Command Palette
@@ -25,6 +24,10 @@ use crate::surface::strings as s;
 use crate::ui::theme;
 
 use super::Workspace;
+
+mod groups;
+
+pub(in crate::workspace) use groups::Groups;
 
 /// Built-in color presets surfaced in both the group context menu and
 /// the auto-color path that fills in unspecified colours on group
@@ -70,17 +73,11 @@ impl Workspace {
         color: Option<String>,
         cx: &mut Context<Self>,
     ) -> GroupId {
-        let id = self.next_group_id;
-        // Saturating add protects against the (astronomically
-        // unlikely) wraparound. Reuse is forbidden by spec —
-        // saturation keeps the counter monotonic even at the edge.
-        self.next_group_id = self.next_group_id.saturating_add(1);
         let tab_order = self.next_top_row_tab_order();
-        let color = color.or_else(|| Some(auto_color_for_group(id).to_string()));
-        self.groups.push(SerializedGroup {
+        let id = self.groups.add(|id| SerializedGroup {
             id,
             name,
-            color,
+            color: color.or_else(|| Some(auto_color_for_group(id).to_string())),
             tab_order,
             is_collapsed: false,
         });
@@ -133,13 +130,6 @@ impl Workspace {
         (groups, projects)
     }
 
-    fn find_group_mut(
-        &mut self,
-        group_id: GroupId,
-    ) -> Option<&mut daruda_store::project::SerializedGroup> {
-        self.groups.iter_mut().find(|g| g.id == group_id)
-    }
-
     /// Rename the group with `group_id`. No-op when the id is unknown
     /// or the name is unchanged.
     pub(crate) fn rename_group(
@@ -148,7 +138,7 @@ impl Workspace {
         name: String,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(group) = self.find_group_mut(group_id) else {
+        let Some(group) = self.groups.get_mut(group_id) else {
             return false;
         };
         if group.name == name {
@@ -167,7 +157,7 @@ impl Workspace {
         color: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let Some(group) = self.find_group_mut(group_id) else {
+        let Some(group) = self.groups.get_mut(group_id) else {
             return;
         };
         if group.color == color {
@@ -179,7 +169,7 @@ impl Workspace {
 
     /// Toggle the group's collapsed flag in the left dock.
     pub(crate) fn toggle_group_collapse(&mut self, group_id: GroupId, cx: &mut Context<Self>) {
-        let Some(group) = self.find_group_mut(group_id) else {
+        let Some(group) = self.groups.get_mut(group_id) else {
             return;
         };
         group.is_collapsed = !group.is_collapsed;
@@ -191,8 +181,7 @@ impl Workspace {
     /// tab-order pool. No data loss — only the visual grouping
     /// disappears.
     pub(crate) fn delete_group(&mut self, group_id: GroupId, cx: &mut Context<Self>) {
-        let existed = self.groups.iter().any(|g| g.id == group_id);
-        if !existed {
+        if !self.groups.remove(group_id) {
             return;
         }
         for project in self.projects.iter_mut() {
@@ -200,7 +189,6 @@ impl Workspace {
                 project.group_id = None;
             }
         }
-        self.groups.retain(|g| g.id != group_id);
         self.mutate_durable(cx, |_, _| {});
     }
 
@@ -216,7 +204,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if let Some(gid) = target
-            && !self.groups.iter().any(|g| g.id == gid)
+            && !self.groups.contains(gid)
         {
             return;
         }

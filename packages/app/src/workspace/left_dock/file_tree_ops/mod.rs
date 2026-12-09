@@ -420,7 +420,7 @@ impl Workspace {
 mod navigation;
 mod reload;
 mod walker;
-use walker::walk_into;
+use walker::TreeWalk;
 pub(in crate::workspace) use walker::{VisibleEntry, build_status_index, repo_status_index};
 
 /// True if any path in `ev` lies *outside* a `.git/` directory.

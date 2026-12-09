@@ -117,7 +117,7 @@ impl Workspace {
         target: GroupId,
         cx: &mut Context<Self>,
     ) {
-        if !self.groups.iter().any(|g| g.id == target) {
+        if !self.groups.contains(target) {
             return;
         }
         let Some(from_group_old) = self.projects.get(from).map(|p| p.group_id) else {
@@ -165,7 +165,7 @@ impl Workspace {
         if matches!(before, TopRow::Group(id) if id == from) {
             return;
         }
-        if !self.groups.iter().any(|g| g.id == from) {
+        if !self.groups.contains(from) {
             return;
         }
         if !self.top_row_exists(before) {
@@ -197,7 +197,7 @@ impl Workspace {
             .into_iter()
             .map(|row| match row {
                 super::project_order::TopRow::Group { group, .. } => {
-                    TopRow::Group(self.groups[group].id)
+                    TopRow::Group(self.groups.at(group).id)
                 }
                 super::project_order::TopRow::UngroupedProject(project) => {
                     TopRow::Project(self.projects[project].id)
@@ -209,7 +209,7 @@ impl Workspace {
     /// Whether `row` corresponds to a live group or an ungrouped project.
     fn top_row_exists(&self, row: TopRow) -> bool {
         match row {
-            TopRow::Group(id) => self.groups.iter().any(|g| g.id == id),
+            TopRow::Group(id) => self.groups.contains(id),
             TopRow::Project(id) => self.projects.get(id).is_some_and(|p| p.group_id.is_none()),
         }
     }
@@ -221,7 +221,7 @@ impl Workspace {
             let order = i as u32;
             match row {
                 TopRow::Group(id) => {
-                    if let Some(g) = self.groups.iter_mut().find(|g| g.id == *id) {
+                    if let Some(g) = self.groups.get_mut(*id) {
                         g.tab_order = order;
                     }
                 }

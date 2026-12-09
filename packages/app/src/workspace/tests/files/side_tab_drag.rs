@@ -160,7 +160,8 @@ async fn a_side_file_is_dragged_into_a_pane_of_the_tabs(cx: &mut TestAppContext)
         (runtime.focused_pane_id, runtime.side.tabs()[0].pane)
     });
     act(&f, cx, |ws, window, cx| {
-        ws.main_area.pane_drop_hover = Some((shell, DropHalf::East));
+        ws.main_area
+            .set_pane_drop_hover(Some((shell, DropHalf::East)));
         ws.drop_tab_onto_pane(a, shell, window, cx);
     });
     f.1.read_with(cx, |ws, _| {
@@ -170,6 +171,6 @@ async fn a_side_file_is_dragged_into_a_pane_of_the_tabs(cx: &mut TestAppContext)
         assert_eq!(runtime.tabs[0].layout.pane_ids(), [shell, file_pane]);
         assert_eq!(runtime.focused_pane_id, file_pane);
         assert!(!ws.keyboard_is_aside());
-        assert!(ws.main_area.pane_drop_hover.is_none());
+        assert!(ws.main_area.pane_drop_hover().is_none());
     });
 }

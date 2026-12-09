@@ -398,7 +398,8 @@ async fn drop_tab_onto_pane_keeps_committed_preview_and_restores_refused_merge(
     in_window(wh, &ws, cx, |ws, window, cx| {
         // Hover-preview tab 0, then drop the dragged tab onto tab 0's pane.
         ws.switch_tab_for_drag_preview(0, cx);
-        ws.main_area.pane_drop_hover = Some((target_pane, DropHalf::East));
+        ws.main_area
+            .set_pane_drop_hover(Some((target_pane, DropHalf::East)));
         let onto = ws.active_runtime().focused_pane_id;
         ws.drop_tab_onto_pane(dragged_id, onto, window, cx);
     });
@@ -424,7 +425,8 @@ async fn drop_tab_onto_pane_keeps_committed_preview_and_restores_refused_merge(
     in_window(wh, &ws, cx, |ws, window, cx| {
         ws.switch_tab_for_drag_preview(0, cx);
         // A pane id that exists in no tab — `merge_tab_into_pane` bails.
-        ws.main_area.pane_drop_hover = Some((PaneId(u64::MAX), DropHalf::East));
+        ws.main_area
+            .set_pane_drop_hover(Some((PaneId(u64::MAX), DropHalf::East)));
         let onto = ws.active_runtime().focused_pane_id;
         ws.drop_tab_onto_pane(dragged_id, onto, window, cx);
     });

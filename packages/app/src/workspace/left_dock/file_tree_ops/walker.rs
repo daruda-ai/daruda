@@ -80,86 +80,67 @@ pub(in crate::workspace) fn build_status_index(
         .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn walk_into(
-    tree: &FileTree,
-    parent_id: EntryId,
-    parent_depth: usize,
-    status_index: &HashMap<PathBuf, char>,
-    keyboard_focus: Option<EntryId>,
-    gitignore: Option<&GitignoreSet>,
-    show_hidden: bool,
-    out: &mut Vec<VisibleEntry>,
-) {
-    let emit_self = parent_id != tree.root_id;
-    if emit_self && let Some(entry) = tree.entry(parent_id) {
-        out.push(visible_from(
-            entry,
-            tree,
-            parent_depth,
-            status_index,
-            keyboard_focus,
-            gitignore,
-        ));
-    }
-    let child_depth = if emit_self {
-        parent_depth + 1
-    } else {
-        parent_depth
-    };
-    let parent_expanded = parent_id == tree.root_id || tree.is_expanded(parent_id);
-    if !parent_expanded {
-        return;
-    }
-    for child in tree.child_entries(parent_id) {
-        if !show_hidden && child.is_hidden {
-            continue;
-        }
-        if child.kind.is_dir() {
-            walk_into(
-                tree,
-                child.id,
-                child_depth,
-                status_index,
-                keyboard_focus,
-                gitignore,
-                show_hidden,
-                out,
-            );
-        } else {
-            out.push(visible_from(
-                child,
-                tree,
-                child_depth,
-                status_index,
-                keyboard_focus,
-                gitignore,
-            ));
-        }
-    }
+/// What a flatten reads: the same for every directory it descends into.
+pub(super) struct TreeWalk<'a> {
+    pub tree: &'a FileTree,
+    pub status_index: &'a HashMap<PathBuf, char>,
+    pub keyboard_focus: Option<EntryId>,
+    pub gitignore: Option<&'a GitignoreSet>,
+    pub show_hidden: bool,
 }
 
-pub(super) fn visible_from(
-    entry: &Entry,
-    tree: &FileTree,
-    depth: usize,
-    status_index: &HashMap<PathBuf, char>,
-    keyboard_focus: Option<EntryId>,
-    gitignore: Option<&GitignoreSet>,
-) -> VisibleEntry {
-    let is_ignored = gitignore
-        .map(|g| g.is_ignored(&tree.root.join(&entry.path), entry.kind.is_dir()))
-        .unwrap_or(false);
-    VisibleEntry {
-        entry_id: entry.id,
-        path: entry.path.clone(),
-        name: entry.name.clone(),
-        kind: entry.kind,
-        is_symlink: entry.is_symlink,
-        is_ignored,
-        depth,
-        is_expanded: entry.kind.is_dir() && tree.is_expanded(entry.id),
-        is_keyboard_focused: keyboard_focus == Some(entry.id),
-        git_status: status_index.get(&entry.path).copied(),
+impl TreeWalk<'_> {
+    /// Every visible row under the tree's root, in display order.
+    pub(super) fn flatten(&self) -> Vec<VisibleEntry> {
+        let mut out = Vec::new();
+        self.walk_into(self.tree.root_id, 0, &mut out);
+        out
+    }
+
+    fn walk_into(&self, parent_id: EntryId, parent_depth: usize, out: &mut Vec<VisibleEntry>) {
+        let tree = self.tree;
+        let emit_self = parent_id != tree.root_id;
+        if emit_self && let Some(entry) = tree.entry(parent_id) {
+            out.push(self.visible_from(entry, parent_depth));
+        }
+        let child_depth = if emit_self {
+            parent_depth + 1
+        } else {
+            parent_depth
+        };
+        let parent_expanded = parent_id == tree.root_id || tree.is_expanded(parent_id);
+        if !parent_expanded {
+            return;
+        }
+        for child in tree.child_entries(parent_id) {
+            if !self.show_hidden && child.is_hidden {
+                continue;
+            }
+            if child.kind.is_dir() {
+                self.walk_into(child.id, child_depth, out);
+            } else {
+                out.push(self.visible_from(child, child_depth));
+            }
+        }
+    }
+
+    fn visible_from(&self, entry: &Entry, depth: usize) -> VisibleEntry {
+        let tree = self.tree;
+        let is_ignored = self
+            .gitignore
+            .map(|g| g.is_ignored(&tree.root.join(&entry.path), entry.kind.is_dir()))
+            .unwrap_or(false);
+        VisibleEntry {
+            entry_id: entry.id,
+            path: entry.path.clone(),
+            name: entry.name.clone(),
+            kind: entry.kind,
+            is_symlink: entry.is_symlink,
+            is_ignored,
+            depth,
+            is_expanded: entry.kind.is_dir() && tree.is_expanded(entry.id),
+            is_keyboard_focused: self.keyboard_focus == Some(entry.id),
+            git_status: self.status_index.get(&entry.path).copied(),
+        }
     }
 }

@@ -9,7 +9,7 @@ use crate::lane::availability::LaneAvailability;
 use crate::ui::diff_editor::{DiffColors, build_diff_editor_model};
 use crate::workspace::Workspace;
 use crate::workspace::main_area::file_view_pane::{
-    DiffSource, FileOrigin, FileViewMode, PaneFileContent, PaneFileView,
+    DiffSource, FileOpen, FileOrigin, FileViewMode, PaneFileContent, PaneFileView,
 };
 use crate::workspace::main_area::open_plan::{GroupFacts, OpenFacts, OpenPlan, plan_open};
 use crate::workspace::main_area::pane::FileContent;
@@ -118,16 +118,6 @@ fn apply_pending_file_viewer_scroll_without_window(
             fc.view.clear_pending_scroll_line();
         }
     }
-}
-
-/// A file to show: what `open_file_pane` settled before choosing its tab.
-struct FileOpen {
-    origin: FileOrigin,
-    path: PathBuf,
-    source: DiffSource,
-    live_status: Option<char>,
-    /// The mode asked for; the one shown depends on the file.
-    mode: FileViewMode,
 }
 
 impl Workspace {
@@ -542,11 +532,10 @@ impl Workspace {
     ) -> PaneId {
         let entry = intent.pane_entry();
         let pane = self.create_file_pane(
-            open.origin,
-            open.path.clone(),
-            open.source.clone(),
-            open.live_status,
-            FileViewMode::effective_for_path(open.mode, &open.path),
+            FileOpen {
+                mode: FileViewMode::effective_for_path(open.mode, &open.path),
+                ..open.clone()
+            },
             window,
             cx,
         );

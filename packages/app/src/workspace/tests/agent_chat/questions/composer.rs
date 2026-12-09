@@ -1200,7 +1200,7 @@ fn show_question_tab(ws: &Entity<Workspace>, vcx: &mut VisualTestContext) {
             let runtime = ws.active_runtime_mut();
             let last_tab = runtime.tabs.len() - 1;
             runtime.tabs.activate(last_tab, TabHistory::Skip);
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
             cx.notify();
         })
     });

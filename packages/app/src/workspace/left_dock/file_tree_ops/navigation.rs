@@ -15,7 +15,7 @@ use crate::workspace::Workspace;
 use crate::workspace::main_area::file_view_pane::FileViewMode;
 use crate::workspace::main_area::tab_ops::OpenIntent;
 
-use super::{VisibleEntry, build_status_index, walk_into};
+use super::{TreeWalk, VisibleEntry, build_status_index};
 
 impl Workspace {
     /// Open `path` in a new tab as a `PaneContent::File` viewer (Raw by
@@ -114,18 +114,14 @@ impl Workspace {
             None
         };
 
-        let mut out = Vec::new();
-        walk_into(
+        TreeWalk {
             tree,
-            tree.root_id,
-            0,
-            &status_index,
+            status_index: &status_index,
             keyboard_focus,
             gitignore,
-            self.mirrors.files_show_hidden,
-            &mut out,
-        );
-        out
+            show_hidden: self.mirrors.files_show_hidden,
+        }
+        .flatten()
     }
 
     /// Persist the flipped `left_dock.files_show_hidden`. The settings

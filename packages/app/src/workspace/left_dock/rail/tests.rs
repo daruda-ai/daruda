@@ -61,7 +61,7 @@ async fn project_and_group_folding_preserve_the_active_pane_and_input(
         (
             workspace.active,
             workspace.active_runtime().focused_pane_id,
-            workspace.groups[0].id,
+            workspace.groups.at(0).id,
         )
     });
     let project_selector = Box::leak(format!("rail-project-{}", active.project).into_boxed_str());

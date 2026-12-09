@@ -122,7 +122,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let pane_ids: Vec<PaneId> = self.active_runtime().panes.iter().map(|p| p.id).collect();
-        self.main_area.pane_drop_hover = None;
+        // Quiet: this path has never notified; the close that empties the
+        // lane repaints it.
+        self.main_area.take_pane_drop_hover();
         self.drop_panes(self.active, &pane_ids, window, cx);
         *self.active_runtime_mut() = crate::workspace::LaneRuntime::default();
         // Emptying a lane is a durable change that must survive restart, so
@@ -222,7 +224,7 @@ impl Workspace {
         self.active_runtime_mut().side.set_zoomed(false);
         // Drop any in-flight drag hover so a stale half-fill overlay does
         // not linger on the newly-activated tab. The caller's notify covers it.
-        self.main_area.pane_drop_hover = None;
+        self.main_area.take_pane_drop_hover();
         Some(self.active_runtime().tabs[index].last_focused_pane)
     }
 

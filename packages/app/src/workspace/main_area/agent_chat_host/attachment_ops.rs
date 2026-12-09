@@ -18,7 +18,7 @@ pub(in crate::workspace) enum AttachmentSubmitOutcome {
 impl Workspace {
     fn composer_attachments_changed(&mut self, cx: &mut Context<Self>) {
         self.sync_question_marks(cx);
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         cx.notify();
     }
     #[cfg(feature = "screenshot")]

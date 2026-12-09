@@ -58,7 +58,7 @@ impl GroupSelectModal {
         };
         opts.push(SelectOption::new(UNGROUPED_VALUE, ungrouped_label));
 
-        for g in &workspace.groups {
+        for g in workspace.groups.iter() {
             let value = SharedString::from(g.id.to_string());
             let label = if current == Some(g.id) {
                 SharedString::from(format!("{}{current_suffix}", g.name))

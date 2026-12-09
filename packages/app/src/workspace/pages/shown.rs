@@ -46,7 +46,7 @@ impl Workspace {
         }
         self.mutate_durable(cx, |ws, _| {
             ws.workspace_page.0 = page.map(|page| ws.page_state(page));
-            ws.main_area.pending_resize = true;
+            ws.main_area.request_resize();
         });
         self.page_visibility_changed(old, page, cx);
         cx.notify();

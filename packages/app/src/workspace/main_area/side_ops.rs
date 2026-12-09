@@ -122,7 +122,7 @@ impl Workspace {
         } else {
             self.active_runtime_mut().side.set_zoomed(false);
         }
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         self.resize_all_tabs(window, cx);
         self.focus_side_group(window, cx);
         self.refresh_pane_dimming(cx);

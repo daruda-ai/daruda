@@ -125,7 +125,7 @@ impl Workspace {
         }
         self.docks.left.update(cx, |d, _| d.is_open = expanded);
         self.docks.left_view = daruda_store::project::LeftDockView::Lanes;
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         let snap = self.prepare_left_dock_snapshot(cx);
         self.docks.left.update(cx, |d, cx| {
             d.stage(DockSnapshot::Left(Box::new(snap)));

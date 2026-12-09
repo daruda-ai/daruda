@@ -92,11 +92,7 @@ fn protocol_notices_preserve_delivery_order_without_ending_the_turn() {
                 ..Default::default()
             },
             agent,
-            PathBuf::from("."),
-            None,
-            Vec::new(),
-            None,
-            Vec::new(),
+            SessionRequest::new(PathBuf::from(".")),
             command_rx,
             event_tx,
             Parks::default(),

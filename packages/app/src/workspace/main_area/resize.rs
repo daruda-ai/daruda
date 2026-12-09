@@ -79,12 +79,12 @@ impl Workspace {
         }
 
         if any_measured {
-            self.main_area.pending_resize = false;
+            self.main_area.settle_resize();
         } else {
             // No pane could be measured (e.g. text system not ready
             // yet). Defer until the next window bounds notification
             // so we don't leave panes at their default 80×24.
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
             cx.notify();
         }
     }

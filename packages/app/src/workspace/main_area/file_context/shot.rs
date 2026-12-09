@@ -1,7 +1,7 @@
 //! Isolated file-input states for whole-window visual verification.
 
 use super::super::{
-    file_view_pane::{DiffSource, FileOrigin, FileViewMode, PaneFileContent},
+    file_view_pane::{DiffSource, FileOpen, FileOrigin, FileViewMode, PaneFileContent},
     pane::TabEntry,
     pane_tree::PaneLayout,
 };
@@ -95,11 +95,13 @@ impl Workspace {
             targets.push(id);
         }
         let mut pane = self.create_file_pane(
-            FileOrigin::Reference,
-            root.join(SAMPLE_FILE),
-            DiffSource::WorkingTree,
-            None,
-            FileViewMode::Raw,
+            FileOpen {
+                origin: FileOrigin::Reference,
+                path: root.join(SAMPLE_FILE),
+                source: DiffSource::WorkingTree,
+                live_status: None,
+                mode: FileViewMode::Raw,
+            },
             window,
             cx,
         );
@@ -138,7 +140,7 @@ impl Workspace {
             dock.open();
             cx.notify();
         });
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         let position = Point::new(px(MENU_X), px(MENU_Y));
         match shot {
             FileInputShot::Menu => self.open_file_reference_menu(id, position, window, cx),

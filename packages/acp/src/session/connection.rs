@@ -61,21 +61,21 @@ pub(super) async fn with_connect_timeout<T>(
 /// [`AcpAgent`]) so tests can wire an in-process fake agent — an SDK
 /// `Agent.v1()` implements `ConnectTo<Client>` too — and drive this exact
 /// code path deterministically, dispatch semantics included.
-// Internal connection state threaded through one call — bundling wraps callers more than it saves.
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_connection(
     capabilities: ClientCapabilitiesView,
     agent: impl ConnectTo<Client> + 'static,
-    cwd: PathBuf,
-    initial_model: Option<String>,
-    initial_modes: Vec<String>,
-    resume: impl Into<SessionResume>,
-    mcp_servers: Vec<McpServer>,
+    request: SessionRequest,
     command_rx: UnboundedReceiver<Command>,
     event_tx: UnboundedSender<AcpEvent>,
     parks: Parks,
 ) -> Result<(), AcpClientError> {
-    let resume = resume.into();
+    let SessionRequest {
+        cwd,
+        initial_model,
+        initial_modes,
+        resume,
+        mcp_servers,
+    } = request;
     let notif_tx = event_tx.clone();
     let perm_event_tx = event_tx.clone();
     let next_permission_id = Arc::new(AtomicU64::new(0));

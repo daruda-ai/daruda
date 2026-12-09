@@ -85,11 +85,7 @@ async fn start_session() -> Session {
     let task = smol::spawn(run_connection(
         ClientCapabilitiesView::default(),
         agent,
-        PathBuf::from("."),
-        None,
-        Vec::new(),
-        None,
-        Vec::new(),
+        SessionRequest::new(PathBuf::from(".")),
         command_rx,
         event_tx,
         parks,

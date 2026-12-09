@@ -185,12 +185,13 @@ impl Workspace {
         let active_project = self.projects.get(self.active.project).map(|p| p.uuid);
         let active_lane = active_project.map(|_| self.active.lane);
 
+        let (groups, next_group_id) = self.groups.to_disk();
         let workspace = WorkspaceState {
             schema_version: WORKSPACE_SCHEMA_VERSION,
             uuid: self.uuid,
             project_ids,
             project_overrides,
-            groups: self.groups.clone(),
+            groups,
             session_titles: self.agent_usage.usage_by_account.session_titles().to_vec(),
             active_project,
             active_lane,
@@ -220,7 +221,7 @@ impl Workspace {
             flow_detail: self.flow_detail_target(cx),
             window_open_policy: self.window_open_policy,
             pull_requests: self.pages.pull_requests.layout_record(),
-            next_group_id: self.next_group_id,
+            next_group_id,
             project_tabs,
         };
 

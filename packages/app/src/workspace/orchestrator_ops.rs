@@ -263,7 +263,7 @@ impl Workspace {
             .activate(index, TabHistory::Skip);
         // Remembered, not dropped: hiding restores it.
         self.orchestrator.zoom_to_restore = self.main_area.take_zoomed_pane();
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         self.set_focused_pane(id, window, cx);
         self.ensure_bottom_dock_open(cx);
         self.activate_bottom_input(cx);
@@ -274,7 +274,7 @@ impl Workspace {
             .read(cx)
             .focus_handle(cx)
             .focus(window, cx);
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         cx.notify();
         true
     }
@@ -331,7 +331,7 @@ impl Workspace {
                 .take()
                 .filter(|zoomed| *zoomed != id),
         );
-        self.main_area.pane_drop_hover = None;
+        self.clear_pane_drop_hover(cx);
         if was_focused {
             let focused = self.active_runtime().focused_pane_id;
             if restore_focus && self.has_focused_pane() {
@@ -351,7 +351,7 @@ impl Workspace {
                 }
             }
         }
-        self.main_area.pending_resize = true;
+        self.main_area.request_resize();
         cx.notify();
     }
 

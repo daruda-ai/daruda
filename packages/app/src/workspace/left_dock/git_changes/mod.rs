@@ -468,7 +468,6 @@ fn conflict_banner(count: usize) -> impl IntoElement {
 // Directory group header — chevron, dir name, per-dir stage checkbox
 // ----------------------------------------------------------------
 
-#[allow(clippy::too_many_arguments)]
 fn dir_header(
     dir_idx: usize,
     row: &GitDirHeaderRow,

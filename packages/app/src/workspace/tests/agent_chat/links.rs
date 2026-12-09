@@ -3,6 +3,7 @@ use super::*;
 
 #[gpui::test]
 async fn rendered_chat_links_open_outside_files_as_read_only_references(cx: &mut TestAppContext) {
+    use crate::workspace::main_area::agent_chat_host::agent_chat_ops::LaneCwds;
     use crate::workspace::main_area::file_view_pane::FileOrigin;
     use daruda_chat::view::AgentSessionStatus;
     use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext};
@@ -29,7 +30,7 @@ async fn rendered_chat_links_open_outside_files_as_read_only_references(cx: &mut
                 let pane = ws
                     .insert_agent_chat_pane(
                         daruda_config::AgentDefinition::claude_default().id,
-                        (Some(cwd), None, None),
+                        LaneCwds::local(cwd),
                         daruda_config::ModeChoice::FollowDefault,
                         window,
                         cx,

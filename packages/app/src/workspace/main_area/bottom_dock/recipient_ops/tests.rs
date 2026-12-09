@@ -26,11 +26,14 @@ async fn file_review_input_switch_preserves_the_file_and_each_draft(cx: &mut Tes
                 );
                 let root = ws.active_lane().expect("lane").path.clone();
                 let file = ws.create_file_pane(
-                    crate::workspace::main_area::file_view_pane::FileOrigin::Lane,
-                    root.join("review.rs"),
-                    crate::workspace::main_area::file_view_pane::DiffSource::WorkingTree,
-                    None,
-                    crate::workspace::main_area::file_view_pane::FileViewMode::Raw,
+                    crate::workspace::main_area::file_view_pane::FileOpen {
+                        origin: crate::workspace::main_area::file_view_pane::FileOrigin::Lane,
+                        path: root.join("review.rs"),
+                        source:
+                            crate::workspace::main_area::file_view_pane::DiffSource::WorkingTree,
+                        live_status: None,
+                        mode: crate::workspace::main_area::file_view_pane::FileViewMode::Raw,
+                    },
                     window,
                     cx,
                 );

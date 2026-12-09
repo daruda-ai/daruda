@@ -1,6 +1,6 @@
 //! `rebuild_layout`: materializes a serialized pane tree into live panes.
 
-use crate::workspace::main_area::file_view_pane::{DiffSource, FileOrigin};
+use crate::workspace::main_area::file_view_pane::{DiffSource, FileOpen, FileOrigin};
 use std::collections::HashMap;
 
 use daruda_store::project::PaneCwd;
@@ -146,11 +146,13 @@ impl Workspace {
                             FileOrigin::Lane
                         };
                         self.create_file_pane(
-                            origin,
-                            fc.path.clone(),
-                            DiffSource::from_serialized(fc),
-                            None,
-                            deserialize_view_mode(fc.view_mode),
+                            FileOpen {
+                                origin,
+                                path: fc.path.clone(),
+                                source: DiffSource::from_serialized(fc),
+                                live_status: None,
+                                mode: deserialize_view_mode(fc.view_mode),
+                            },
                             window,
                             cx,
                         )

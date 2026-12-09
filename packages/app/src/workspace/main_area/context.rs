@@ -29,7 +29,9 @@ pub(in crate::workspace) struct MainAreaContext {
     /// keyed by `LaneRef`. The active lane is the entry under
     /// `Workspace::active`; there is no separate active/inactive split.
     pub runtimes: HashMap<LaneRef, LaneRuntime>,
-    pub pending_resize: bool,
+    /// Every pane is resized at the next frame. Private: anything asks with
+    /// [`Self::request_resize`]; only `resize_all_tabs` settles it.
+    pending_resize: bool,
     /// Monotonic counter incremented every time a pane gains focus.
     /// Used by directional navigation (nav.rs) as the tie-breaker.
     pub activity_counter: HashMap<PaneId, u64>,
@@ -53,7 +55,9 @@ pub(in crate::workspace) struct MainAreaContext {
     /// Transient hover target while a Pane header is being dragged:
     /// the pane under the cursor and which half it would split. Single
     /// source of truth for the drop-overlay; `None` = no active hover.
-    pub pane_drop_hover: Option<(PaneId, DropHalf)>,
+    /// Private: a clear that repaints goes through
+    /// `Workspace::clear_pane_drop_hover`.
+    pane_drop_hover: Option<(PaneId, DropHalf)>,
     /// What a tab drag in flight has set — see [`TabDragState`].
     pub tab_drag: TabDragState,
 }
@@ -106,5 +110,49 @@ impl MainAreaContext {
     /// Stand the zoom down, handing back what it was.
     pub(in crate::workspace) fn take_zoomed_pane(&mut self) -> Option<PaneId> {
         self.zoomed_pane_id.take()
+    }
+}
+
+impl MainAreaContext {
+    /// Ask for every pane to be resized at the next frame.
+    pub(in crate::workspace) fn request_resize(&mut self) {
+        self.pending_resize = true;
+    }
+
+    /// Whether a resize was asked for and not yet carried out.
+    pub(in crate::workspace) fn resize_pending(&self) -> bool {
+        self.pending_resize
+    }
+
+    /// The resize asked for was carried out. Only `resize_all_tabs` calls it.
+    pub(super) fn settle_resize(&mut self) {
+        self.pending_resize = false;
+    }
+}
+
+impl MainAreaContext {
+    /// The pane a dragged header or tab is over, and the half it would split.
+    pub(in crate::workspace) fn pane_drop_hover(&self) -> Option<(PaneId, DropHalf)> {
+        self.pane_drop_hover
+    }
+
+    /// Point the drop overlay at `hover`; `true` when that changed it, so
+    /// the caller notifies only then.
+    pub(in crate::workspace) fn set_pane_drop_hover(
+        &mut self,
+        hover: Option<(PaneId, DropHalf)>,
+    ) -> bool {
+        if self.pane_drop_hover == hover {
+            return false;
+        }
+        self.pane_drop_hover = hover;
+        true
+    }
+
+    /// Take the drop overlay down, handing back what it was. Does not
+    /// notify: a caller with nothing else to repaint uses
+    /// `Workspace::clear_pane_drop_hover` instead.
+    pub(in crate::workspace) fn take_pane_drop_hover(&mut self) -> Option<(PaneId, DropHalf)> {
+        self.pane_drop_hover.take()
     }
 }

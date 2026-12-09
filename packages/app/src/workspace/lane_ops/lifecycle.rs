@@ -9,6 +9,8 @@ use super::{CreateWorktreePlan, FinalizeError, RemoveWorktreePlan, git_repo_root
 use crate::lane::availability::LaneAvailability;
 use crate::workspace::LaneRuntime;
 use crate::workspace::Workspace;
+use crate::workspace::left_dock::projects::merge_modal::MergeSource;
+use crate::workspace::main_area::agent_chat_host::agent_chat_ops::LaneCwds;
 use crate::workspace::main_area::pane;
 use crate::workspace::main_area::pane_tree::PaneId;
 
@@ -228,9 +230,7 @@ impl Workspace {
         // than connecting; every other launch shape resolves to `Local`.
         let pane = self.create_new_agent_chat_pane(
             agent_id,
-            Some(plan.new_path.clone()),
-            None,
-            None,
+            LaneCwds::local(plan.new_path.clone()),
             chat.mode,
             window,
             cx,
@@ -459,24 +459,19 @@ impl Workspace {
     /// git worktrees with a branch in the *source's* project, not the
     /// active one (lane ids collide across projects). With no target the
     /// user gets an info toast instead of an empty modal.
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::workspace) fn open_merge_lane_modal(
         &mut self,
-        source: LaneRef,
-        branch: String,
-        base_ref: Option<String>,
-        source_path: std::path::PathBuf,
-        source_repo_root: std::path::PathBuf,
+        source: MergeSource,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         use crate::workspace::left_dock::projects::merge_modal::{MergeModal, TargetOption};
         let target_options: Vec<TargetOption> = self
-            .project_for(source.project)
+            .project_for(source.lane.project)
             .map(|p| p.lanes.as_slice())
             .unwrap_or(&[])
             .iter()
-            .filter(|w| w.id != source.lane)
+            .filter(|w| w.id != source.lane.lane)
             .filter_map(|w| match &w.kind {
                 daruda_store::project::LaneKind::Git {
                     branch: Some(b), ..
@@ -503,22 +498,9 @@ impl Workspace {
 
         let workspace_weak = cx.weak_entity();
         crate::workspace::dialog_helpers::open_form_modal(
-            crate::surface::strings::modal::merge_title(&branch),
+            crate::surface::strings::modal::merge_title(&source.branch),
             None,
-            move |window, cx| {
-                MergeModal::new(
-                    source.project,
-                    source.lane,
-                    branch,
-                    source_path,
-                    source_repo_root,
-                    target_options,
-                    base_ref,
-                    workspace_weak,
-                    window,
-                    cx,
-                )
-            },
+            move |window, cx| MergeModal::new(source, target_options, workspace_weak, window, cx),
             window,
             cx,
         );

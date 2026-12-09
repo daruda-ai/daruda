@@ -45,11 +45,9 @@ impl Workspace {
                 let visible = individual
                     && project.is_some_and(|project| {
                         !project.is_collapsed
-                            && !project.group_id.is_some_and(|group| {
-                                self.groups
-                                    .iter()
-                                    .any(|entry| entry.id == group && entry.is_collapsed)
-                            })
+                            && !project
+                                .group_id
+                                .is_some_and(|group| self.groups.is_collapsed(group))
                     });
                 (*target, self.lane_pane_snapshots(*target, acp, visible, cx))
             })
@@ -142,7 +140,7 @@ impl Workspace {
             .is_some_and(|zoomed| zoomed != pane)
         {
             self.main_area.set_zoomed_pane(None);
-            self.main_area.pending_resize = true;
+            self.main_area.request_resize();
         }
         self.set_focused_pane(pane, window, cx);
         if let Some(tab) = self.active_tab_mut() {
