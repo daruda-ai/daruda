@@ -9,6 +9,7 @@ use crate::remote_channel::{
 };
 use crate::settings_store::SettingsStore;
 use crate::surface::strings as s;
+use daruda_config::remote::ChannelKind;
 use daruda_store::inbox::{
     ChannelKey, CommitError, Committed, InboxId, InboxMachine, InboxRejected, InboxStore,
 };
@@ -109,6 +110,15 @@ async fn finish_claim(
     })
 }
 
+/// Slack and Discord reserve `/` for their own commands, so `!` stands in
+/// for it there; Telegram delivers `/` as typed and `!` as plain text.
+fn command_text(kind: ChannelKind, text: &str) -> String {
+    match (kind, text.strip_prefix('!')) {
+        (ChannelKind::Slack | ChannelKind::Discord, Some(command)) => format!("/{command}"),
+        _ => text.to_owned(),
+    }
+}
+
 fn dispatch_claimed(
     id: &str,
     generation: uuid::Uuid,
@@ -123,11 +133,10 @@ fn dispatch_claimed(
     if !connection.config.accepts(&incoming.sender) {
         return None;
     }
+    let kind = connection.config.kind;
     let routed = match &incoming.kind {
         IncomingKind::Message { text, reply_to } => {
-            let text = text
-                .strip_prefix('!')
-                .map_or_else(|| text.clone(), |command| format!("/{command}"));
+            let text = command_text(kind, text);
             match route::route_message(id, bot, text, reply_to.as_ref(), cx)? {
                 Ok(routed) => routed,
                 Err(answer) => return Some(answer),
@@ -162,6 +171,41 @@ fn dispatch_claimed(
             .note_tap(data, message_id.clone(), managed);
     }
     Some(effect)
+}
+
+/// Answer a claimed tap that came to nothing, such as one on an unpaired
+/// channel, so its button stops waiting.
+async fn release_unserved_tap(
+    id: &str,
+    bot: &Arc<BotSession>,
+    incoming: &IncomingKind,
+    cx: &mut gpui::AsyncApp,
+) {
+    let IncomingKind::Callback {
+        receipt: Some(receipt),
+        ..
+    } = incoming
+    else {
+        return;
+    };
+    let kind = cx.update(|cx| {
+        cx.global::<RemoteChannels>()
+            .connections
+            .get(id)
+            .map(|connection| connection.config.kind)
+    });
+    let Some(kind) = kind else {
+        return;
+    };
+    let credentials = bot.credentials.clone();
+    let receipt = receipt.clone();
+    let result = cx
+        .background_executor()
+        .spawn(async move { transport::release_tap(kind, &credentials, &receipt) })
+        .await;
+    if let Err(error) = result {
+        remote_channel::log_error("Remote tap release failed", &error, "remote.tap.release");
+    }
 }
 
 /// The pairing confirmation, saying who else reads the conversation.
@@ -323,6 +367,7 @@ async fn serve<F: Future<Output = ClaimResult>>(
     }
     let effect = cx.update(|cx| dispatch_claimed(id, generation, &bot, &incoming, cx));
     let Some(effect) = effect else {
+        release_unserved_tap(id, &bot, &incoming.kind, cx).await;
         return Served::Done;
     };
     let effect = effect.settled().await;

@@ -73,6 +73,12 @@ pub(crate) fn answer_tap(credentials: &Credentials, receipt: &str, label: &str) 
         .map_err(|error| TransportError::Message(error.to_string()))
 }
 
+/// Answer the tap `receipt` names with no toast.
+pub(crate) fn release_tap(credentials: &Credentials, receipt: &str) -> Result<()> {
+    client::answer_callback(&credentials.bot, receipt, None)
+        .map_err(|error| TransportError::Message(error.to_string()))
+}
+
 /// The chat a recipient names. Telegram's chat id is both its person and its
 /// conversation.
 fn chat_id(recipient: &RemoteRecipient) -> std::result::Result<i64, String> {

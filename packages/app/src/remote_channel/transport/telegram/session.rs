@@ -15,7 +15,9 @@ use super::client::{self, ClientError, Update, UpdateKind};
 use super::{POLL_TIMEOUT_SECS, log_unauthorized_inbound, update_trace};
 use crate::remote_channel::backoff::ErrorBackoff;
 use crate::remote_channel::trace;
-use crate::remote_channel::transport::{Credentials, Delivered, Incoming, IncomingKind, Result};
+use crate::remote_channel::transport::{
+    Credentials, Delivered, Incoming, IncomingKind, Result, TransportError,
+};
 
 /// How often a wait looks for the claims it waits on, or for an interrupt.
 /// Short: a claim usually lands within milliseconds, and the next poll waits
@@ -35,7 +37,8 @@ const CLAIM_WAIT: Duration = Duration::from_secs(60);
 /// Serve the bot until `interrupt` is raised or the worker is gone.
 /// `claimed` reads the inbox's highest claimed update id; `deliver` says
 /// whether an update was queued for a claim; `ready` runs at the first
-/// answered poll. A failed poll is retried here, paced by [`ErrorBackoff`],
+/// answered poll. A refused tap is answered empty, or its button spins until
+/// Telegram gives up on it. A failed poll is retried here, paced by [`ErrorBackoff`],
 /// so a dropped long poll costs a second, not the worker's reconnect delay.
 pub(crate) fn session(
     credentials: &Credentials,
@@ -49,10 +52,14 @@ pub(crate) fn session(
         claimed,
         deliver,
         ready,
+        |receipt| {
+            if let Err(error) = client::answer_callback(&credentials.bot, receipt, None) {
+                trace::delivery("tap.release_failed", || format!("error={error}"));
+            }
+        },
         |offset, timeout| client::get_updates(&credentials.bot, offset, timeout),
         std::thread::sleep,
-    );
-    Ok(())
+    )
 }
 
 /// [`session`], with the Bot API's `getUpdates` and the passage of time
@@ -62,9 +69,10 @@ fn serve(
     claimed: impl Fn() -> Option<i64>,
     mut deliver: impl FnMut(Incoming) -> Delivered,
     ready: impl FnOnce(),
+    mut release: impl FnMut(&str),
     mut fetch: impl FnMut(i64, u64) -> std::result::Result<Vec<Update>, ClientError>,
     mut sleep: impl FnMut(Duration),
-) {
+) -> Result<()> {
     let mut ready = Some(ready);
     let mut backoff = ErrorBackoff::new();
     let mut cursor = Cursor::default();
@@ -81,6 +89,9 @@ fn serve(
             Ok(updates) => updates,
             Err(error) => {
                 trace::delivery("poll.failed", || format!("offset={offset} error={error}"));
+                if let Some(fault) = lasting_fault(&error) {
+                    return Err(fault);
+                }
                 LogWriter::log(
                     ErrorReport::new("Telegram getUpdates failed")
                         .severity(ErrorSeverity::Info)
@@ -90,7 +101,7 @@ fn serve(
                         .build(),
                 );
                 if !pause(interrupt, backoff.delay(), &mut sleep) {
-                    return;
+                    return Ok(());
                 }
                 continue;
             }
@@ -125,10 +136,19 @@ fn serve(
             let Some(incoming) = incoming(update) else {
                 continue;
             };
+            let receipt = match &incoming.kind {
+                IncomingKind::Callback { receipt, .. } => receipt.clone(),
+                IncomingKind::Message { .. } => None,
+            };
             match deliver(incoming) {
                 Delivered::Queued => queued = Some(update_id),
-                Delivered::Refused => log_unauthorized_inbound(),
-                Delivered::Closed => return,
+                Delivered::Refused => {
+                    log_unauthorized_inbound();
+                    if let Some(receipt) = receipt {
+                        release(&receipt);
+                    }
+                }
+                Delivered::Closed => return Ok(()),
             }
         }
         let caught_up = match queued {
@@ -138,12 +158,27 @@ fn serve(
                 // Polled again from the claims: the unclaimed updates come
                 // back, and the inbox turns their second copies away.
                 Wait::TimedOut => false,
-                Wait::Interrupted => return,
+                Wait::Interrupted => return Ok(()),
             },
         };
         if caught_up {
             cursor.pass(last);
         }
+    }
+    Ok(())
+}
+
+/// A refusal the session's own backoff cannot outwait, handed to the worker
+/// so its status shows it: a token Telegram does not know fails the
+/// connection, and a webhook or a poller outside daruda on the same bot
+/// (409) is retried as the worker retries a dropped connection.
+fn lasting_fault(error: &ClientError) -> Option<TransportError> {
+    match error {
+        ClientError::Api {
+            code: 401 | 404, ..
+        } => Some(TransportError::Rejected(error.to_string())),
+        ClientError::Api { code: 409, .. } => Some(TransportError::Message(error.to_string())),
+        _ => None,
     }
 }
 

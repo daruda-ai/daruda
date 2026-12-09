@@ -84,6 +84,9 @@ impl PreparedPing {
 pub enum TransportError {
     Message(String),
     Closed(u16),
+    /// The channel refused the credentials themselves: reconnecting meets
+    /// the same answer until the user changes them.
+    Rejected(String),
 }
 
 impl std::fmt::Display for TransportError {
@@ -91,6 +94,7 @@ impl std::fmt::Display for TransportError {
         match self {
             Self::Message(message) => f.write_str(message),
             Self::Closed(code) => write!(f, "Gateway closed with code {code}"),
+            Self::Rejected(reason) => write!(f, "Credentials rejected: {reason}"),
         }
     }
 }
@@ -175,6 +179,20 @@ pub(crate) fn answer_tap(
     match kind {
         ChannelKind::Slack | ChannelKind::Discord => Ok(false),
         ChannelKind::Telegram => telegram::answer_tap(credentials, receipt, label),
+    }
+}
+
+/// Answer the tap `receipt` names without a label, for a tap that comes to
+/// nothing: only a channel that answers taps apart from the conversation
+/// leaves the button waiting otherwise.
+pub(crate) fn release_tap(
+    kind: ChannelKind,
+    credentials: &Credentials,
+    receipt: &str,
+) -> Result<()> {
+    match kind {
+        ChannelKind::Slack | ChannelKind::Discord => Ok(()),
+        ChannelKind::Telegram => telegram::release_tap(credentials, receipt),
     }
 }
 

@@ -39,8 +39,12 @@ struct Run {
     /// `fetch <offset> <timeout>` and `claim <id>` lines, as they happened.
     log: Vec<String>,
     handed: Vec<String>,
+    /// The receipts of taps answered without being handed on.
+    released: Vec<String>,
     ready: usize,
     slept: Duration,
+    /// What ended the session, when not an interrupt.
+    fault: Option<TransportError>,
 }
 
 /// Serve `script`'s `getUpdates` answers in turn, then stop. `verdict` is the
@@ -61,7 +65,7 @@ fn serve_script(
         record.borrow_mut().log.push(format!("claim {id}"));
     };
     let mut script = VecDeque::from(script);
-    serve(
+    let outcome = serve(
         &interrupt,
         || claimed.get(),
         |incoming| {
@@ -78,6 +82,7 @@ fn serve_script(
             delivered
         },
         || record.borrow_mut().ready += 1,
+        |receipt| record.borrow_mut().released.push(receipt.to_owned()),
         |offset, timeout| {
             record
                 .borrow_mut()
@@ -95,7 +100,9 @@ fn serve_script(
             }
         },
     );
-    record.into_inner()
+    let mut run = record.into_inner();
+    run.fault = outcome.err();
+    run
 }
 
 fn queued(_: &Incoming) -> Delivered {
@@ -174,6 +181,64 @@ fn a_refused_chat_is_passed_over_without_a_claim() {
     );
     assert_eq!(run.log, ["fetch 5 0", "fetch 6 25"]);
     assert_eq!(run.slept, Duration::ZERO, "nothing to wait for");
+    assert!(
+        run.released.is_empty(),
+        "a message has no button to release"
+    );
+}
+
+/// A tap from a chat that is not the paired one, such as a button left in
+/// the chat paired before, is still answered so it stops spinning.
+#[test]
+fn a_refused_tap_is_answered_without_being_handed_on() {
+    let tap = |update_id, chat_id: i64, callback_id: &str| Update {
+        update_id,
+        kind: UpdateKind::Callback {
+            chat_id,
+            callback_id: callback_id.into(),
+            data: "perm:9:allow".into(),
+            message_id: 8,
+            message_text: "Allow?".into(),
+        },
+    };
+    let run = serve_script(
+        Some(4),
+        vec![Ok(vec![tap(5, 7, "cb-stranger"), tap(6, 42, "cb-paired")])],
+        |incoming| {
+            if incoming.sender.conversation_id == "42" {
+                Delivered::Queued
+            } else {
+                Delivered::Refused
+            }
+        },
+        Foreground::AtOnce,
+    );
+    assert_eq!(run.released, ["cb-stranger"]);
+    assert_eq!(run.log, ["fetch 5 0", "claim 6", "fetch 7 25"]);
+}
+
+/// A refusal the backoff cannot outwait ends the session at once, so the
+/// worker's status shows it instead of staying at connecting: an unknown
+/// token fails the connection, and a webhook on the bot is retried.
+#[test]
+fn a_refused_token_or_a_webhook_ends_the_session() {
+    let api = |code| ClientError::Api {
+        code,
+        description: "refused".into(),
+    };
+    for (code, rejected) in [(401, true), (404, true), (409, false)] {
+        let run = serve_script(Some(9), vec![Err(api(code))], queued, Foreground::AtOnce);
+        assert_eq!(run.log, ["fetch 10 0"], "{code}");
+        assert_eq!(run.ready, 0, "{code}");
+        assert_eq!(
+            matches!(run.fault, Some(TransportError::Rejected(_))),
+            rejected,
+            "{code}"
+        );
+        assert!(run.fault.is_some(), "{code}");
+    }
+    let run = serve_script(Some(9), vec![Err(api(502))], queued, Foreground::AtOnce);
+    assert!(run.fault.is_none(), "a server error is waited out");
 }
 
 /// A failed poll is retried from the same offset after the backoff, and the
@@ -222,12 +287,14 @@ fn an_interrupt_during_the_claim_wait_ends_the_session() {
         || None,
         |_| Delivered::Queued,
         || {},
+        |_| {},
         |offset, _| {
             fetched.push(offset);
             Ok(vec![message(5, 42, "hi")])
         },
         |_| interrupt.store(true, Ordering::SeqCst),
-    );
+    )
+    .unwrap();
     assert_eq!(fetched, [0]);
 }
 

@@ -1434,3 +1434,21 @@ fn a_thread_reply_answers_the_panes_live_question(cx: &mut TestAppContext) {
 }
 
 mod home_tap;
+
+#[test]
+fn only_slack_and_discord_read_a_bang_as_a_slash() {
+    for (kind, text, expected) in [
+        (ChannelKind::Slack, "!new", "/new"),
+        (ChannelKind::Discord, "!new", "/new"),
+        // Telegram has `/` itself, so `!` stays text an agent may read.
+        (
+            ChannelKind::Telegram,
+            "!clear the cache",
+            "!clear the cache",
+        ),
+        (ChannelKind::Telegram, "/new", "/new"),
+        (ChannelKind::Slack, "hello !", "hello !"),
+    ] {
+        assert_eq!(command_text(kind, text), expected, "{kind:?} {text}");
+    }
+}

@@ -8,10 +8,16 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use daruda_store::inbox::InboxReleased;
 
 use super::super::lock;
+
+/// How long a replacement waits out its predecessor's writer before asking
+/// again later. A writer normally drains within a command; one that does
+/// not must not leave the connection connecting with no session behind it.
+const RELEASE_PATIENCE: Duration = Duration::from_secs(30);
 
 /// The writer a connection's workers last opened, and the bot it served.
 struct Opened {
@@ -44,19 +50,31 @@ pub(super) struct Turn<'a>(MutexGuard<'a, Option<Opened>>);
 
 impl Turn<'_> {
     /// Claim `bot`, first waiting out the connection's own last writer on it.
-    /// `None` when `stop` was raised during the wait; the writer is then still
-    /// owed to whoever asks next.
+    /// `None` when `stop` was raised during the wait, or the writer outlasted
+    /// [`RELEASE_PATIENCE`]; the writer is then still owed to whoever asks
+    /// next.
     pub(super) fn claim(
         &mut self,
         lock_root: &std::path::Path,
         bot: &str,
         stop: &AtomicBool,
     ) -> Option<lock::Claim> {
+        self.claim_within(lock_root, bot, stop, RELEASE_PATIENCE)
+    }
+
+    fn claim_within(
+        &mut self,
+        lock_root: &std::path::Path,
+        bot: &str,
+        stop: &AtomicBool,
+        patience: Duration,
+    ) -> Option<lock::Claim> {
         let Some(own) = self.0.take_if(|opened| opened.bot == bot) else {
             return Some(lock::claim(lock_root, bot));
         };
+        let deadline = Instant::now() + patience;
         let claim = lock::reclaim(lock_root, bot, &own.released, || {
-            !stop.load(Ordering::Relaxed)
+            !stop.load(Ordering::Relaxed) && Instant::now() < deadline
         });
         if claim.is_none() {
             *self.0 = Some(own);

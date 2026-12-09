@@ -106,6 +106,30 @@ fn stopping_ends_the_wait_and_leaves_the_writer_to_the_next_asker() {
     assert!(matches!(claim, Some(lock::Claim::Ours { .. })));
 }
 
+/// A predecessor's writer that outlasts the patience is asked about again
+/// later rather than waited on forever, and is never called foreign.
+#[test]
+fn a_writer_that_outlasts_the_patience_is_asked_again_not_called_foreign() {
+    let root = tempfile::tempdir().unwrap();
+    let handoff = Handoff::default();
+    let serving = serve(root.path(), "bot", &handoff);
+    let in_flight = serving.0.clone();
+    drop(serving);
+    let claim = handoff.turn().claim_within(
+        root.path(),
+        "bot",
+        &AtomicBool::new(false),
+        Duration::from_millis(50),
+    );
+    assert!(claim.is_none());
+
+    drop(in_flight);
+    let claim = handoff
+        .turn()
+        .claim(root.path(), "bot", &AtomicBool::new(false));
+    assert!(matches!(claim, Some(lock::Claim::Ours { .. })));
+}
+
 /// The defect this guards: a worker replaced for a new recipient kept its
 /// writer until its blocking transport call returned, and the replacement
 /// read that lease as another daruda's and idled a whole retry delay. Through

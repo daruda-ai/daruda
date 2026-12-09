@@ -244,9 +244,12 @@ pub fn get_updates(token: &str, offset: i64, timeout_s: u64) -> Result<Vec<Updat
         "{}?offset={offset}&timeout={timeout_s}",
         base_url(token, "getUpdates")
     );
+    // An error status keeps its body, so a refused token or a conflicting
+    // webhook surfaces as `Api` with Telegram's own code.
     let response = agent()
         .get(&url)
         .config()
+        .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(timeout_s) + LONG_POLL_MARGIN))
         .build()
         .call()

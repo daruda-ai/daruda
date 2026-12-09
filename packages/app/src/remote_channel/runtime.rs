@@ -198,7 +198,17 @@ pub fn start(
                                 let mut turn = handoff.turn();
                                 let Some(claim) = turn.claim(&lock_root, &credentials.bot, stop)
                                 else {
-                                    return;
+                                    if stop.load(Ordering::SeqCst) {
+                                        return;
+                                    }
+                                    // This connection's previous writer is
+                                    // still draining: ask again after a delay.
+                                    drop(turn);
+                                    if !emit(WorkerPayload::Status(Status::Retrying)) {
+                                        return;
+                                    }
+                                    wait(interrupt);
+                                    continue;
                                 };
                                 match claim {
                                     lock::Claim::Ours { _lock: lease } => {
@@ -333,6 +343,7 @@ pub fn start(
                     if matches!(
                         error,
                         transport::TransportError::Closed(4004 | 4010 | 4011 | 4012 | 4013 | 4014)
+                            | transport::TransportError::Rejected(_)
                     ) {
                         emit(WorkerPayload::Status(Status::Failed));
                         return;
