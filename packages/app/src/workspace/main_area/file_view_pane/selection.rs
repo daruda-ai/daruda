@@ -69,6 +69,14 @@ impl CharSelection {
     }
 }
 
+/// A markdown block press held until a link declines it: the block it
+/// landed on and whether Shift extended the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::workspace) struct BlockPress {
+    pub(in crate::workspace) block_idx: usize,
+    pub(in crate::workspace) shift: bool,
+}
+
 /// File-viewer text-selection drag state, as an enum rather than a
 /// `bool`/`Option` flag pair so only the three valid states are representable.
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -242,37 +250,37 @@ impl PaneFileView {
         false
     }
 
-    /// Markdown block pointer move. `pending` is a press `(block, shift)`
-    /// queued on another block, committed now that the pointer has left it;
+    /// Markdown block pointer move. `pending` is a press queued on another
+    /// block, committed now that the pointer has left it;
     /// the drag then tracks `block_idx`. Returns `true` when state changed.
     pub(in crate::workspace) fn markdown_block_drag_move(
         &mut self,
-        pending: Option<(usize, bool)>,
+        pending: Option<BlockPress>,
         block_idx: usize,
         left_pressed: bool,
     ) -> bool {
         let mut changed = false;
-        if let Some((pending_idx, shift)) = pending {
-            self.handle_block_mouse_down(pending_idx, shift);
+        if let Some(press) = pending {
+            self.handle_block_mouse_down(press.block_idx, press.shift);
             changed = true;
         }
         changed |= self.handle_block_mouse_move(block_idx, left_pressed);
         changed
     }
 
-    /// Markdown block pointer release over `block_idx`. A press `(block,
-    /// shift)` no link consumed is committed (extended to `block_idx` when
+    /// Markdown block pointer release over `block_idx`. A press no link
+    /// consumed is committed (extended to `block_idx` when
     /// released elsewhere), then the drag settles. Returns `true` when state
     /// changed.
     pub(in crate::workspace) fn markdown_block_drag_release(
         &mut self,
-        pending: Option<(usize, bool)>,
+        pending: Option<BlockPress>,
         block_idx: usize,
     ) -> bool {
         let mut changed = false;
-        if let Some((pending_idx, shift)) = pending {
-            self.handle_block_mouse_down(pending_idx, shift);
-            if !shift && pending_idx != block_idx {
+        if let Some(press) = pending {
+            self.handle_block_mouse_down(press.block_idx, press.shift);
+            if !press.shift && press.block_idx != block_idx {
                 self.handle_block_mouse_move(block_idx, true);
             }
             changed = true;

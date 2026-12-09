@@ -22,7 +22,7 @@ pub(in crate::workspace) use daruda_content::diff::{
     parse_diff_hunks, word_diff,
 };
 pub(in crate::workspace) use search_state::FileViewerSearch;
-pub(in crate::workspace) use selection::{CharPos, CharSelection, SelectionDrag};
+pub(in crate::workspace) use selection::{BlockPress, CharPos, CharSelection, SelectionDrag};
 
 use std::path::PathBuf;
 

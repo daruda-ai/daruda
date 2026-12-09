@@ -7,20 +7,14 @@
 use gpui::{App, Context, Global, MouseButton, MouseDownEvent, MouseMoveEvent, prelude::*};
 
 use crate::workspace::Workspace;
-use crate::workspace::main_area::file_view_pane::CharSelection;
-
-#[derive(Clone, Copy)]
-pub(super) struct PendingBlockSelection {
-    block_idx: usize,
-    shift: bool,
-}
+use crate::workspace::main_area::file_view_pane::{BlockPress, CharSelection};
 
 /// Input state that must survive the repaint `InteractiveText` requests on
 /// mouse-down. A link consumes the queued block selection on mouse-up.
 #[derive(Default)]
 struct MarkdownPointerState {
     pressed_button: Option<MouseButton>,
-    pending_block_selection: Option<PendingBlockSelection>,
+    pending_block_selection: Option<BlockPress>,
 }
 
 impl Global for MarkdownPointerState {}
@@ -37,10 +31,10 @@ pub(super) fn take_markdown_mouse_button(cx: &mut App) -> Option<MouseButton> {
 
 pub(super) fn queue_block_selection(block_idx: usize, shift: bool, cx: &mut App) {
     cx.default_global::<MarkdownPointerState>()
-        .pending_block_selection = Some(PendingBlockSelection { block_idx, shift });
+        .pending_block_selection = Some(BlockPress { block_idx, shift });
 }
 
-pub(super) fn take_pending_block_selection(cx: &mut App) -> Option<PendingBlockSelection> {
+pub(super) fn take_pending_block_selection(cx: &mut App) -> Option<BlockPress> {
     cx.default_global::<MarkdownPointerState>()
         .pending_block_selection
         .take()
@@ -49,7 +43,7 @@ pub(super) fn take_pending_block_selection(cx: &mut App) -> Option<PendingBlockS
 pub(super) fn take_pending_block_selection_for_drag(
     active_block_idx: usize,
     cx: &mut App,
-) -> Option<PendingBlockSelection> {
+) -> Option<BlockPress> {
     let pointer = cx.default_global::<MarkdownPointerState>();
     if pointer
         .pending_block_selection
@@ -95,16 +89,11 @@ pub(super) fn block_with_selection(
             cancel_pending_block_selection(cx);
             None
         };
-        this.markdown_block_drag_move(
-            pending.map(|p| (p.block_idx, p.shift)),
-            block_idx,
-            left_pressed,
-            cx,
-        );
+        this.markdown_block_drag_move(pending, block_idx, left_pressed, cx);
     });
     let up_handler = cx.listener(move |this, _ev, _window, cx| {
         let pending = take_pending_block_selection(cx);
-        this.markdown_block_drag_release(pending.map(|p| (p.block_idx, p.shift)), block_idx, cx);
+        this.markdown_block_drag_release(pending, block_idx, cx);
     });
     block_div
         .cursor_default()

@@ -1,4 +1,4 @@
-use super::{CharPos, CharSelection, SelectionDrag};
+use super::{BlockPress, CharPos, CharSelection, SelectionDrag};
 use crate::workspace::main_area::file_view_pane::{
     FileViewMode, PaneFileContent, PaneFileView, VisualRow, VisualRowKind,
 };
@@ -298,7 +298,10 @@ fn markdown_block_release_commits_the_queued_press() {
     // (pending press, released over, resulting drag, label)
     let rows = [
         (
-            Some((1, false)),
+            Some(BlockPress {
+                block_idx: 1,
+                shift: false,
+            }),
             4,
             SelectionDrag::Complete(CharSelection {
                 anchor: CharPos { row: 1, byte: 0 },
@@ -307,7 +310,10 @@ fn markdown_block_release_commits_the_queued_press() {
             "press released over another block selects the span",
         ),
         (
-            Some((2, false)),
+            Some(BlockPress {
+                block_idx: 2,
+                shift: false,
+            }),
             2,
             SelectionDrag::None,
             "press released on its own block is a plain click",
@@ -329,7 +335,14 @@ fn markdown_block_release_commits_the_queued_press() {
 #[test]
 fn markdown_block_move_commits_a_press_left_behind() {
     let mut fv = raw_viewer(&["x"]);
-    assert!(fv.markdown_block_drag_move(Some((0, false)), 3, true));
+    assert!(fv.markdown_block_drag_move(
+        Some(BlockPress {
+            block_idx: 0,
+            shift: false
+        }),
+        3,
+        true
+    ));
     assert_eq!(
         fv.selection_drag,
         SelectionDrag::InProgress(CharSelection {

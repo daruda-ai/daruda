@@ -2,7 +2,7 @@ use gpui::{App, AppContext as _, Context, Window};
 
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 
-use super::file_view_pane::{CharPos, DiffSource, FileOpen, PaneFileView};
+use super::file_view_pane::{BlockPress, CharPos, DiffSource, FileOpen, PaneFileView};
 use super::pane::{FileContent, Pane, PaneContent, PaneSpawnError};
 use super::pane_tree::{PaneId, PaneLayout};
 use super::side_group::PanePlace;
@@ -378,7 +378,7 @@ impl Workspace {
     /// [`PaneFileView::markdown_block_drag_move`].
     pub(in crate::workspace) fn markdown_block_drag_move(
         &mut self,
-        pending: Option<(usize, bool)>,
+        pending: Option<BlockPress>,
         block_idx: usize,
         left_pressed: bool,
         cx: &mut Context<Self>,
@@ -394,7 +394,7 @@ impl Workspace {
     /// [`PaneFileView::markdown_block_drag_release`].
     pub(in crate::workspace) fn markdown_block_drag_release(
         &mut self,
-        pending: Option<(usize, bool)>,
+        pending: Option<BlockPress>,
         block_idx: usize,
         cx: &mut Context<Self>,
     ) {
