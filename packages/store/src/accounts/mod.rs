@@ -162,4 +162,29 @@ impl AccountsState {
     pub fn find(&self, id: AccountId) -> Option<&ManagedAccount> {
         self.accounts.iter().find(|a| a.id == id)
     }
+
+    /// The account already tracked in the *same auth domain* with the *same*
+    /// email *and* organization — what a fresh login duplicates. The domain
+    /// is part of the key because one person's Claude and Codex logins are
+    /// separate credentials living in separate homes.
+    ///
+    /// Same email under a *different* organization is a distinct account,
+    /// since plan/usage is scoped per organization. Two accounts with no
+    /// captured email/org (`None`/`None`) count as duplicates under this
+    /// literal-equality rule.
+    pub fn find_duplicate(
+        &self,
+        recipe: AccountRecipeId,
+        email: Option<&str>,
+        org: Option<&str>,
+    ) -> Option<AccountId> {
+        self.accounts
+            .iter()
+            .find(|a| {
+                a.recipe == recipe
+                    && a.email.as_deref() == email
+                    && a.organization.as_deref() == org
+            })
+            .map(|a| a.id)
+    }
 }

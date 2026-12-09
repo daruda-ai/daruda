@@ -6,7 +6,7 @@ impl CreateSkillModal {
     pub(super) fn review_paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match import::parse(&self.paste_input.read(cx).value()) {
             Ok(imported) => self.request_import(imported, window, cx),
-            Err(()) => {
+            Err(import::InvalidSkill) => {
                 self.error_field = None;
                 self.error = Some(strings::skills::import_error().into());
                 window.focus(&self.paste_input.focus_handle(cx), cx);

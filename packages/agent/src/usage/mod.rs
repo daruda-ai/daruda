@@ -13,8 +13,11 @@ use daruda_store::accounts::AccountRecipeId;
 use crate::accounts::PlanInfo;
 use crate::http::FetchError;
 
+mod cache;
 pub mod claude;
 pub mod codex;
+
+pub use cache::{PerAccountUsage, UsageKey};
 
 /// What a window meters, when its length alone doesn't say. Anthropic bills an
 /// Opus-only 7-day budget alongside the overall 7-day one, so the two windows

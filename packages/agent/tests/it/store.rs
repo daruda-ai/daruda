@@ -222,3 +222,29 @@ fn identical_text_in_legacy_and_terminal_keys_does_not_alias() {
         "routed-session"
     );
 }
+
+#[test]
+fn status_by_session_keys_by_session_and_aggregates_resumed_terminals() {
+    let mut first = entry("shared-session", "/work", SessionStatus::Idle, 0);
+    first.terminal_id = daruda_agent::hooks::route::TerminalId::parse("terminal-a");
+    let mut second = entry("shared-session", "/work", SessionStatus::NeedsAttention, 0);
+    second.terminal_id = daruda_agent::hooks::route::TerminalId::parse("terminal-b");
+    let mut store = ClaudeStatusStore::new();
+    store.update(first);
+    store.update(second);
+    let statuses = store.status_by_session();
+    assert_eq!(statuses.len(), 1);
+    assert_eq!(
+        statuses.get("shared-session"),
+        Some(&SessionStatus::NeedsAttention)
+    );
+    assert!(!statuses.contains_key("terminal-a"));
+    assert!(!statuses.contains_key("terminal-b"));
+    store.remove(&StatusKey::Terminal(
+        daruda_agent::hooks::route::TerminalId::parse("terminal-b").unwrap(),
+    ));
+    assert_eq!(
+        store.status_by_session().get("shared-session"),
+        Some(&SessionStatus::Idle)
+    );
+}

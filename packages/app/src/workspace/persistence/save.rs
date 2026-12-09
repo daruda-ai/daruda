@@ -191,7 +191,7 @@ impl Workspace {
             project_ids,
             project_overrides,
             groups: self.groups.clone(),
-            session_titles: self.agent_usage.usage_by_account.session_titles.clone(),
+            session_titles: self.agent_usage.usage_by_account.session_titles().to_vec(),
             active_project,
             active_lane,
             docks: DockStates {

@@ -749,33 +749,6 @@ impl Workspace {
     }
 }
 
-/// Matches an existing managed account in the *same auth domain* with the
-/// *same* email *and* the same organization — a duplicate login for an
-/// account already tracked. The domain is part of the key because one
-/// person's Claude and Codex logins are separate credentials living in
-/// separate homes; keying on identity alone would discard the second one's
-/// fresh config dir as a duplicate of the first.
-///
-/// Same email under a *different* organization (e.g. the same person under
-/// two orgs) is a distinct account, since plan/usage is scoped per
-/// organization. Two accounts that both have no captured email/org
-/// (`None`/`None`) count as duplicates under this literal-equality rule —
-/// an edge case that shouldn't arise once a login always captures identity.
-pub(in crate::workspace) fn find_duplicate(
-    state: &AccountsState,
-    recipe: AccountRecipeId,
-    email: Option<&str>,
-    org: Option<&str>,
-) -> Option<AccountId> {
-    state
-        .accounts
-        .iter()
-        .find(|a| {
-            a.recipe == recipe && a.email.as_deref() == email && a.organization.as_deref() == org
-        })
-        .map(|a| a.id)
-}
-
 /// Best-effort remove `config_dir` — and whatever OS credential store entry
 /// `recipe` scopes to it — after a login attempt didn't produce a (kept)
 /// managed account: spawn failed, a `Denied`/`TimedOut`/`Failed` outcome, a

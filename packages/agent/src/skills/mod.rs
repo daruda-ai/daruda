@@ -12,6 +12,7 @@
 //! Settings Plugin page all read these types.
 
 pub mod frontmatter;
+pub mod import;
 pub mod persist;
 pub mod plugin_ops;
 pub mod plugins;

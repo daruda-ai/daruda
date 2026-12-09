@@ -364,10 +364,7 @@ impl Workspace {
         // tab's row renderer can paint a `⟳ / ● / ⚠` glyph next to
         // each row's session-id badge without dipping into
         // the workspace.
-        let claude_status_per_session =
-            crate::workspace::claude_status_aggregate::task_session_statuses(
-                &self.claude_sessions.status,
-            );
+        let claude_status_per_session = self.claude_sessions.status.status_by_session();
         // The Usage tab stacks a section per auth domain, so both providers'
         // limits can be compared without switching panes. Each reads the
         // sticky account for its domain (`usage_account`) rather than the

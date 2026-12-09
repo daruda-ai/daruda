@@ -133,6 +133,21 @@ impl ClaudeStatusStore {
         self.by_key.is_empty()
     }
 
+    /// The most urgent status of each logical session, keyed by session ID.
+    /// Several terminals resuming one conversation collapse into one entry,
+    /// so a consumer never sees terminal storage keys.
+    pub fn status_by_session(&self) -> HashMap<String, SessionStatus> {
+        let mut statuses = HashMap::new();
+        for file in self.by_key.values() {
+            let current = statuses
+                .entry(file.session_id.clone())
+                .or_insert(file.status);
+            *current = SessionStatus::aggregate([*current, file.status])
+                .expect("two statuses have an aggregate");
+        }
+        statuses
+    }
+
     /// Iterator over sessions whose `cwd` exactly equals `target`.
     pub fn sessions_for_cwd<'a>(
         &'a self,

@@ -18,6 +18,9 @@
 //! notice, and a stale enum would report a metered login as unknown.
 
 mod probe;
+mod readings;
+
+pub use readings::{AuthStatusReadings, ProbeTicket};
 
 /// How a domain's CLI reports its status, and the arguments that ask for it.
 ///

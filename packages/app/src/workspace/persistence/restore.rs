@@ -35,7 +35,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         // Restore dock states.
-        self.agent_usage.usage_by_account.session_titles = workspace.session_titles.clone();
+        self.agent_usage
+            .usage_by_account
+            .restore_session_titles(workspace.session_titles.clone());
         let terminal_snapshots = self
             .workspace_store
             .load_terminal_snapshots(workspace.uuid)

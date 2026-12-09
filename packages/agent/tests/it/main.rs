@@ -1,6 +1,7 @@
 //! Integration tests that exercise only the public `daruda_agent` API.
 
 mod accounts_auth_status;
+mod accounts_auth_status_readings;
 mod accounts_claude;
 mod accounts_codex;
 mod accounts_credentials;
@@ -26,11 +27,13 @@ mod pty_link;
 mod service_status;
 mod skills;
 mod skills_frontmatter;
+mod skills_import;
 mod skills_persist;
 mod skills_plugin_ops;
 mod skills_plugins;
 mod status;
 mod store;
 mod usage;
+mod usage_cache;
 mod usage_claude;
 mod usage_codex;

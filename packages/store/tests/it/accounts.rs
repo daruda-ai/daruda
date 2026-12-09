@@ -46,3 +46,37 @@ fn all_lists_every_recipe_in_display_order() {
     assert_eq!(names, ["claude", "codex"]);
     assert_eq!(AccountRecipeId::count(), names.len());
 }
+
+#[test]
+fn find_duplicate_matches_email_and_org() {
+    let mut st = AccountsState::default();
+    let id = AccountId::new();
+    st.accounts.push(ManagedAccount {
+        id,
+        recipe: AccountRecipeId::Claude,
+        email: Some("a@x.com".into()),
+        organization: Some("Org".into()),
+        config_dir: "/x".into(),
+        created_at: 0,
+        last_authenticated_at: 0,
+    });
+    let claude = AccountRecipeId::Claude;
+    assert_eq!(
+        st.find_duplicate(claude, Some("a@x.com"), Some("Org")),
+        Some(id)
+    );
+    // Same email, different org — a distinct account.
+    assert_eq!(
+        st.find_duplicate(claude, Some("a@x.com"), Some("Other")),
+        None
+    );
+    assert_eq!(
+        st.find_duplicate(claude, Some("b@x.com"), Some("Org")),
+        None
+    );
+    // Same identity in another auth domain is separate credentials.
+    assert_eq!(
+        st.find_duplicate(AccountRecipeId::Codex, Some("a@x.com"), Some("Org")),
+        None
+    );
+}

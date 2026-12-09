@@ -665,37 +665,3 @@ mod status_probe {
         assert!(resolve_status_cli(&[], "", AccountRecipeId::Claude).is_some());
     }
 }
-
-#[test]
-fn find_duplicate_matches_email_and_org() {
-    let mut st = AccountsState::default();
-    let id = AccountId::new();
-    st.accounts.push(ManagedAccount {
-        id,
-        recipe: AccountRecipeId::Claude,
-        email: Some("a@x.com".into()),
-        organization: Some("Org".into()),
-        config_dir: "/x".into(),
-        created_at: 0,
-        last_authenticated_at: 0,
-    });
-    let claude = AccountRecipeId::Claude;
-    assert_eq!(
-        find_duplicate(&st, claude, Some("a@x.com"), Some("Org")),
-        Some(id)
-    );
-    // Same email, different org — a distinct account.
-    assert_eq!(
-        find_duplicate(&st, claude, Some("a@x.com"), Some("Other")),
-        None
-    );
-    assert_eq!(
-        find_duplicate(&st, claude, Some("b@x.com"), Some("Org")),
-        None
-    );
-    // Same identity in another auth domain is separate credentials.
-    assert_eq!(
-        find_duplicate(&st, AccountRecipeId::Codex, Some("a@x.com"), Some("Org")),
-        None
-    );
-}

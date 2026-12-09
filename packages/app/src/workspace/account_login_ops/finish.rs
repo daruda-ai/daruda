@@ -86,8 +86,7 @@ impl Workspace {
 
         let (state, is_duplicate) =
             match daruda_store::accounts::mutate_accounts_in(&self.data_dir, |state| {
-                let duplicate = find_duplicate(
-                    state,
+                let duplicate = state.find_duplicate(
                     recipe_id,
                     identity.email.as_deref(),
                     identity.organization.as_deref(),
@@ -310,7 +309,7 @@ impl Workspace {
     /// whatever the fresh login reports.
     ///
     /// This deliberately updates by `account_id` rather than going
-    /// through [`find_duplicate`] (the add flow's email+org dedup match):
+    /// through [`AccountsState::find_duplicate`] (the add flow's email+org dedup match):
     /// a reauth already knows exactly which account it's reauthenticating,
     /// so keying the update on that id is unambiguous even if the freshly
     /// reparsed identity no longer matches what was on file (e.g. the

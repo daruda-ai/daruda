@@ -603,7 +603,7 @@ impl CreateSkillModal {
                 self.invocation_input
                     .update(cx, |input, cx| input.set_value("", window, cx));
             }
-            Err(()) => {
+            Err(crate::agent::skills::import::InvalidSkill) => {
                 self.paste_input
                     .update(cx, |input, cx| input.set_value(source, window, cx));
                 self.error = Some(strings::skills::import_error().into());
