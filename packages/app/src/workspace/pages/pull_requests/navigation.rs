@@ -155,6 +155,7 @@ impl Workspace {
         self.pages
             .pull_requests
             .search
+            .input()
             .read(cx)
             .focus_handle(cx)
             .focus(window, cx);
@@ -233,6 +234,7 @@ impl Workspace {
         self.pages
             .pull_requests
             .search
+            .input()
             .read(cx)
             .focus_handle(cx)
             .is_focused(window)

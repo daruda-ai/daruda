@@ -7,7 +7,7 @@
 use crate::ui::InputState;
 use daruda_github::{PrAudience, PrSearchState};
 use daruda_store::project::LaneKind;
-use gpui::{App, AppContext as _, Context, Entity, FocusHandle, WeakEntity, Window};
+use gpui::{App, Context, Entity, FocusHandle, WeakEntity, Window};
 
 use super::Page;
 use crate::github::{PrList, PrPoller};
@@ -51,9 +51,7 @@ pub(in crate::workspace) struct PullRequestsPage {
     state: PrSearchState,
     /// What GitHub answered for every tab while the page is on screen.
     pub(in crate::workspace) cache: PrListCache,
-    search: Entity<InputState>,
-    /// A narrow detail temporarily gives the list its space during search.
-    searching_list: bool,
+    search: remote_search::ListSearch,
     /// Only the latest explicit link read may navigate this window when it returns.
     pending_open: Option<u64>,
     /// Pull requests a worktree is being made for, so their rows do not
@@ -76,28 +74,8 @@ pub(in crate::workspace) struct PullRequestsPage {
     /// where the list comes back to. Kept while search hides it.
     cursor: Option<PrKey>,
     row_bounds: navigation::RowBounds,
-    /// The width between the docks at the last frame; measured before
-    /// staging.
-    content_width: f32,
-    /// The list column's width beside a detail, as last chosen; the window
-    /// may narrow what is drawn without changing it.
-    list_width: f32,
-    list_column: page_layout::ListColumn,
-    divider_drag: Option<split::DividerDrag>,
-    /// What the last staged frame drew; a change re-flows the rows.
-    staged_layout: Option<page_layout::PageLayout>,
-    /// Where the list stood in the layout last left, to come back to.
-    return_point: Option<ReturnPoint>,
-    /// The list was laid out anew this frame: once it is drawn, bring the
-    /// selected row back into view.
-    reveal_pending: bool,
-    /// Whether the search narrows the loaded rows or asks GitHub.
-    search_mode: remote_search::SearchMode,
-    /// The GitHub search last sent: the field's text once typing paused.
-    committed: crate::github::Refine,
-    /// Sends the GitHub search once typing pauses; replaced on each edit.
-    debounce: Option<gpui::Task<()>>,
-    _search_changes: gpui::Subscription,
+    column: page_layout::SplitColumn,
+    layout_memory: page_layout::LayoutMemory,
 }
 
 impl PullRequestsPage {
@@ -107,12 +85,12 @@ impl PullRequestsPage {
 
     /// The width between the docks this frame, before the page is staged.
     pub(in crate::workspace) fn measure(&mut self, content: f32) {
-        self.content_width = content;
+        self.column.measure(content);
     }
 
     /// Whether the window holds the list beside a detail.
     pub(in crate::workspace) fn split_fits(&self) -> bool {
-        page_layout::PageLayout::split_fits(self.content_width)
+        self.column.fits()
     }
 
     /// Whether an open detail waits to scroll to a linked comment.
@@ -125,28 +103,27 @@ impl PullRequestsPage {
     /// The search field took the keyboard: the list is searched, over the
     /// detail when they do not both fit.
     pub(super) fn search_list(&mut self) {
-        self.searching_list = true;
+        self.search.set_searching_list(true);
     }
 
     /// The search is left, or a detail is opened from it.
     pub(super) fn stop_searching_list(&mut self) {
-        self.searching_list = false;
+        self.search.set_searching_list(false);
     }
 
     pub(super) fn searching_list(&self) -> bool {
-        self.searching_list
+        self.search.searching_list()
     }
 
     /// Whether the search puts the list where the detail would be: only
     /// while the list is not drawn beside it, so a split keeps both.
     pub(in crate::workspace) fn list_covers_detail(&self) -> bool {
-        self.searching_list
-            && !(self.split_fits() && self.list_column == page_layout::ListColumn::Beside)
+        self.search.searching_list() && !self.column.beside()
     }
 
     /// Whether this frame laid the list out anew; asking clears it.
     pub(in crate::workspace) fn take_reveal_pending(&mut self) -> bool {
-        std::mem::take(&mut self.reveal_pending)
+        self.layout_memory.take_reveal_pending()
     }
 
     /// Show `next` as the detail, or none. The one it replaces ends unless
@@ -206,24 +183,14 @@ impl PullRequestsPage {
 
     /// The list column's width beside a detail this frame.
     pub(in crate::workspace) fn list_width(&self) -> f32 {
-        page_layout::list_width(self.content_width, self.list_width)
+        self.column.width()
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let search = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(crate::surface::strings::pull_requests::search_placeholder())
-        });
-        let search_changes = cx.subscribe(&search, |ws, _, event: &crate::ui::InputEvent, cx| {
-            if matches!(event, crate::ui::InputEvent::Change) {
-                ws.pr_search_edited(cx);
-            }
-        });
         Self {
             filter: PrAudience::Mine,
             state: PrSearchState::Open,
-            search,
-            searching_list: false,
+            search: remote_search::ListSearch::new(window, cx),
             pending_open: None,
             creating: lane::Creating::new(),
             cache: PrListCache::default(),
@@ -234,27 +201,10 @@ impl PullRequestsPage {
             focus: cx.focus_handle(),
             cursor: None,
             row_bounds: navigation::RowBounds::default(),
-            content_width: 0.0,
-            list_width: crate::ui::theme::PR_SPLIT_LIST_W,
-            list_column: page_layout::ListColumn::Beside,
-            divider_drag: None,
-            staged_layout: None,
-            return_point: None,
-            reveal_pending: false,
-            search_mode: remote_search::SearchMode::Loaded,
-            committed: crate::github::Refine::default(),
-            debounce: None,
-            _search_changes: search_changes,
+            column: page_layout::SplitColumn::default(),
+            layout_memory: page_layout::LayoutMemory::default(),
         }
     }
-}
-
-/// The list's scroll in a layout it left, with the row selected then.
-#[derive(Debug, Clone, PartialEq)]
-struct ReturnPoint {
-    layout: page_layout::PageLayout,
-    offset: gpui::Point<gpui::Pixels>,
-    cursor: Option<PrKey>,
 }
 
 /// Plain data for one frame of the page, so drawing it reads no entity.
@@ -337,7 +287,7 @@ impl Workspace {
         let page = &self.pages.pull_requests;
         page_layout::PageLayout::of(
             page.detail().is_some() && self.shown_page_detail_id().is_some(),
-            page.split_fits() && page.list_column == page_layout::ListColumn::Beside,
+            page.column.beside(),
         )
     }
 
@@ -403,7 +353,7 @@ impl Workspace {
                 .map(|state| self.pr_detail_view(state, &lanes, cx));
             self.pages.pull_requests.detail_snapshot = detail;
             self.pages.pull_requests.snapshot = None;
-            self.pages.pull_requests.staged_layout = None;
+            self.pages.pull_requests.layout_memory.unstaged();
             return;
         }
         let layout = self.pr_page_layout();
@@ -420,7 +370,7 @@ impl Workspace {
         self.pages.pull_requests.row_bounds.borrow_mut().clear();
         self.pages.pull_requests.snapshot = shows_list.then(|| {
             let repos = self.github_repos();
-            let search = self.pages.pull_requests.search.clone();
+            let search = self.pages.pull_requests.search.input().clone();
             let typed = !search.read(cx).value().trim().is_empty();
             let mut list = self.pr_page_view(&repos, &lanes, cx);
             let (query, facets, problem) = match self.pr_page_search(cx) {
@@ -436,7 +386,7 @@ impl Workspace {
                     list.found = None;
                     list.refreshed = None;
                     list.sources = progress::Sources::default();
-                    let committed = &self.pages.pull_requests.committed;
+                    let committed = self.pages.pull_requests.search.committed();
                     (committed.text(), committed.facets.clone(), Some(problem))
                 }
             };
@@ -474,33 +424,11 @@ impl Workspace {
         });
     }
 
-    /// Rows change shape between the table, the column beside a detail, and
-    /// not being drawn, so one scroll offset means different rows in each.
-    /// Coming back to the layout last left with the same row selected
-    /// returns to its exact place; any other change brings the selected row
-    /// into view once the new layout is painted.
+    /// The list's place follows the layout this frame draws.
     fn follow_pr_layout(&mut self, layout: page_layout::PageLayout) {
         let scroll = &self.pages.scrolls[Page::PullRequests.index()];
         let page = &mut self.pages.pull_requests;
-        let last = page.staged_layout.replace(layout);
-        let Some(last) = last.filter(|last| *last != layout) else {
-            return;
-        };
-        let previous = page.return_point.take();
-        if last.shows_list() {
-            page.return_point = Some(ReturnPoint {
-                layout: last,
-                offset: scroll.offset(),
-                cursor: page.cursor.clone(),
-            });
-        }
-        if !layout.shows_list() {
-            return;
-        }
-        match previous.filter(|point| point.layout == layout && point.cursor == page.cursor) {
-            Some(point) => scroll.set_offset(point.offset),
-            None => page.reveal_pending = true,
-        }
+        page.layout_memory.follow(layout, scroll, &page.cursor);
     }
 
     pub(in crate::workspace) fn clear_pr_search(
@@ -512,6 +440,7 @@ impl Workspace {
         self.pages
             .pull_requests
             .search
+            .input()
             .update(cx, |input, cx| input.set_value_silently("", window, cx));
         self.commit_pr_search(cx);
     }

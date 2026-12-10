@@ -2,18 +2,11 @@
 
 use gpui::{Context, Window};
 
-use super::page_layout::{ListColumn, list_width};
+use super::page_layout::ListColumn;
 use daruda_github::{PrAudience, PrSearchState};
 use daruda_store::project::{PullRequestsAudience, PullRequestsLayout, PullRequestsState};
 
 use crate::workspace::Workspace;
-
-/// A drag of the divider between the list and the detail, in window pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::workspace) struct DividerDrag {
-    anchor: f32,
-    start: f32,
-}
 
 impl Workspace {
     /// The divider was pressed at `x`; a double press restores the default.
@@ -23,17 +16,10 @@ impl Workspace {
         click_count: usize,
         cx: &mut Context<Self>,
     ) {
-        let page = &mut self.pages.pull_requests;
         if click_count == 2 {
-            page.divider_drag = None;
-            self.mutate_durable(cx, |ws, _| {
-                ws.pages.pull_requests.list_width = crate::ui::theme::PR_SPLIT_LIST_W;
-            });
+            self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.column.reset_width());
         } else {
-            page.divider_drag = Some(DividerDrag {
-                anchor: x,
-                start: page.list_width(),
-            });
+            self.pages.pull_requests.column.press(x);
         }
         cx.notify();
     }
@@ -41,13 +27,10 @@ impl Workspace {
     /// The pointer moved to `x` during a divider drag: the list follows,
     /// within what the window holds now. Whether a drag was running.
     pub(in crate::workspace) fn drag_pr_divider(&mut self, x: f32, cx: &mut Context<Self>) -> bool {
-        let page = &mut self.pages.pull_requests;
-        let Some(drag) = page.divider_drag else {
+        let Some(changed) = self.pages.pull_requests.column.drag_to(x) else {
             return false;
         };
-        let width = list_width(page.content_width, drag.start + (x - drag.anchor));
-        if width != page.list_width {
-            page.list_width = width;
+        if changed {
             cx.notify();
         }
         true
@@ -55,8 +38,8 @@ impl Workspace {
 
     /// The release keeps the width the drag reached, for later windows too.
     pub(in crate::workspace) fn end_pr_divider_drag(&mut self, cx: &mut Context<Self>) {
-        if self.pages.pull_requests.divider_drag.is_some() {
-            self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.divider_drag = None);
+        if self.pages.pull_requests.column.dragging() {
+            self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.column.end_drag());
             cx.notify();
         }
     }
@@ -68,13 +51,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.mutate_durable(cx, |ws, _| {
-            let page = &mut ws.pages.pull_requests;
-            page.list_column = match page.list_column {
-                ListColumn::Beside => ListColumn::Hidden,
-                ListColumn::Hidden => ListColumn::Beside,
-            };
-        });
+        self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.column.toggle());
         self.focus_shown_page(window, cx);
         cx.notify();
     }
@@ -84,11 +61,11 @@ impl Workspace {
     pub(in crate::workspace) fn pr_list_column_toggle(&self) -> Option<bool> {
         let page = &self.pages.pull_requests;
         (page.detail().is_some() && page.split_fits())
-            .then_some(page.list_column == ListColumn::Beside)
+            .then_some(page.column.column() == ListColumn::Beside)
     }
 
     pub(in crate::workspace) fn pr_divider_dragging(&self) -> bool {
-        self.pages.pull_requests.divider_drag.is_some()
+        self.pages.pull_requests.column.dragging()
     }
 }
 
@@ -107,10 +84,9 @@ impl super::PullRequestsPage {
                 PrSearchState::Closed => PullRequestsState::Closed,
                 PrSearchState::All => PullRequestsState::All,
             }),
-            search_github: self.search_mode == super::remote_search::SearchMode::GitHub,
-            list_width: (self.list_width != crate::ui::theme::PR_SPLIT_LIST_W)
-                .then_some(self.list_width),
-            list_hidden: self.list_column == ListColumn::Hidden,
+            search_github: self.search.mode() == super::remote_search::SearchMode::GitHub,
+            list_width: self.column.saved_width(),
+            list_hidden: self.column.column() == ListColumn::Hidden,
         }
     }
 
@@ -128,22 +104,12 @@ impl super::PullRequestsPage {
             Some(PullRequestsState::Closed) => PrSearchState::Closed,
             Some(PullRequestsState::All) => PrSearchState::All,
         };
-        self.search_mode = if record.search_github {
+        self.search.set_mode(if record.search_github {
             super::remote_search::SearchMode::GitHub
         } else {
             super::remote_search::SearchMode::Loaded
-        };
-        self.list_width = record
-            .list_width
-            .filter(|width| width.is_finite())
-            .map_or(crate::ui::theme::PR_SPLIT_LIST_W, |width| {
-                width.max(crate::ui::theme::PR_SPLIT_LIST_MIN_W)
-            });
-        self.list_column = if record.list_hidden {
-            ListColumn::Hidden
-        } else {
-            ListColumn::Beside
-        };
+        });
+        self.column.restore(record.list_width, record.list_hidden);
     }
 }
 

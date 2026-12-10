@@ -53,6 +53,188 @@ impl PageLayout {
     }
 }
 
+/// A drag of the divider between the list and the detail, in window pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DividerDrag {
+    anchor: f32,
+    start: f32,
+}
+
+/// The list column beside a detail: the width it is given, whether it is
+/// shown there, and a drag of its divider.
+#[derive(Debug)]
+pub(in crate::workspace) struct SplitColumn {
+    /// The width between the docks at the last frame; measured before
+    /// staging.
+    content_width: f32,
+    /// The list column's width beside a detail, as last chosen; the window
+    /// may narrow what is drawn without changing it.
+    preferred: f32,
+    column: ListColumn,
+    drag: Option<DividerDrag>,
+}
+
+impl Default for SplitColumn {
+    fn default() -> Self {
+        Self {
+            content_width: 0.0,
+            preferred: theme::PR_SPLIT_LIST_W,
+            column: ListColumn::Beside,
+            drag: None,
+        }
+    }
+}
+
+impl SplitColumn {
+    /// The width between the docks this frame, before the page is staged.
+    pub(super) fn measure(&mut self, content: f32) {
+        self.content_width = content;
+    }
+
+    /// Whether the window holds the list beside a detail.
+    pub(super) fn fits(&self) -> bool {
+        PageLayout::split_fits(self.content_width)
+    }
+
+    /// Whether a detail is drawn with the list beside it.
+    pub(super) fn beside(&self) -> bool {
+        self.fits() && self.column == ListColumn::Beside
+    }
+
+    pub(super) fn column(&self) -> ListColumn {
+        self.column
+    }
+
+    /// The list column's width beside a detail this frame.
+    pub(super) fn width(&self) -> f32 {
+        list_width(self.content_width, self.preferred)
+    }
+
+    /// The divider was pressed at `x`: a drag starts.
+    pub(super) fn press(&mut self, x: f32) {
+        self.drag = Some(DividerDrag {
+            anchor: x,
+            start: self.width(),
+        });
+    }
+
+    /// The default width again, with no drag running.
+    pub(super) fn reset_width(&mut self) {
+        self.drag = None;
+        self.preferred = theme::PR_SPLIT_LIST_W;
+    }
+
+    /// The pointer moved to `x`: the list follows, within what the window
+    /// holds now. `None` when no drag runs, else whether the width changed.
+    pub(super) fn drag_to(&mut self, x: f32) -> Option<bool> {
+        let drag = self.drag?;
+        let width = list_width(self.content_width, drag.start + (x - drag.anchor));
+        let changed = width != self.preferred;
+        self.preferred = width;
+        Some(changed)
+    }
+
+    pub(super) fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    pub(super) fn end_drag(&mut self) {
+        self.drag = None;
+    }
+
+    pub(super) fn toggle(&mut self) {
+        self.column = match self.column {
+            ListColumn::Beside => ListColumn::Hidden,
+            ListColumn::Hidden => ListColumn::Beside,
+        };
+    }
+
+    /// The width chosen, when it is not the default, for a window's saved
+    /// state.
+    pub(super) fn saved_width(&self) -> Option<f32> {
+        (self.preferred != theme::PR_SPLIT_LIST_W).then_some(self.preferred)
+    }
+
+    /// Take a saved window's choices; an unusable width keeps the default.
+    pub(super) fn restore(&mut self, width: Option<f32>, hidden: bool) {
+        self.preferred = width
+            .filter(|width| width.is_finite())
+            .map_or(theme::PR_SPLIT_LIST_W, |width| {
+                width.max(theme::PR_SPLIT_LIST_MIN_W)
+            });
+        self.column = if hidden {
+            ListColumn::Hidden
+        } else {
+            ListColumn::Beside
+        };
+    }
+}
+
+/// The list's scroll in a layout it left, with the row selected then.
+#[derive(Debug, Clone, PartialEq)]
+struct ReturnPoint {
+    layout: PageLayout,
+    offset: gpui::Point<gpui::Pixels>,
+    cursor: Option<super::list::PrKey>,
+}
+
+/// What the list remembers across layouts: rows change shape between the
+/// table, the column beside a detail, and not being drawn, so one scroll
+/// offset means different rows in each.
+#[derive(Debug, Default)]
+pub(in crate::workspace) struct LayoutMemory {
+    /// What the last staged frame drew; a change re-flows the rows.
+    staged: Option<PageLayout>,
+    /// Where the list stood in the layout last left, to come back to.
+    return_point: Option<ReturnPoint>,
+    /// The list was laid out anew this frame: once it is drawn, bring the
+    /// selected row back into view.
+    reveal_pending: bool,
+}
+
+impl LayoutMemory {
+    /// No frame of the page is staged.
+    pub(super) fn unstaged(&mut self) {
+        self.staged = None;
+    }
+
+    /// This frame draws `layout`, with the list at `scroll` and `cursor`
+    /// selected. Coming back to the layout last left with the same row
+    /// selected returns to its exact place; any other change brings the
+    /// selected row into view once the new layout is painted.
+    pub(super) fn follow(
+        &mut self,
+        layout: PageLayout,
+        scroll: &gpui::ScrollHandle,
+        cursor: &Option<super::list::PrKey>,
+    ) {
+        let last = self.staged.replace(layout);
+        let Some(last) = last.filter(|last| *last != layout) else {
+            return;
+        };
+        let previous = self.return_point.take();
+        if last.shows_list() {
+            self.return_point = Some(ReturnPoint {
+                layout: last,
+                offset: scroll.offset(),
+                cursor: cursor.clone(),
+            });
+        }
+        if !layout.shows_list() {
+            return;
+        }
+        match previous.filter(|point| point.layout == layout && point.cursor == *cursor) {
+            Some(point) => scroll.set_offset(point.offset),
+            None => self.reveal_pending = true,
+        }
+    }
+
+    /// Whether this frame laid the list out anew; asking clears it.
+    pub(super) fn take_reveal_pending(&mut self) -> bool {
+        std::mem::take(&mut self.reveal_pending)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

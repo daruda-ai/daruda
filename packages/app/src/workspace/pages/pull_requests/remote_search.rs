@@ -6,9 +6,10 @@
 use std::time::Duration;
 
 use daruda_github::PrAudience;
-use gpui::{Context, Window};
+use gpui::{AppContext as _, Context, Entity, Window};
 
 use crate::github::{NO_REFINE, PrList, Refine, RefineProblem};
+use crate::ui::InputState;
 use crate::workspace::Workspace;
 
 /// How long typing must pause before a GitHub search is sent, so a word
@@ -24,6 +25,84 @@ pub(in crate::workspace) enum SearchMode {
     GitHub,
 }
 
+/// The page's search: the field, what it searches, the GitHub search last
+/// sent, and whether the list is being searched over the detail.
+pub(in crate::workspace) struct ListSearch {
+    input: Entity<InputState>,
+    /// A narrow detail temporarily gives the list its space during search.
+    searching_list: bool,
+    /// Whether the search narrows the loaded rows or asks GitHub.
+    mode: SearchMode,
+    /// The GitHub search last sent: the field's text once typing paused.
+    committed: Refine,
+    /// Sends the GitHub search once typing pauses; replaced on each edit.
+    debounce: Option<gpui::Task<()>>,
+    _changes: gpui::Subscription,
+}
+
+impl ListSearch {
+    /// The empty field, searching the loaded rows; edits reach the page.
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(crate::surface::strings::pull_requests::search_placeholder())
+        });
+        let changes = cx.subscribe(&input, |ws, _, event: &crate::ui::InputEvent, cx| {
+            if matches!(event, crate::ui::InputEvent::Change) {
+                ws.pr_search_edited(cx);
+            }
+        });
+        Self {
+            input,
+            searching_list: false,
+            mode: SearchMode::Loaded,
+            committed: Refine::default(),
+            debounce: None,
+            _changes: changes,
+        }
+    }
+
+    pub(super) fn input(&self) -> &Entity<InputState> {
+        &self.input
+    }
+
+    pub(super) fn mode(&self) -> SearchMode {
+        self.mode
+    }
+
+    pub(super) fn set_mode(&mut self, mode: SearchMode) {
+        self.mode = mode;
+    }
+
+    pub(super) fn committed(&self) -> &Refine {
+        &self.committed
+    }
+
+    /// Send `task` once typing pauses, in place of any send waiting.
+    fn wait_for_pause(&mut self, task: gpui::Task<()>) {
+        self.debounce = Some(task);
+    }
+
+    /// `refine` is the search now: any send waiting is dropped. Whether it
+    /// differs from the one sent before.
+    fn commit(&mut self, refine: Refine) -> bool {
+        self.debounce = None;
+        if self.committed == refine {
+            return false;
+        }
+        self.committed = refine;
+        true
+    }
+
+    pub(super) fn searching_list(&self) -> bool {
+        self.searching_list
+    }
+
+    pub(super) fn set_searching_list(&mut self, searching: bool) {
+        self.searching_list = searching;
+    }
+}
+
 /// What the shown tab's search is this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::workspace) enum PageSearch<'a> {
@@ -37,19 +116,20 @@ pub(in crate::workspace) enum PageSearch<'a> {
 
 impl Workspace {
     pub(in crate::workspace) fn pr_search_mode(&self) -> SearchMode {
-        self.pages.pull_requests.search_mode
+        self.pages.pull_requests.search.mode()
     }
 
     /// The shown tab's search, as the list and its requests read it.
     pub(in crate::workspace) fn pr_page_search(&self, cx: &gpui::App) -> PageSearch<'_> {
         let page = &self.pages.pull_requests;
-        match page.search_mode {
+        let search = &page.search;
+        match search.mode() {
             SearchMode::Loaded => {
-                PageSearch::Loaded(page.search.read(cx).value().trim().to_owned())
+                PageSearch::Loaded(search.input().read(cx).value().trim().to_owned())
             }
-            SearchMode::GitHub => match page.committed.problem(page.filter) {
+            SearchMode::GitHub => match search.committed().problem(page.filter) {
                 Some(problem) => PageSearch::Blocked(problem),
-                None => PageSearch::GitHub(&page.committed),
+                None => PageSearch::GitHub(search.committed()),
             },
         }
     }
@@ -58,8 +138,9 @@ impl Workspace {
     /// narrows loaded rows or cannot be sent.
     pub(in crate::workspace) fn pr_page_refine(&self) -> &Refine {
         let page = &self.pages.pull_requests;
-        if page.search_mode == SearchMode::GitHub && page.committed.problem(page.filter).is_none() {
-            &page.committed
+        let committed = page.search.committed();
+        if page.search.mode() == SearchMode::GitHub && committed.problem(page.filter).is_none() {
+            committed
         } else {
             &NO_REFINE
         }
@@ -87,10 +168,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.pages.pull_requests.search_mode == mode {
+        if self.pages.pull_requests.search.mode() == mode {
             return;
         }
-        self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.search_mode = mode);
+        self.mutate_durable(cx, |ws, _| ws.pages.pull_requests.search.set_mode(mode));
         self.sync_pr_search_placeholder(window, cx);
         self.commit_pr_search(cx);
     }
@@ -102,21 +183,25 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let placeholder = match self.pages.pull_requests.search_mode {
+        let placeholder = match self.pages.pull_requests.search.mode() {
             SearchMode::Loaded => crate::surface::strings::pull_requests::search_placeholder(),
             SearchMode::GitHub => {
                 crate::surface::strings::pull_requests::search_placeholder_github()
             }
         };
-        self.pages.pull_requests.search.update(cx, |input, cx| {
-            input.set_placeholder(placeholder, window, cx)
-        });
+        self.pages
+            .pull_requests
+            .search
+            .input()
+            .update(cx, |input, cx| {
+                input.set_placeholder(placeholder, window, cx)
+            });
     }
 
     /// The field changed. Loaded rows narrow at the next frame; a GitHub
     /// search waits for typing to pause.
     pub(in crate::workspace) fn pr_search_edited(&mut self, cx: &mut Context<Self>) {
-        match self.pages.pull_requests.search_mode {
+        match self.pages.pull_requests.search.mode() {
             SearchMode::Loaded => cx.notify(),
             SearchMode::GitHub => {
                 let task = cx.spawn(async move |ws, cx| {
@@ -125,7 +210,7 @@ impl Workspace {
                     // SILENT-OK: a closed window has nothing left to search for.
                     let _ = ws.update(cx, |ws, cx| ws.commit_pr_search(cx));
                 });
-                self.pages.pull_requests.debounce = Some(task);
+                self.pages.pull_requests.search.wait_for_pause(task);
             }
         }
     }
@@ -133,14 +218,12 @@ impl Workspace {
     /// Send the field's text now as the GitHub search, or drop the GitHub
     /// search while the loaded rows are searched.
     pub(in crate::workspace) fn commit_pr_search(&mut self, cx: &mut Context<Self>) {
-        let page = &mut self.pages.pull_requests;
-        page.debounce = None;
-        let committed = match page.search_mode {
+        let search = &mut self.pages.pull_requests.search;
+        let committed = match search.mode() {
             SearchMode::Loaded => Refine::default(),
-            SearchMode::GitHub => Refine::parse(&page.search.read(cx).value()),
+            SearchMode::GitHub => Refine::parse(&search.input().read(cx).value()),
         };
-        if page.committed != committed {
-            page.committed = committed;
+        if search.commit(committed) {
             self.prune_pr_list();
             PrList::wanted(cx);
         }
@@ -158,13 +241,15 @@ impl Workspace {
         let text = self
             .pages
             .pull_requests
-            .committed
+            .search
+            .committed()
             .without_facet(index)
             .text();
         // Silently: the search is applied here, at once, not after a pause.
         self.pages
             .pull_requests
             .search
+            .input()
             .update(cx, |input, cx| input.set_value_silently(text, window, cx));
         self.commit_pr_search(cx);
     }
@@ -183,6 +268,7 @@ impl Workspace {
         self.pages
             .pull_requests
             .search
+            .input()
             .update(cx, |input, cx| input.set_value(text, window, cx));
         self.commit_pr_search(cx);
     }

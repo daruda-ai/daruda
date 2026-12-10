@@ -47,6 +47,7 @@ fn type_text(f: &GitFixture, vcx: &mut VisualTestContext, text: &str) {
             ws.pages
                 .pull_requests
                 .search
+                .input()
                 .update(cx, |input, cx| input.set_value(text, window, cx));
         });
     });
@@ -117,7 +118,7 @@ fn removing_a_chip_rewrites_the_field_and_searches_at_once(cx: &mut TestAppConte
     vcx.run_until_parked();
     f.ws.read_with(&vcx, |ws, cx| {
         assert_eq!(
-            ws.pages.pull_requests.search.read(cx).value(),
+            ws.pages.pull_requests.search.input().read(cx).value(),
             "fix draft:true"
         );
     });
@@ -138,7 +139,7 @@ fn reset_clears_the_search_and_keeps_the_tab_state_and_mode(cx: &mut TestAppCont
     vcx.update(|window, cx| f.ws.update(cx, |ws, cx| ws.clear_pr_filters(window, cx)));
     vcx.run_until_parked();
     f.ws.read_with(&vcx, |ws, cx| {
-        assert_eq!(ws.pages.pull_requests.search.read(cx).value(), "");
+        assert_eq!(ws.pages.pull_requests.search.input().read(cx).value(), "");
         assert!(
             ws.pr_page_refine().is_empty(),
             "applied at once, not after a pause"
