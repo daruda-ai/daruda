@@ -5,7 +5,7 @@ mod failure;
 mod inspection;
 pub(crate) mod quit;
 
-pub(crate) use inspection::offline_sources;
+pub(crate) use inspection::{capturing, offline_sources};
 
 pub(crate) fn run() {
     // Helpers must inherit the original environment and never create a GUI,

@@ -44,8 +44,10 @@ pub fn channel_service(id: &str) -> String {
     service(&format!("daruda-remote-{id}"))
 }
 
+/// Tests and captures never reach the credential store: both run against
+/// state that is not the user's to sign in with.
 pub fn read(service: &str, account: &str) -> Option<String> {
-    if cfg!(test) {
+    if crate::startup::offline_sources() {
         return None;
     }
     match backend::read(service, account) {
@@ -58,18 +60,18 @@ pub fn read(service: &str, account: &str) -> Option<String> {
 }
 
 pub fn write(service: &str, account: &str, value: &str) -> std::io::Result<()> {
-    if cfg!(test) {
+    if crate::startup::offline_sources() {
         return Err(std::io::Error::other(
-            "Credential writes are disabled in tests",
+            "Credential writes are disabled in tests and captures",
         ));
     }
     backend::write(service, account, value)
 }
 
 pub fn delete(service: &str, account: &str) -> std::io::Result<()> {
-    if cfg!(test) {
+    if crate::startup::offline_sources() {
         return Err(std::io::Error::other(
-            "Credential deletes are disabled in tests",
+            "Credential deletes are disabled in tests and captures",
         ));
     }
     backend::delete(service, account)

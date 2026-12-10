@@ -184,10 +184,12 @@ impl BrowserTool {
                         None => BrowserToolState::Absent,
                     };
                 }
+                // A capture draws the tool as it is and never downloads it.
                 if matches!(
                     supported.state,
                     BrowserToolState::Absent | BrowserToolState::Failed
-                ) {
+                ) && !crate::startup::capturing()
+                {
                     let installer = supported.installer.clone();
                     // WORKAROUND: upstream agent-browser extracts Chrome into the
                     // shared `$HOME/.agent-browser` in place without a lock - a

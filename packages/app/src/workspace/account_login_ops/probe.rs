@@ -131,9 +131,9 @@ fn read_domain(
     auth_status_global::ProbeTicket,
     Option<daruda_agent::accounts::auth_status::AuthStatus>,
 )> {
-    // `adapter_cli::prepare` refuses under test; skipping it here keeps that
-    // refusal out of the log.
-    let prepared = if cfg!(test) {
+    // `adapter_cli::prepare` refuses under test, and a capture must not
+    // install an adapter or read a provider login to draw a fixture.
+    let prepared = if crate::startup::offline_sources() {
         None
     } else {
         let cancellation = daruda_acp::preparation::PreparationCancellation::default();

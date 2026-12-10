@@ -54,6 +54,13 @@ impl Workspace {
             return;
         }
 
+        // A capture draws the pane as it stands and quits: connecting would
+        // install the adapter and start the agent under the developer's
+        // login for a picture taken before either finishes.
+        if crate::startup::capturing() {
+            return;
+        }
+
         let Some(mut plan) = self.prepare_agent_chat_connection(pane_id, &cwd, cx) else {
             self.fail_agent_chat_start(
                 pane_id,

@@ -750,7 +750,8 @@ fn start_worker(
     events: &UnboundedSender<WorkerEvent>,
     handoff: &Handoff,
 ) -> WorkerState {
-    if !config.enabled || cfg!(test) {
+    // A capture must not claim the user's bot or answer its messages.
+    if !config.enabled || crate::startup::offline_sources() {
         return WorkerState::Idle;
     }
     match runtime::start(config.clone(), generation, events.clone(), handoff.clone()) {

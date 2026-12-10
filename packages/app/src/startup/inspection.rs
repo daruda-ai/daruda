@@ -1,11 +1,16 @@
 //! Optional inspection of the real desktop startup: replay, capture, and smoke.
 
-/// Tests and captures use fixed usage data and skip update requests, so
-/// UI fixtures need no provider credentials or service availability.
+/// Tests and captures use fixed usage data, skip update requests and
+/// auth-status probes, leave remote channels unconnected, and never reach
+/// the credential store, so UI fixtures need no provider credentials or
+/// service availability. A capture also leaves agent chats unconnected and
+/// the browser tool uninstalled ([`capturing`]); tests stub those themselves.
 pub(crate) fn offline_sources() -> bool {
-    if cfg!(test) {
-        return true;
-    }
+    cfg!(test) || capturing()
+}
+
+/// Whether this launch renders the UI to an image and quits.
+pub(crate) fn capturing() -> bool {
     #[cfg(feature = "screenshot")]
     {
         crate::screenshot::parse_screenshot_arg().is_some()
