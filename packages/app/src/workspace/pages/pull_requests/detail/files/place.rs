@@ -6,7 +6,7 @@ impl FilesState {
     /// The shown file and its content, to come back to.
     pub(in super::super) fn place_file(&self) -> Option<PlaceFile> {
         let path = &self.shown.as_ref()?.path;
-        let file = self.files.iter().find(|file| &file.path == path)?;
+        let file = self.listing.find(path)?;
         Some(PlaceFile {
             path: path.clone(),
             blob: file.blob.clone(),
@@ -40,15 +40,15 @@ impl FilesState {
             .shown
             .as_ref()
             .filter(|shown| &shown.path == path)
-            .and_then(|shown| self.files.iter().position(|file| file.path == shown.path));
+            .and_then(|shown| self.listing.position(&shown.path));
         let Some(index) = at else {
-            if !matches!(self.paging, Paging::Reading { .. }) {
+            if !self.listing.reading_a_page() {
                 self.restore = None;
             }
             return None;
         };
         let restore = self.restore.take()?;
-        let same = restore.blob.is_some() && self.files[index].blob == restore.blob;
+        let same = restore.blob.is_some() && self.listing.files()[index].blob == restore.blob;
         Some(Restored {
             index,
             offset: same.then_some(restore.offset),

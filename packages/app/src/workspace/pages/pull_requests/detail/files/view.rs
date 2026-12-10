@@ -105,8 +105,8 @@ pub(in super::super) fn files_view(
     let Some(state) = files else {
         return FilesView::Loading;
     };
-    if state.files.is_empty() {
-        return match &state.paging {
+    if state.listing.files().is_empty() {
+        return match state.listing.paging() {
             Paging::Failed { reason, .. } => FilesView::Failed(reason.clone()),
             Paging::Reading { .. } => FilesView::Loading,
             Paging::Paused { .. } | Paging::Done => FilesView::Ready {
@@ -119,25 +119,24 @@ pub(in super::super) fn files_view(
             },
         };
     }
-    let more = match &state.paging {
-        Paging::Reading { .. } if state.replacing => FilesMore::Refreshing,
-        Paging::Failed { reason, .. } if state.replacing => {
+    let more = match state.listing.paging() {
+        Paging::Reading { .. } if state.listing.replacing() => FilesMore::Refreshing,
+        Paging::Failed { reason, .. } if state.listing.replacing() => {
             FilesMore::RefreshFailed(reason.clone())
         }
         Paging::Reading { .. } => FilesMore::Reading,
         Paging::Paused { .. } => FilesMore::Paused,
         Paging::Failed { reason, .. } => FilesMore::Failed(reason.clone()),
-        Paging::Done if state.capped => FilesMore::Capped,
+        Paging::Done if state.listing.capped() => FilesMore::Capped,
         Paging::Done => FilesMore::None,
     };
     // Once every page is in, the listing is the count; GitHub's number,
     // read separately, could disagree with it.
     let total = total.filter(|_| !state.complete());
-    let parents = state
-        .parents
-        .get_or_init(|| disambiguating_parents(&state.files));
+    let parents = state.listing.parents(disambiguating_parents);
     let rows: Vec<FileRowView> = state
-        .files
+        .listing
+        .files()
         .iter()
         .map(|file| {
             row(
@@ -166,7 +165,9 @@ pub(in super::super) fn files_view(
                 limit: shown.limit,
                 mode: state.mode,
                 unchanged: state.unchanged,
-                position: state.shown_index().map(|at| (at, state.files.len())),
+                position: state
+                    .shown_index()
+                    .map(|at| (at, state.listing.files().len())),
                 selection: state
                     .selection
                     .clone()

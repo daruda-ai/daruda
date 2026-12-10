@@ -135,7 +135,12 @@ fn a_reread_keeps_the_listing_and_choice_until_its_first_page() {
         None,
         || tickets.issue(),
     );
-    let paths: Vec<&str> = state.files.iter().map(|f| f.path.as_str()).collect();
+    let paths: Vec<&str> = state
+        .listing
+        .files()
+        .iter()
+        .map(|f| f.path.as_str())
+        .collect();
     assert_eq!(paths, ["b", "c"], "replaced, not appended");
     assert_eq!(state.shown.as_ref().unwrap().path, "b", "the choice stays");
 }
@@ -306,7 +311,10 @@ fn a_refresh_mid_paging_drops_the_older_page_and_a_failed_refresh_keeps_the_list
         Some(1),
         "Try again reads the first page again"
     );
-    assert!(state.replacing, "still in place of the earlier listing");
+    assert!(
+        state.listing.replacing(),
+        "still in place of the earlier listing"
+    );
 }
 
 #[test]
@@ -369,6 +377,6 @@ fn only_a_complete_listing_rules_out_a_missing_drafts_file() {
         || tickets.issue(),
     );
     assert_eq!(state.anchors(&missing), Some(false));
-    state.capped = true;
+    state.listing.cap_for_test();
     assert_eq!(state.anchors(&missing), None);
 }

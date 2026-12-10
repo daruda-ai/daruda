@@ -159,8 +159,8 @@ fn a_file_read_whole_lands_only_on_the_listing_it_was_read_for() {
         FileDiff::Rows(_)
     ));
     assert_eq!(
-        state.merge_base,
-        Some(("h2".into(), "base".into())),
+        state.recovery.merge_base(),
+        Some(&("h2".into(), "base".into())),
         "kept for the listing's other files"
     );
 }
@@ -224,16 +224,15 @@ fn a_moved_base_lets_go_of_what_was_read_against_the_old_one() {
         || tickets.issue(),
     );
     assert!(!state.base_read("main"), "the first base read is taken");
-    state.merge_base = Some(("head".into(), "mb".into()));
     state
-        .recovery_failures
-        .insert("a".into(), ("head".into(), RecoverFailure::Binary));
+        .recovery
+        .hold_for_test(("head".into(), "mb".into()), "a");
     assert!(!state.base_read("main"), "the same base keeps it");
-    assert!(state.merge_base.is_some());
+    assert!(state.recovery.merge_base().is_some());
     assert!(
         state.base_read("release"),
         "another base reads the files again"
     );
-    assert!(state.merge_base.is_none());
-    assert!(state.recovery_failures.is_empty());
+    assert!(state.recovery.merge_base().is_none());
+    assert!(!state.recovery.has_failures());
 }

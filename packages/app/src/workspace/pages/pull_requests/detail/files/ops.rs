@@ -216,11 +216,11 @@ impl Workspace {
         if files.shown.as_ref().is_none_or(|shown| shown.path != path) {
             return;
         }
-        let Some(at) = files.files.iter().position(|file| file.path == path) else {
+        let Some(at) = files.listing.position(path) else {
             return;
         };
         let Some(blob) = displayed_blob else { return };
-        if files.files[at].blob.as_deref() != Some(blob) {
+        if files.listing.files()[at].blob.as_deref() != Some(blob) {
             return;
         }
         let key = detail.key();
@@ -228,10 +228,10 @@ impl Workspace {
         let next = (at + 1..files.len())
             .chain(0..at)
             .find(|&index| {
-                let file = &files.files[index];
+                let file = &files.listing.files()[index];
                 marks.viewed(&file.path, file.blob.as_deref()) != Viewed::Yes
             })
-            .map(|index| files.files[index].path.clone());
+            .map(|index| files.listing.files()[index].path.clone());
         if marks.viewed(path, Some(blob)) != Viewed::Yes {
             page.progress.toggle_viewed(&key, path, Some(blob));
         }

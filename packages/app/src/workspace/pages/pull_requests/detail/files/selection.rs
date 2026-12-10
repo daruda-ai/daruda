@@ -17,7 +17,7 @@ impl FilesState {
     }
 
     pub(in super::super) fn shown_at(&self, head: &str) -> bool {
-        self.revision.as_deref() == Some(head)
+        self.listing.revision() == Some(head)
             && self
                 .shown
                 .as_ref()
@@ -37,7 +37,7 @@ impl FilesState {
 
     /// Select the pending lines if their file is shown at a known commit.
     pub(super) fn select_pending(&mut self) {
-        if self.replacing {
+        if self.listing.replacing() {
             return;
         }
         let Some(target) = self.pending_lines.as_ref() else {
@@ -82,8 +82,8 @@ impl FilesState {
         &self,
         target: &super::super::view::ThreadTarget,
     ) -> Option<bool> {
-        if self.replacing {
-            return (!matches!(self.paging, Paging::Reading { .. })).then_some(false);
+        if self.listing.replacing() {
+            return (!self.listing.reading_a_page()).then_some(false);
         }
         if let Some(shown) = self
             .shown
@@ -100,7 +100,7 @@ impl FilesState {
                             .is_some_and(|ix| drawn.contains(&ix))),
             );
         }
-        (!matches!(self.paging, Paging::Reading { .. })).then_some(false)
+        (!self.listing.reading_a_page()).then_some(false)
     }
 
     /// Lines selected at another commit than `revision` no longer point at
@@ -148,17 +148,17 @@ impl FilesState {
 
     /// The head commit the listing was read at, once known.
     pub(in crate::workspace) fn revision(&self) -> Option<&str> {
-        self.revision.as_deref()
+        self.listing.revision()
     }
 
     /// Whether `range` can anchor a review comment in the listing read:
     /// its file listed with a patch, every line in it within one hunk, at
     /// the listing's commit. `None` when the listing cannot say.
     pub(in crate::workspace) fn anchors(&self, range: &LineRange) -> Option<bool> {
-        if self.revision.as_deref() != Some(range.revision.as_str()) {
+        if self.listing.revision() != Some(range.revision.as_str()) {
             return None;
         }
-        let Some(file) = self.files.iter().find(|file| file.path == range.path) else {
+        let Some(file) = self.listing.find(&range.path) else {
             // A partial listing cannot rule out a file on a later page.
             return (self.complete() && !self.capped()).then_some(false);
         };
@@ -170,10 +170,10 @@ impl FilesState {
     /// when every line is there within one hunk: what a suggestion starts
     /// from. `None` otherwise, so it starts empty rather than wrong.
     pub(in crate::workspace) fn lines_text(&self, range: &LineRange) -> Option<String> {
-        if self.revision.as_deref() != Some(range.revision.as_str()) {
+        if self.listing.revision() != Some(range.revision.as_str()) {
             return None;
         }
-        let file = self.files.iter().find(|file| file.path == range.path)?;
+        let file = self.listing.find(&range.path)?;
         let rows = unfolded_rows(file)?;
         let lines = super::super::diff_layout::anchored_rows(&rows, range)?;
         Some(
@@ -191,10 +191,10 @@ impl FilesState {
     /// listing whose file has a patch.
     pub(in super::super) fn selection_code(&self) -> Option<(LineRange, String, bool)> {
         let held = self.selection()?;
-        if self.revision.as_deref() != Some(held.revision.as_str()) {
+        if self.listing.revision() != Some(held.revision.as_str()) {
             return None;
         }
-        let file = self.files.iter().find(|file| file.path == held.path)?;
+        let file = self.listing.find(&held.path)?;
         let rows = unfolded_rows(file)?;
         let lines: Vec<&str> = rows
             .iter()
@@ -210,7 +210,7 @@ impl FilesState {
 
     /// Whether `range` is still the selection, in the listing read.
     pub(in super::super) fn selection_current(&self, range: &LineRange) -> bool {
-        self.selection() == Some(range) && self.revision.as_deref() == Some(range.revision.as_str())
+        self.selection() == Some(range) && self.listing.revision() == Some(range.revision.as_str())
     }
 
     /// A selection remains associated with its file when navigating away.

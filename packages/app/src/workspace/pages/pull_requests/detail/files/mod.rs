@@ -4,7 +4,6 @@
 //! page that fails keeps what came before it. The diff's rows are built
 //! once per choice and drawn a bounded number at a time.
 
-use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -23,9 +22,6 @@ use crate::surface::strings::pull_requests as s;
 use crate::workspace::Workspace;
 use crate::workspace::spawn_helpers::spawn_bg_work_and_mutate;
 
-/// Patch text read before pages stop being read on their own: a pull
-/// request this large is read further only when asked.
-const AUTO_READ_BYTES: usize = 4 * 1024 * 1024;
 /// Diff rows drawn at first, and added by each "show more".
 pub(in crate::workspace) const DIFF_ROWS_STEP: usize = 1_000;
 
@@ -60,19 +56,6 @@ impl Shown {
     }
 }
 
-/// Where reading the pages stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Paging {
-    /// Page `page` is being read under `ticket`.
-    Reading { ticket: ReadTicket, page: u32 },
-    /// Stopped at the transfer budget; page `next` is read on request.
-    Paused { next: u32 },
-    /// Page `page` failed; what came before stays listed.
-    Failed { page: u32, reason: String },
-    /// Every page GitHub lists is read.
-    Done,
-}
-
 /// What a landed page asks the caller to do next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Landed {
@@ -84,23 +67,12 @@ pub(super) enum Landed {
     Next(ReadTicket, u32),
 }
 
-/// The Files tab's state: what is listed, how reading stands, and the file
-/// chosen.
+/// The Files tab's state: what is listed, the files read whole, and the
+/// file chosen and how it is shown.
 #[derive(Debug)]
 pub(in crate::workspace) struct FilesState {
-    files: Vec<PrFile>,
-    /// Duplicate basenames can acquire a new sibling when another page lands.
-    parents: OnceCell<HashMap<String, String>>,
-    /// The files listed are an earlier read's, until this read's first page
-    /// lands: a refresh keeps them up meanwhile.
-    replacing: bool,
-    paging: Paging,
-    /// GitHub's cap stopped the listing.
-    capped: bool,
-    patch_bytes: usize,
-    /// Patch text after which pages stop being read on their own; lifted
-    /// when the person asks for the rest.
-    budget: usize,
+    listing: Listing,
+    recovery: Recovery,
     /// The file chosen, kept while pages arrive even before it is listed
     /// again after a refresh.
     chosen: Option<String>,
@@ -109,27 +81,13 @@ pub(in crate::workspace) struct FilesState {
     picker_open: bool,
     mode: DiffMode,
     unchanged: Unchanged,
-    /// The head commit the listing was read at, once known. GitHub's file
-    /// listing names no commit, so it is the pull request's head as last
-    /// read, taken when the first page lands or when that read lands later.
-    revision: Option<String>,
     selection: Option<LineRange>,
     /// Coming back to where the detail last closed, until the file it
     /// showed is shown again or the listing turns out not to hold it.
     restore: Option<Restore>,
-    /// A file GitHub sent no patch for, being read whole or failed to.
-    recovering: Option<Recovering>,
-    /// Failures are pinned to content's revision and survive visits to other files.
-    recovery_failures: HashMap<String, (String, RecoverFailure)>,
     /// Lines to select once their file is shown at a known commit: where a
     /// review thread sits.
     pending_lines: Option<super::view::ThreadTarget>,
-    /// The merge base a file read whole was diffed from, with the head it
-    /// was found for: the same for every file of one listing.
-    merge_base: Option<(String, String)>,
-    /// The branch the pull request merged into when last read. Files read
-    /// whole, and why they could not be, are against it.
-    base: Option<String>,
 }
 
 /// What reading a file whole is asked to read.
@@ -140,14 +98,6 @@ pub(super) struct RecoverStart {
     pub lines: u32,
     pub head: String,
     pub merge_base: Option<String>,
-}
-
-/// Reading one file's diff whole, at one listing's commit.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Recovering {
-    path: String,
-    revision: String,
-    ticket: ReadTicket,
 }
 
 /// What the shown file offers when GitHub sent no patch for it.
@@ -182,67 +132,49 @@ pub(super) struct Restored {
 impl FilesState {
     pub(super) fn reading(ticket: ReadTicket) -> Self {
         Self {
-            files: Vec::new(),
-            parents: OnceCell::new(),
-            replacing: false,
-            paging: Paging::Reading { ticket, page: 1 },
-            capped: false,
-            patch_bytes: 0,
-            budget: AUTO_READ_BYTES,
+            listing: Listing::reading(ticket),
+            recovery: Recovery::default(),
             chosen: None,
             shown: None,
             picker_open: false,
             mode: DiffMode::default(),
             unchanged: Unchanged::default(),
-            revision: None,
             selection: None,
             restore: None,
-            recovering: None,
-            recovery_failures: HashMap::new(),
             pending_lines: None,
-            merge_base: None,
-            base: None,
         }
     }
 
     /// Read again from the first page; the listing and the chosen file stay
     /// up until it lands.
     fn reread(&mut self, ticket: ReadTicket) {
-        // A refreshed listing can reflect a repaired login or gh installation.
-        self.recovery_failures.retain(|_, (_, failure)| {
-            matches!(failure, RecoverFailure::Binary | RecoverFailure::TooLarge)
-        });
-        self.replacing = !self.files.is_empty();
-        self.paging = Paging::Reading { ticket, page: 1 };
-        self.budget = AUTO_READ_BYTES;
+        self.recovery.reread();
+        self.listing.reread(ticket);
     }
 
     /// Whether a read is worth starting when the tab is shown: nothing is
     /// listed, and nothing is being read, after a failure or before any.
     pub(super) fn wants_read(&self) -> bool {
-        self.files.is_empty() && matches!(self.paging, Paging::Failed { .. })
+        self.listing.files().is_empty() && matches!(self.listing.paging(), Paging::Failed { .. })
     }
 
     /// The page being read, for a test to answer it late.
     #[cfg(test)]
     pub(in crate::workspace) fn waiting(&self) -> Option<(ReadTicket, u32)> {
-        match self.paging {
-            Paging::Reading { ticket, page } => Some((ticket, page)),
-            _ => None,
-        }
+        self.listing.waiting()
     }
 
     /// Whether every page GitHub lists is in, as far as it lists them.
     pub(super) fn complete(&self) -> bool {
-        self.paging == Paging::Done && !self.replacing
+        self.listing.complete()
     }
 
     pub(super) fn len(&self) -> usize {
-        self.files.len()
+        self.listing.files().len()
     }
 
     pub(super) fn capped(&self) -> bool {
-        self.capped
+        self.listing.capped()
     }
 
     /// Take page `page` if it is the one waited on, and say what follows.
@@ -255,68 +187,24 @@ impl FilesState {
         head: Option<&str>,
         next: impl FnOnce() -> ReadTicket,
     ) -> Landed {
-        if self.paging != (Paging::Reading { ticket, page }) {
-            return Landed::Stale;
-        }
-        let read = match answer {
-            Ok(read) => read,
-            Err(reason) => {
-                self.paging = Paging::Failed { page, reason };
-                return Landed::Settled;
-            }
+        let (first, last, after) = match self.listing.take(ticket, page, answer) {
+            PageTaken::Stale => return Landed::Stale,
+            PageTaken::Failed => return Landed::Settled,
+            PageTaken::Took { first, last, next } => (first, last, next),
         };
-        if self.replacing {
-            self.files.clear();
-            self.patch_bytes = 0;
-            self.replacing = false;
-        }
         if page == 1 {
             self.set_revision(head);
             // Files read whole belonged to the listing replaced.
-            self.recovering = None;
+            self.recovery.listing_replaced();
         }
-        self.patch_bytes += read
-            .files
-            .iter()
-            .filter_map(|file| file.patch.as_ref())
-            .map(String::len)
-            .sum::<usize>();
-        let first = self.files.len();
-        self.files.extend(read.files);
-        self.parents.take();
-        self.capped = read.capped;
-        let last = read.next.is_none() || self.patch_bytes >= self.budget;
+        // The choice follows while reading still stands on this page.
         self.follow_choice(first, last);
-        match read.next {
-            Some(page) if self.patch_bytes < self.budget => {
-                let ticket = next();
-                self.paging = Paging::Reading { ticket, page };
-                Landed::Next(ticket, page)
-            }
-            Some(page) => {
-                self.paging = Paging::Paused { next: page };
-                Landed::Settled
-            }
-            None => {
-                self.paging = Paging::Done;
-                Landed::Settled
-            }
-        }
+        self.listing.send_after(after, next)
     }
 
     /// Read on from where reading stopped or failed. `None` when it did not.
     fn resume(&mut self, ticket: ReadTicket) -> Option<u32> {
-        let page = match self.paging {
-            // Asked for the rest: read it all, past the budget.
-            Paging::Paused { next } => {
-                self.budget = usize::MAX;
-                next
-            }
-            Paging::Failed { page, .. } => page,
-            Paging::Reading { .. } | Paging::Done => return None,
-        };
-        self.paging = Paging::Reading { ticket, page };
-        Some(page)
+        self.listing.resume(ticket)
     }
 
     /// Choose `path` and show its diff, if it is listed. The file already
@@ -331,11 +219,11 @@ impl FilesState {
         {
             self.pending_lines = None;
         }
-        if !self.files.iter().any(|file| file.path == path) {
+        if self.listing.find(path).is_none() {
             // Not listed yet: while pages are still read, nothing is drawn
             // until its page lands, rather than another file standing in
             // for it. With no page on its way, what is shown stays.
-            if matches!(self.paging, Paging::Reading { .. }) {
+            if self.listing.reading_a_page() {
                 self.chosen = Some(path.to_owned());
                 self.shown = None;
             }
@@ -356,13 +244,14 @@ impl FilesState {
     }
 
     fn build_shown(&mut self, path: &str, (start, limit): (usize, usize)) {
-        if let Some(file) = self.files.iter().find(|file| file.path == path) {
+        if let Some(file) = self.listing.find(path) {
+            let revision = self.listing.revision().map(str::to_owned);
             self.shown = Some(Shown {
                 path: file.path.clone(),
                 diff: FileDiff::of(file, self.unchanged),
                 start,
                 limit,
-                revision: self.revision.clone(),
+                revision,
             });
             // Rows rebuilt from another listing may be fewer than a window
             // moved into the old ones.
@@ -371,7 +260,7 @@ impl FilesState {
             {
                 shown.draw_from_top();
             }
-            self.keep_selection_at(self.revision.clone());
+            self.keep_selection_at(self.listing.revision().map(str::to_owned));
             self.select_pending();
         }
     }
@@ -397,7 +286,7 @@ impl FilesState {
 
     fn shown_index(&self) -> Option<usize> {
         let shown = self.shown.as_ref()?;
-        self.files.iter().position(|file| file.path == shown.path)
+        self.listing.position(&shown.path)
     }
 
     /// Show the file `delta` places from the shown one, stopping at either
@@ -408,9 +297,9 @@ impl FilesState {
         };
         let to = at
             .saturating_add_signed(delta)
-            .min(self.files.len().saturating_sub(1));
+            .min(self.listing.files().len().saturating_sub(1));
         if to != at {
-            let path = self.files[to].path.clone();
+            let path = self.listing.files()[to].path.clone();
             self.show(&path);
         }
     }
@@ -437,10 +326,9 @@ impl FilesState {
     }
 
     fn set_revision(&mut self, head: Option<&str>) {
-        self.revision = head.map(str::to_owned);
+        self.listing.set_revision(head);
         if let Some(head) = head {
-            self.recovery_failures
-                .retain(|_, (revision, _)| revision == head);
+            self.recovery.keep_failures_at(head);
         }
     }
 
@@ -448,15 +336,7 @@ impl FilesState {
     /// what was read whole against the old one is let go, and `true` asks
     /// for the listing, diffed against the old base, to be read again.
     pub(super) fn base_read(&mut self, base: &str) -> bool {
-        match self.base.replace(base.to_owned()) {
-            Some(old) if old != base => {
-                self.recovery_failures.clear();
-                self.merge_base = None;
-                self.recovering = None;
-                !matches!(self.paging, Paging::Reading { page: 1, .. })
-            }
-            _ => false,
-        }
+        self.recovery.base_read(base) && !self.listing.reading_first_page()
     }
 
     /// The pull request's head was read as `head`. A listing read at no
@@ -464,9 +344,9 @@ impl FilesState {
     /// out of date, and `true` asks for it to be read again. A first page
     /// still out was asked for after the head moved, and takes it on landing.
     pub(super) fn head_read(&mut self, head: &str) -> bool {
-        match self.revision.as_deref() {
+        match self.listing.revision() {
             Some(revision) if revision == head => false,
-            Some(_) => !matches!(self.paging, Paging::Reading { page: 1, .. }),
+            Some(_) => !self.listing.reading_first_page(),
             None => {
                 self.set_revision(Some(head));
                 if let Some(shown) = self.shown.as_mut()
@@ -488,15 +368,18 @@ impl FilesState {
     /// holds gives way once the `last` page is in.
     fn follow_choice(&mut self, first: usize, last: bool) {
         let Some(chosen) = self.chosen.clone() else {
-            if let Some(path) = self.files.first().map(|file| file.path.clone()) {
+            if let Some(path) = self.listing.files().first().map(|file| file.path.clone()) {
                 self.show(&path);
             }
             return;
         };
-        if self.files[first..].iter().any(|file| file.path == chosen) {
+        if self.listing.files()[first..]
+            .iter()
+            .any(|file| file.path == chosen)
+        {
             let drawn = self.drawn();
             self.build_shown(&chosen, drawn);
-        } else if last && !self.files.iter().any(|file| file.path == chosen) {
+        } else if last && self.listing.find(&chosen).is_none() {
             self.chosen = None;
             self.shown = None;
             self.pending_lines = None;
@@ -506,10 +389,7 @@ impl FilesState {
 
     /// The blob of the listed file at `path`, if listed.
     fn blob_of(&self, path: &str) -> Option<Option<&str>> {
-        self.files
-            .iter()
-            .find(|file| file.path == path)
-            .map(|file| file.blob.as_deref())
+        self.listing.find(path).map(|file| file.blob.as_deref())
     }
 
     fn show_more_rows(&mut self) {
@@ -526,6 +406,7 @@ impl FilesState {
 }
 
 mod diff;
+mod listing;
 mod ops;
 mod place;
 mod recovery;
@@ -533,6 +414,10 @@ mod selection;
 mod view;
 
 pub(in crate::workspace) use diff::*;
+#[cfg(test)]
+use listing::AUTO_READ_BYTES;
+use listing::{Listing, PageTaken, Paging};
+use recovery::Recovery;
 pub(in crate::workspace) use view::*;
 
 #[cfg(test)]
