@@ -68,6 +68,8 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 const DOWNLOAD_IO_TIMEOUT: Duration = Duration::from_secs(5);
 const DOWNLOAD_CHUNK: usize = 64 * 1024;
 const INSTALL_POLL: Duration = Duration::from_millis(25);
+/// Names one process's private extraction directory in the install root.
+const STAGING_PREFIX: &str = ".staging-";
 
 /// Serializes managed installs across concurrent lane connections so two panes
 /// starting at once download once, not twice (the second waiter re-checks the
@@ -508,6 +510,14 @@ fn install_managed_with_context(
         std::thread::sleep(INSTALL_POLL);
     };
 
+    // Before the cache check, or a valid cache would keep a dead process's
+    // staging forever. No lock spans processes, so another's can be live:
+    // its commands stop after three minutes, inside the age threshold.
+    crate::preparation::abandoned::remove(
+        install_root,
+        &[STAGING_PREFIX],
+        std::time::SystemTime::now(),
+    );
     let node_dir = managed_node_dir(install_root, os, arch);
     progress(NodeProgress::CheckingCache);
     if managed_cache_valid_with_context(&node_dir, context)? {
@@ -546,7 +556,7 @@ fn install_managed_with_context(
     // a concurrent installer observe or clobber a half-written tree; staging +
     // rename means each process builds its own copy and exactly one publish
     // wins, the other reuses it.
-    let staging = install_root.join(format!(".staging-{}", std::process::id()));
+    let staging = install_root.join(format!("{STAGING_PREFIX}{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging)
         .map_err(|e| NodeError::Extract(format!("creating staging dir: {e}")))?;

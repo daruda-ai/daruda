@@ -192,6 +192,11 @@ changed merely to accommodate a module split.
   in their own process groups with bounded output; cancellation/timeouts stop
   the tree before staging is removed. Managed HTTP reads check cancellation
   between chunks and use bounded connection/read waits.
+- A process that dies mid-preparation leaves its working directories.
+  `preparation::abandoned` removes those unchanged for ten minutes: the npm
+  staging and cache under the package lock, which a live install holds for
+  their whole life, and the Node.js staging before the cache check. The age
+  is a heuristic for dead owners; never rely on it to protect live work.
 
 ## Wire tap — reading a capture
 

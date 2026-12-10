@@ -33,9 +33,19 @@ pub(super) fn install(
     // makes nested Codex executables exceed Windows' process-launch path limit.
     let root = root.join(ADAPTER_DIRECTORY).join(adapter.bin);
     let _lock = cache::lock_package(&root, context)?;
+    // A live install removes its directories before releasing this lock, so
+    // these belong to dead ones. An orphaned package manager may still write
+    // to one; nothing publishes its output, so losing it is harmless.
+    crate::preparation::abandoned::remove(
+        &root,
+        &[cache::STAGING_PREFIX, cache::NPM_CACHE_PREFIX],
+        std::time::SystemTime::now(),
+    );
     // The durable cache is the installed artifact, not another unbounded copy
     // of every historical dependency tarball in npm's content cache.
-    let npm_cache = tempfile::Builder::new().prefix(".npm-").tempdir_in(&root)?;
+    let npm_cache = tempfile::Builder::new()
+        .prefix(cache::NPM_CACHE_PREFIX)
+        .tempdir_in(&root)?;
     let (os, arch) = crate::node::node_platform().map_err(|error| {
         PreparationError::new(PreparationKind::Configuration, error.to_string())
     })?;
@@ -170,7 +180,7 @@ fn install_at(
         .parent()
         .context("installation directory has no parent")?;
     let staging = tempfile::Builder::new()
-        .prefix(".install-")
+        .prefix(cache::STAGING_PREFIX)
         .tempdir_in(root)?;
     install(staging.path()).with_context(|| format!("installing {}@{version}", adapter.name))?;
     validate_entry(adapter, version, staging.path()).map_err(validation_error)?;
@@ -180,7 +190,7 @@ fn install_at(
         )?;
         // Retain a damaged installation for diagnosis rather than deleting it.
         let quarantine = tempfile::Builder::new()
-            .prefix(".invalid-")
+            .prefix(cache::INVALID_PREFIX)
             .tempdir_in(root)?
             .keep();
         super::publish::rename(destination, &quarantine.join("package"), context)?;

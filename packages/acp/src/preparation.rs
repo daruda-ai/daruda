@@ -1,4 +1,5 @@
 //! Cancellation and classified failures for work done before ACP starts.
+pub(crate) mod abandoned;
 pub(crate) mod process;
 
 use std::sync::{

@@ -16,7 +16,11 @@ const KEEP_INVALID: usize = 1;
 const LEASE: &str = ".lease";
 const LAST_USED: &str = ".last-used";
 pub(super) const VERSION_PREFIX: &str = "version-";
-const INVALID_PREFIX: &str = ".invalid-";
+pub(super) const INVALID_PREFIX: &str = ".invalid-";
+/// Where one install stages its package before publishing it.
+pub(super) const STAGING_PREFIX: &str = ".install-";
+/// One install's own npm content cache.
+pub(super) const NPM_CACHE_PREFIX: &str = ".npm-";
 
 #[derive(Clone, Debug)]
 pub(crate) struct InstallationLease {
