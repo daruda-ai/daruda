@@ -140,9 +140,10 @@ lease before connecting; snapshots remain read-only until load succeeds.
 `TaskStore` imports an existing `tasks.json` once and never rewrites it.
 Task commands target only the task log; older builds read the preserved,
 potentially stale legacy file. `startup/quit.rs` registers the single quit
-hook: it signals flows, starts phone card edits, flushes the task and
-terminal-history queues, then waits on the cards and the flows, all within
-one deadline (`runs::QUIT_FLUSH_DEADLINE`).
+hook: it signals flows, cancels adapter preparations
+(`agent::adapter_prep`), starts phone card edits, flushes the task and
+terminal-history queues, then waits on the cards, the flows, and the
+preparations, all within one deadline (`runs::QUIT_FLUSH_DEADLINE`).
 
 `RunsHost` also owns every flow run in flight (`runs/flows/`), keyed by
 worktree: its thread, stop switch, and one pump that folds the run's

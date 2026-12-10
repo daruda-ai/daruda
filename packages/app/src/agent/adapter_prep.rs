@@ -1,14 +1,21 @@
-//! The one door through which the app prepares an ACP adapter: a session's
-//! connect and an agent CLI run (login, auth status) alike.
+//! The one door through which the app's own chats and agent CLI runs (login,
+//! auth status) prepare an ACP adapter. A flow run prepares inside its
+//! runner, under the run's own cancel token.
 //!
 //! GPUI-free and blocking. It owns what every caller would otherwise repeat:
-//! the shared install root, the offline guard for tests, and where
-//! preparation notices go.
+//! the shared install root, the offline guard for tests, where preparation
+//! notices go, and ending every preparation before the process exits.
+
+mod quiesce;
+
+use std::time::Instant;
 
 use daruda_acp::preparation::{PreparationCancellation, PreparationContext};
 use daruda_acp::{AcpClientError, LaunchSpec, NodeProgress, PreparedAdapter};
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use daruda_store::observability::log_writer::LogWriter;
+
+use quiesce::Quiesce;
 
 /// Why preparation fails under test, where no adapter is ever installed.
 pub(crate) const OFFLINE_PREPARATION: &str = "adapters are not prepared in tests";
@@ -27,7 +34,10 @@ pub(crate) fn prepare(
     if cfg!(test) {
         return Err(daruda_acp::NodeError::Download(OFFLINE_PREPARATION.to_owned()).into());
     }
-    let canceled = || cancellation.is_canceled();
+    // Held to the end of the call, so quit also waits for the working
+    // directories to be removed, not only for the package manager to die.
+    let _running = QUIESCE.enter();
+    let canceled = || cancellation.is_canceled() || QUIESCE.quitting();
     let context = PreparationContext::new(&canceled, &log_notice);
     let adapter = daruda_acp::launch_env::prepare_adapter(
         spec,
@@ -38,6 +48,26 @@ pub(crate) fn prepare(
     context.check()?;
     Ok(adapter)
 }
+
+/// Cancel every preparation, running or yet to start. Called once the app
+/// is quitting: a package manager runs in its own process group, so it would
+/// otherwise outlive the process and finish an install nothing publishes.
+pub(crate) fn quit_begin() {
+    QUIESCE.begin_quit();
+}
+
+/// Block until no preparation is running, or `until`. `false` means one was
+/// still running at the deadline.
+pub(crate) fn quit_wait(until: Instant) -> bool {
+    QUIESCE.wait_idle(until)
+}
+
+/// Whether the app is quitting, which fails every preparation.
+pub(crate) fn quitting() -> bool {
+    QUIESCE.quitting()
+}
+
+static QUIESCE: Quiesce = Quiesce::new();
 
 /// Record a preparation notice (a cached-version fallback, a deferred
 /// cleanup) in the log.

@@ -139,6 +139,8 @@ fn read_domain(
         let cancellation = daruda_acp::preparation::PreparationCancellation::default();
         match adapter_cli::prepare(request, &cancellation) {
             Ok(prepared) => Some(prepared),
+            // Quit cancels every preparation; that is not a failed probe.
+            Err(_) if crate::agent::adapter_prep::quitting() => None,
             Err(detail) => {
                 LogWriter::log(
                     ErrorReport::new("Could not prepare the auth status probe")
