@@ -95,10 +95,10 @@ impl ThreadsTab {
         &mut self,
         ticket: ReadTicket,
         answer: Result<ReviewThreads, String>,
-        failed: bool,
         head: Option<String>,
     ) -> Option<Vec<(String, Settled)>> {
         let slot = self.read.as_mut()?;
+        let failed = answer.is_err();
         // A failed refresh leaves the threads shown up; a reply waiting on it
         // stays unconfirmed, not checked against the threads read before.
         if !slot.land_keeping_ready(ticket, answer) {
@@ -153,13 +153,13 @@ mod tests {
         tab.begin_read(first);
         tab.toggle_expanded("gone");
         tab.toggle_expanded("kept");
-        let settled = tab.land(first, Ok(threads(&["kept"])), false, Some("h1".into()));
+        let settled = tab.land(first, Ok(threads(&["kept"])), Some("h1".into()));
         assert_eq!(settled.map(|s| s.len()), Some(0));
         assert!(tab.is_expanded("kept"));
         assert!(!tab.is_expanded("gone"));
         assert_eq!(tab.head(), Some("h1"));
         // A stale answer lands nowhere.
-        assert!(tab.land(first, Ok(threads(&[])), false, None).is_none());
+        assert!(tab.land(first, Ok(threads(&[])), None).is_none());
         tab.dropped();
         assert_eq!(tab.head(), None);
         assert!(tab.load().is_none());

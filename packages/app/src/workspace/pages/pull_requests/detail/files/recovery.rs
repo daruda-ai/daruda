@@ -28,7 +28,7 @@ pub(super) struct Recovery {
 
 /// A whole-file read that landed.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum RecoveryLanded {
+enum RecoveryLanded {
     /// Not the read waited on, or the listing moved off its commit.
     Stale,
     /// It failed; the failure is kept for the file.

@@ -41,7 +41,7 @@ mod stack_render;
 pub(in crate::workspace) mod thread_actions;
 mod thread_reads;
 mod threads_render;
-pub(in crate::workspace) mod threads_tab;
+mod threads_tab;
 pub(in crate::workspace) mod view;
 
 pub(in crate::workspace) use checks::ChecksShown;

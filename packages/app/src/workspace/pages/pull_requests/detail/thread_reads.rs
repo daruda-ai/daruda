@@ -112,7 +112,7 @@ impl Workspace {
         };
         let (answer, error) = split(result);
         let head = detail.pr.confirmed().map(|pr| pr.head_sha.clone());
-        let Some(settled) = detail.threads.land(ticket, answer, error.is_some(), head) else {
+        let Some(settled) = detail.threads.land(ticket, answer, head) else {
             return;
         };
         for (thread, how) in settled {
