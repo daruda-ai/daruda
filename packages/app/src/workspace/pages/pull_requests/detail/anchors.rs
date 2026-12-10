@@ -75,7 +75,7 @@ impl CommentLink {
                 missing_unless_waiting(slot)
             }
             CommentKind::Review(_) => {
-                let Some(slot) = &detail.threads else {
+                let Some(slot) = detail.threads.slot() else {
                     return Located::Waiting;
                 };
                 if let Some(read) = slot.confirmed() {
@@ -86,7 +86,7 @@ impl CommentLink {
                             let comment = thread.comments.iter().find(|c| self.kind.matches(c))?;
                             Some(Located::Thread {
                                 thread: thread.id.clone(),
-                                target: ThreadTarget::of(thread, detail.thread_head.as_deref()),
+                                target: ThreadTarget::of(thread, detail.threads.head()),
                                 comment: comment.id.clone(),
                             })
                         })
@@ -254,7 +254,7 @@ impl Workspace {
                     target,
                     comment,
                 } => {
-                    detail.expanded_threads.insert(thread);
+                    detail.threads.expand(thread);
                     if let Some(target) = target {
                         self.reveal_pr_thread_in_diff(id, target, comment, cx);
                     } else {

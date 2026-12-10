@@ -14,7 +14,7 @@ impl Workspace {
     ) {
         if self
             .pr_detail_mut(id)
-            .and_then(|detail| detail.thread_work.work.get(thread))
+            .and_then(|detail| detail.threads.work.work.get(thread))
             .is_some_and(|work| work.reply().is_some())
         {
             return;
@@ -46,7 +46,8 @@ impl Workspace {
             return;
         };
         let work = detail
-            .thread_work
+            .threads
+            .work
             .work
             .entry(thread.to_owned())
             .or_default();
@@ -75,7 +76,8 @@ impl Workspace {
         };
         let (after, read) = detail.reread_threads();
         detail
-            .thread_work
+            .threads
+            .work
             .work
             .entry(thread.to_owned())
             .or_default()
@@ -96,10 +98,10 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        if detail.thread_work.running(thread) {
+        if detail.threads.work.running(thread) {
             return;
         }
-        if let Some(work) = detail.thread_work.work.get_mut(thread) {
+        if let Some(work) = detail.threads.work.work.get_mut(thread) {
             work.cancel();
         }
         self.set_pr_reply_draft(id, thread, None, cx);
@@ -116,7 +118,7 @@ impl Workspace {
     ) {
         if let Some(work) = self
             .pr_detail_mut(id)
-            .and_then(|detail| detail.thread_work.work.get_mut(thread))
+            .and_then(|detail| detail.threads.work.work.get_mut(thread))
             && work.not_posted()
         {
             self.let_go_pr_reply_sent(id, thread, cx);
@@ -140,7 +142,7 @@ impl Workspace {
     fn pr_reply_typed(&mut self, id: PrDetailId, thread: &str, cx: &mut Context<Self>) {
         let Some(work) = self
             .pr_detail_mut(id)
-            .and_then(|detail| detail.thread_work.work.get_mut(thread))
+            .and_then(|detail| detail.threads.work.work.get_mut(thread))
         else {
             return;
         };
@@ -187,7 +189,7 @@ impl Workspace {
     ) {
         let Some(body) = self
             .pr_detail_mut(id)
-            .and_then(|detail| detail.thread_work.work.get(thread))
+            .and_then(|detail| detail.threads.work.work.get(thread))
             .and_then(ThreadWork::reply)
             .map(|reply| reply.read(cx).value().to_string())
             .filter(|body| !body.trim().is_empty())
@@ -202,7 +204,7 @@ impl Workspace {
         {
             let held = self
                 .pr_detail_mut(id)
-                .and_then(|detail| detail.thread_work.work.get(thread))
+                .and_then(|detail| detail.threads.work.work.get(thread))
                 .is_some_and(|work| {
                     matches!(
                         work.op,
@@ -217,10 +219,10 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        if !detail.thread_work.begin(thread, ThreadAction::Replying) {
+        if !detail.threads.work.begin(thread, ThreadAction::Replying) {
             return;
         }
-        let shown = match detail.threads.as_ref().map(|slot| slot.load()) {
+        let shown = match detail.threads.load() {
             Some(Load::Ready(threads)) => threads.threads.iter().find(|held| held.id == thread),
             _ => None,
         };
@@ -229,7 +231,8 @@ impl Workspace {
         let by = DraftStore::owner(&repo, number, cx)
             .or_else(|| {
                 detail
-                    .thread_work
+                    .threads
+                    .work
                     .work
                     .get(thread)
                     .and_then(|work| work.reply_owner().cloned())
@@ -270,7 +273,8 @@ impl Workspace {
             let stamp = detail.tickets.issue();
             let finished =
                 detail
-                    .thread_work
+                    .threads
+                    .work
                     .finish(&thread, ThreadAction::Replying, failure, stamp);
             if finished
                 && let Ok(comment) = &result
@@ -293,7 +297,7 @@ impl Workspace {
             && let Some(sent) = sent
             && let Some(work) = self
                 .pr_detail_mut(id)
-                .and_then(|detail| detail.thread_work.work.get_mut(&thread))
+                .and_then(|detail| detail.threads.work.work.get_mut(&thread))
         {
             work.recheck_failed_reply(PendingReply { after, sent });
         }
@@ -307,7 +311,8 @@ impl Workspace {
         cx: &Context<Self>,
     ) -> Option<String> {
         self.pr_detail(id)?
-            .thread_work
+            .threads
+            .work
             .work
             .get(thread)?
             .reply()

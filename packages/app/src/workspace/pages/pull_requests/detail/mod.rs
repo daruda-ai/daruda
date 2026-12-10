@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use daruda_github::{GhError, PrDetail, PrListItem, ReviewThreads};
+use daruda_github::{GhError, PrDetail, PrListItem};
 use daruda_store::observability::error_report::{ErrorReport, ErrorSeverity};
 use gpui::{App, Context, Window};
 
@@ -41,6 +41,7 @@ mod stack_render;
 pub(in crate::workspace) mod thread_actions;
 mod thread_reads;
 mod threads_render;
+pub(in crate::workspace) mod threads_tab;
 pub(in crate::workspace) mod view;
 
 pub(in crate::workspace) use checks::ChecksShown;
@@ -124,11 +125,7 @@ pub(in crate::workspace) struct PrDetailState {
     /// The Files tab's listing, kept with the detail so stepping through
     /// files can bring the shown one into view.
     files_scroll: gpui::UniformListScrollHandle,
-    /// The unresolved threads, read when their tab is first shown.
-    threads: Option<ReadSlot<ReviewThreads>>,
-    /// The detail head paired with the last successful thread read. As with
-    /// the files listing, a concurrent detail read supplies it on landing.
-    thread_head: Option<String>,
+    threads: threads_tab::ThreadsTab,
     /// The changed files, read when their tab is first shown.
     files: Option<files::FilesState>,
     /// The failed Actions jobs whose log is open.
@@ -137,10 +134,6 @@ pub(in crate::workspace) struct PrDetailState {
     action: ActionState,
     /// Every read this detail sends, whichever slot it fills.
     tickets: Tickets,
-    /// Review threads shown in full, by GitHub id.
-    expanded_threads: std::collections::HashSet<String>,
-    /// Replies being written and actions on threads.
-    thread_work: thread_actions::ThreadsWork,
     /// The comments on the pull request itself, read when the Description
     /// tab is first shown.
     conversation: Option<ReadSlot<daruda_github::Conversation>>,
@@ -170,14 +163,11 @@ impl PrDetailState {
             comment_location: None,
             scroll: gpui::ScrollHandle::new(),
             files_scroll: gpui::UniformListScrollHandle::new(),
-            threads: None,
-            thread_head: None,
+            threads: threads_tab::ThreadsTab::default(),
             files: None,
             logs: BTreeMap::new(),
             action: ActionState::Idle,
             tickets: Tickets::default(),
-            expanded_threads: std::collections::HashSet::new(),
-            thread_work: thread_actions::ThreadsWork::default(),
             conversation: None,
             stack: None,
             body_edit: None,
@@ -236,11 +226,11 @@ impl PrDetailState {
     }
 
     pub(in crate::workspace) fn thread_work(&self) -> &thread_actions::ThreadsWork {
-        &self.thread_work
+        &self.threads.work
     }
 
     pub(in crate::workspace) fn thread_expanded(&self, thread: &str) -> bool {
-        self.expanded_threads.contains(thread)
+        self.threads.is_expanded(thread)
     }
 
     pub(in crate::workspace) fn files_scroll(&self) -> &gpui::UniformListScrollHandle {
@@ -348,7 +338,7 @@ impl PrDetailState {
 
     fn begin_threads_read(&mut self) -> ReadTicket {
         let ticket = self.tickets.issue();
-        self.threads = Some(ReadSlot::reading(ticket));
+        self.threads.begin_read(ticket);
         ticket
     }
 
@@ -404,10 +394,7 @@ impl PrDetailState {
     /// Let go of what `tab` read; shown again, it is read again.
     fn drop_tab(&mut self, tab: PrTab) {
         match tab {
-            PrTab::Threads => {
-                self.threads = None;
-                self.thread_head = None;
-            }
+            PrTab::Threads => self.threads.dropped(),
             PrTab::Files => self.files = None,
             PrTab::Description => self.conversation = None,
             PrTab::Checks => {}
@@ -561,15 +548,8 @@ impl Workspace {
         // Threads that landed while this read was out wait for its head. A
         // failed read keeps the pull request shown, and they take that head,
         // as the files listing does.
-        if detail.thread_head.is_none()
-            && detail
-                .threads
-                .as_ref()
-                .and_then(ReadSlot::confirmed)
-                .is_some()
-        {
-            detail.thread_head = detail.pr.confirmed().map(|pr| pr.head_sha.clone());
-        }
+        let head = detail.pr.confirmed().map(|pr| pr.head_sha.clone());
+        detail.threads.detail_read(head);
         detail.come_back();
         detail.drop_handoff_to_fix();
         self.settle_pr_handoff_lane(id);

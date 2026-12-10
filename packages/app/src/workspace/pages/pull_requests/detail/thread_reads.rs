@@ -4,20 +4,18 @@
 use daruda_github::{GhError, ReviewThreads};
 use gpui::{Context, Window};
 
-use super::{
-    Load, PrDetailId, PrDetailState, PrTab, ReadSlot, ReadTicket, split, thread_actions, view,
-};
+use super::{Load, PrDetailId, PrDetailState, PrTab, ReadTicket, split, thread_actions, view};
 use crate::workspace::Workspace;
 
 impl PrDetailState {
     /// The read the threads' slot waits on, for a test to answer it late.
     #[cfg(test)]
     pub(in crate::workspace) fn threads_ticket(&self) -> Option<ReadTicket> {
-        self.threads.as_ref()?.waiting()
+        self.threads.slot()?.waiting()
     }
 
     pub(in crate::workspace) fn threads(&self) -> Option<&Load<ReviewThreads>> {
-        self.threads.as_ref().map(ReadSlot::load)
+        self.threads.load()
     }
 }
 
@@ -32,9 +30,7 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        if !detail.expanded_threads.remove(thread) {
-            detail.expanded_threads.insert(thread.to_owned());
-        }
+        detail.threads.toggle_expanded(thread);
         cx.notify();
     }
 
@@ -50,18 +46,13 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        let Some(item) = detail
-            .threads
-            .as_ref()
-            .and_then(ReadSlot::last_known)
-            .and_then(|threads| threads.threads.iter().find(|item| item.id == thread))
-        else {
+        let Some(item) = detail.threads.last_known(thread) else {
             return;
         };
         let comment = item.comments.first().map(|comment| comment.id.clone());
-        let target = view::ThreadTarget::of(item, detail.thread_head.as_deref());
-        detail.expanded_threads.insert(thread.to_owned());
-        detail.thread_work.focus_after_jump(thread, window, cx);
+        let target = view::ThreadTarget::of(item, detail.threads.head());
+        detail.threads.expand(thread.to_owned());
+        detail.threads.work.focus_after_jump(thread, window, cx);
         if let (PrTab::Files, Some(target), Some(comment)) = (tab, target, comment.as_ref()) {
             self.reveal_pr_thread_in_diff(id, target, comment.clone(), cx);
         } else {
@@ -119,33 +110,11 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        let Some(slot) = detail.threads.as_mut() else {
-            return;
-        };
         let (answer, error) = split(result);
-        // A failed refresh leaves the threads shown up; a reply waiting on it
-        // stays unconfirmed, not checked against the threads read before.
-        if !slot.land_keeping_ready(ticket, answer) {
+        let head = detail.pr.confirmed().map(|pr| pr.head_sha.clone());
+        let Some(settled) = detail.threads.land(ticket, answer, error.is_some(), head) else {
             return;
-        }
-        // Threads resolved since are no longer expanded, and work on them
-        // settles against what was read.
-        let read = match slot.load() {
-            Load::Ready(threads) if error.is_none() => Some(threads),
-            Load::Ready(_) | Load::Loading | Load::Failed(_) => None,
         };
-        if let Some(threads) = read {
-            detail.thread_head = detail.pr.confirmed().map(|pr| pr.head_sha.clone());
-            let open: std::collections::HashSet<&str> = threads
-                .threads
-                .iter()
-                .map(|thread| thread.id.as_str())
-                .collect();
-            detail
-                .expanded_threads
-                .retain(|thread| open.contains(thread.as_str()));
-        }
-        let settled = detail.thread_work.threads_read(ticket, read);
         for (thread, how) in settled {
             match how {
                 thread_actions::Settled::Posted => {

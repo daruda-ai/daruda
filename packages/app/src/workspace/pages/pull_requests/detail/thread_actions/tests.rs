@@ -379,16 +379,18 @@ fn a_posted_reply_appears_once_across_an_overlapping_read() {
         if already_present {
             thread.comments.push(posted.clone());
         }
-        state.threads = Some(ReadSlot::settled(Load::Ready(ReviewThreads {
-            threads: vec![thread],
-            truncated: false,
-        })));
+        state
+            .threads
+            .hold_for_test(ReadSlot::settled(Load::Ready(ReviewThreads {
+                threads: vec![thread],
+                truncated: false,
+            })));
         let (old, _) = state.reread_threads();
         let Some(TabRead::Threads(next)) = state.record_posted_reply("t", &posted) else {
             panic!("a read that began before posting is superseded");
         };
         assert!(next > old);
-        let slot = state.threads.as_mut().unwrap();
+        let slot = state.threads.slot_mut().unwrap();
         assert!(!slot.land(old, Ok(ReviewThreads::default())));
         let Load::Ready(threads) = slot.load() else {
             panic!("shown threads")

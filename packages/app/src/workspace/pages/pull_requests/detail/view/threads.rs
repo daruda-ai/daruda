@@ -119,7 +119,7 @@ pub(super) fn threads_view(
     let in_list = state.tab() == PrTab::Threads;
     let files = state.files().filter(|_| state.tab() == PrTab::Files);
     let path = files.and_then(|files| files.shown_path());
-    let same_revision = state.thread_head.as_deref().is_some_and(|head| {
+    let same_revision = state.threads.head().is_some_and(|head| {
         state.pr.last_known().is_some_and(|pr| pr.head_sha == head)
             && files.is_none_or(|files| files.shown_at(head))
     });
@@ -150,7 +150,7 @@ pub(super) fn threads_view(
             .iter()
             .filter(|thread| in_list || path == Some(thread.path.as_str()))
             .map(|thread| {
-                let mut row = thread_row(thread, state.thread_head.as_deref());
+                let mut row = thread_row(thread, state.threads.head());
                 if !same_revision {
                     row.target = None;
                 }

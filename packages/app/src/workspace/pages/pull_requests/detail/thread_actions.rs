@@ -467,7 +467,7 @@ impl PrDetailState {
     /// A refresh may already include this reply or still be returning a snapshot
     /// from before it posted. Keep exactly one copy and supersede the older read.
     fn record_posted_reply(&mut self, thread: &str, comment: &ReviewComment) -> Option<TabRead> {
-        let slot = self.threads.as_mut()?;
+        let slot = self.threads.slot_mut()?;
         if let Some(held) = slot
             .ready_mut()
             .and_then(|read| read.threads.iter_mut().find(|held| held.id == thread))
@@ -484,10 +484,10 @@ impl PrDetailState {
     /// read comes next.
     pub(super) fn reread_threads(&mut self) -> (ReadTicket, Option<TabRead>) {
         let ticket = self.tickets.issue();
-        let read = self.threads.as_mut().map(|threads| {
-            threads.reread(ticket);
-            TabRead::Threads(ticket)
-        });
+        let read = self
+            .threads
+            .reread(ticket)
+            .then_some(TabRead::Threads(ticket));
         (ticket, read)
     }
 }
@@ -509,7 +509,7 @@ impl Workspace {
         let Some(detail) = self.pr_detail_mut(id) else {
             return;
         };
-        if !detail.thread_work.begin(thread, action) {
+        if !detail.threads.work.begin(thread, action) {
             return;
         }
         let repo = detail.item.repo.clone();
@@ -522,7 +522,7 @@ impl Workspace {
                 let failure = result.as_ref().err().map(ToString::to_string);
                 if let Some(detail) = ws.pr_detail_mut(id) {
                     let stamp = detail.tickets.issue();
-                    detail.thread_work.finish(&thread, action, failure, stamp);
+                    detail.threads.work.finish(&thread, action, failure, stamp);
                 }
                 ws.thread_action_landed(id, repo, action, result.err(), cx);
             },
