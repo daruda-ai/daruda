@@ -24,11 +24,11 @@ from two different repos, and each release note names only its own line:
 
 | Line | Where | daruda integration |
 |---|---|---|
-| SDK crate `agent-client-protocol` | <https://github.com/agentclientprotocol/rust-sdk> | `5.0.0` |
-| Schema crate `agent-client-protocol-schema` | <https://github.com/agentclientprotocol/agent-client-protocol> (tags `vX.Y.Z`, "Rust Crate") | `1.15.1` |
+| SDK crate `agent-client-protocol` | <https://github.com/agentclientprotocol/rust-sdk> | `5.9.0` |
+| Schema crate `agent-client-protocol-schema` | <https://github.com/agentclientprotocol/agent-client-protocol> (tags `vX.Y.Z`, "Rust Crate") | `1.25.0` |
 | JSON spec | same repo (tags `schema-vX.Y.Z`) | v1 protocol types under `v1::schema` |
 
-- The SDK **exact-pins** the schema crate (`= 1.15.1` at SDK 5.0.0), so the
+- The SDK **exact-pins** the schema crate (`= 1.25.0` at SDK 5.9.0), so the
   schema line cannot be advanced on its own — it moves only when the SDK
   releases against a newer one.
 - Keep current: `"5"` in the workspace `Cargo.toml` is a caret requirement (`>=5.0.0,
