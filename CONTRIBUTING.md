@@ -537,7 +537,7 @@ integration constraints.
 Install the policy checker with:
 
 ```bash
-cargo install cargo-deny --locked --version 0.20.2
+cargo install cargo-deny --locked --version 0.22.2
 ```
 
 The [dependency workflow](.github/workflows/dependencies.yml) uses that same
